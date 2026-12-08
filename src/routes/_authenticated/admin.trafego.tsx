@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { AdminHeader, Panel } from "@/components/admin/AdminHeader";
 import { TrafficChart } from "@/components/admin/TrafficChart";
-import { CHANNEL_INFO, type ChannelKey } from "@/lib/attribution";
+import { BAR_COLOR, CHANNEL_INFO, FUNNEL_COLORS, type ChannelKey } from "@/lib/attribution";
 import { euro } from "@/lib/cart";
 import {
   allPages,
@@ -121,8 +121,8 @@ function Page() {
                           {i > 0 && <span className="ml-2 text-muted-foreground">{pct(prev ? x.n / prev : 0)} do passo anterior</span>}
                         </span>
                       </div>
-                      <div className="mt-1 h-2 bg-muted">
-                        <div className="h-full bg-foreground" style={{ width: `${f[0]!.n ? (x.n / f[0]!.n) * 100 : 0}%` }} />
+                      <div className="mt-1 h-2 bg-[#e8e4de]">
+                        <div className="h-full" style={{ width: `${f[0]!.n ? (x.n / f[0]!.n) * 100 : 0}%`, background: FUNNEL_COLORS[i] }} />
                       </div>
                     </li>
                   );
@@ -284,7 +284,7 @@ function List({ title, hint, rows, total, wrap }: { title: string; hint?: string
             </div>
             {(
               <div className="mt-1 h-1 bg-muted">
-                <div className="h-full bg-foreground/60" style={{ width: `${(n / max) * 100}%` }} />
+                <div className="h-full" style={{ width: `${(n / max) * 100}%`, background: BAR_COLOR }} />
               </div>
             )}
           </li>

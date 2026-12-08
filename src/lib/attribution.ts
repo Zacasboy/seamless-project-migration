@@ -22,10 +22,10 @@ export const CHANNEL_INFO: Record<ChannelKey, { label: string; color: string; pa
   "pago-outro": { label: "Outros anúncios", color: "#a15c9e", paid: true },
   pesquisa: { label: "Pesquisa orgânica", color: "#2f8a68", paid: false },
   social: { label: "Redes sociais", color: "#d08a2c", paid: false },
-  email: { label: "Email", color: "#5a8fa3", paid: false },
+  email: { label: "Email", color: "#3aa6b9", paid: false },
   referencia: { label: "Outros sites", color: "#8c7a5b", paid: false },
-  direto: { label: "Direto", color: "#6b6b6b", paid: false },
-  interno: { label: "Novo separador da loja", color: "#b5b0a8", paid: false },
+  direto: { label: "Direto", color: "#e0b43a", paid: false },
+  interno: { label: "Novo separador da loja", color: "#a8b5a0", paid: false },
 };
 
 export const CHANNEL_ORDER = Object.keys(CHANNEL_INFO) as ChannelKey[];
@@ -95,3 +95,7 @@ export function attribute(input: { url: string; referrer: string | null; host: s
 export function deviceOf(width: number): "mobile" | "tablet" | "desktop" {
   return width < 768 ? "mobile" : width < 1100 ? "tablet" : "desktop";
 }
+
+/** Cores das etapas do funil e das barras das listas (sem preto). */
+export const FUNNEL_COLORS = ["#3b6fd8", "#3aa6b9", "#2f8a68", "#d08a2c", "#c2502e"] as const;
+export const BAR_COLOR = "#5a8fa3";
