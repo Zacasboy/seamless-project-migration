@@ -1,10 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
 import { StoreLayout } from "@/components/StoreLayout";
 import { ProductCard } from "@/components/ProductCard";
 import { productsQuery } from "./index";
-import { trackView } from "@/lib/track";
 import { seo } from "@/lib/site";
 import { CATEGORIES, subsOf } from "@/lib/taxonomy";
 
@@ -35,7 +33,6 @@ export const Route = createFileRoute("/loja")({
 function Shop() {
   const { data } = useSuspenseQuery(productsQuery);
   const { categoria, tipo, genero } = Route.useSearch();
-  useEffect(() => trackView("/loja"), []);
   const byGender = data.filter((p) => !genero || genero === "todos" || p.gender === genero);
   const list = byGender.filter(
     (p) => (!categoria || p.category === categoria) && (!tipo || p.garment_type === tipo),

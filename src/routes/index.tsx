@@ -1,11 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
 import { StoreLayout } from "@/components/StoreLayout";
 import { ProductCard } from "@/components/ProductCard";
 import { listProducts, type Product } from "@/lib/products.functions";
 import { ProductImage } from "@/components/ProductImage";
-import { trackView } from "@/lib/track";
 import { seo } from "@/lib/site";
 import { euro } from "@/lib/cart";
 
@@ -44,7 +42,6 @@ const SERVICE: [string, string][] = [
 
 function Home() {
   const { data } = useSuspenseQuery(productsQuery);
-  useEffect(() => trackView("/"), []);
   const byCat = (c: string) => data.filter((p) => p.category === c);
   const latest = [...data]
     .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""))

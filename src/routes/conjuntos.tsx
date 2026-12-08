@@ -1,13 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
 import { StoreLayout } from "@/components/StoreLayout";
 import { OutfitBoard } from "@/components/OutfitBoard";
 import { euro } from "@/lib/cart";
 import { outfitsQuery, approvedOutfitPhoto } from "@/lib/outfits.functions";
 import { boardPieces } from "@/lib/outfits";
 import { seo } from "@/lib/site";
-import { trackView } from "@/lib/track";
 import { productsQuery } from "./index";
 
 export const Route = createFileRoute("/conjuntos")({
@@ -29,7 +27,6 @@ export const Route = createFileRoute("/conjuntos")({
 function Outfits() {
   const { data: outfits } = useSuspenseQuery(outfitsQuery);
   const { data: products } = useSuspenseQuery(productsQuery);
-  useEffect(() => trackView("/conjuntos"), []);
   return (
     <StoreLayout>
       <div className="mx-auto max-w-[1440px] px-4 py-10 md:px-10">

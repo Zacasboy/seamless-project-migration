@@ -1,3 +1,4 @@
+import { track } from "@/lib/track";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 // O carrinho vive no browser só para mostrar. Os preços finais são sempre
@@ -82,13 +83,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const value: Ctx = {
     items,
     ready,
-    add: (item) =>
+    add: (item) => {
+      track("cart", { productId: item.id, value: item.price });
       setItems((prev) => {
         const key = keyOf(item.id, item.size, item.color);
         const found = prev.find((i) => i.key === key);
         if (found) return prev.map((i) => (i.key === key ? { ...i, qty: clampQty(i.qty + 1) } : i));
         return [...prev, { ...item, key, qty: 1 }].slice(0, 20);
-      }),
+      });
+    },
     remove: (key) => setItems((prev) => prev.filter((i) => i.key !== key)),
     setQty: (key, qty) =>
       setItems((prev) => prev.map((i) => (i.key === key ? { ...i, qty: clampQty(qty) } : i))),

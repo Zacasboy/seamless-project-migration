@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AdminCrud } from "@/components/admin/AdminCrud";
 import { StatusPill } from "@/components/StatusPill";
 import { euro } from "@/lib/cart";
+import { ChannelInsights } from "@/components/admin/ChannelInsights";
 
 export const Route = createFileRoute("/_authenticated/admin/canais")({ component: Page });
 
@@ -20,7 +21,13 @@ function Page() {
     <AdminCrud
       table="ad_channels"
       title="Canais e anúncios"
-      intro="As métricas só aparecem quando o canal está realmente ligado e sincronizado. Até lá, nenhum valor é inventado."
+      intro="Estado de cada plataforma, campanhas a correr e o que cada canal traz em visitas, vendas e produtos (últimos 30 dias). Gasto e cliques só aparecem com a conta de anúncios ligada; nenhum valor é inventado."
+      beforeTable={
+        <>
+          <ChannelInsights />
+          <h2 className="mt-8 text-2xl">Contas e orçamentos</h2>
+        </>
+      }
       searchKeys={["name", "platform"]}
       filterKey="platform"
       filterOptions={PLATFORMS}

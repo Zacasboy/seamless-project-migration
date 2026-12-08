@@ -10,6 +10,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { trackView } from "@/lib/track";
 import { useQuery } from "@tanstack/react-query";
 
 import appCss from "../styles.css?url";
@@ -170,6 +171,10 @@ function RootComponent() {
   }, [router, queryClient]);
 
   useEffect(() => trackAnalyticsPage(path), [path]);
+  // Medição própria: todas as páginas da loja (a de produto regista-se a si própria, com o artigo).
+  useEffect(() => {
+    if (!path.startsWith("/admin") && !path.startsWith("/produto/") && !path.startsWith("/api")) trackView(path);
+  }, [path]);
 
   const isAdmin = path.startsWith("/admin");
 

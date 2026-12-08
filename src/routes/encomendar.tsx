@@ -1,3 +1,4 @@
+import { track } from "@/lib/track";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { StoreLayout } from "@/components/StoreLayout";
@@ -49,6 +50,12 @@ function Checkout() {
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setSession(data.session ? "in" : "out"));
   }, []);
+  // Chegou ao checkout com artigos no carrinho (uma vez por visita a esta página).
+  const hasItems = cart.ready && cart.items.length > 0;
+  useEffect(() => {
+    if (hasItems) track("checkout", { value: cart.total });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao entrar
+  }, [hasItems]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -76,6 +83,7 @@ function Checkout() {
     setBusy(true);
     try {
       const { id } = await placeOrder({ data: input });
+      track("order", { value: cart.total });
       cart.clear();
       await nav({ to: "/obrigado", search: { encomenda: id } });
     } catch (err) {
