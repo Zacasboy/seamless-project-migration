@@ -1,0 +1,74 @@
+# Cópia de segurança diária da base de dados (o plano grátis do Supabase não faz backups).
+# O repositório é público: a cópia é ENCRIPTADA (AES-256) com a palavra-passe BACKUP_PASSPHRASE
+# antes de sair do servidor do GitHub. Fica como "artifact" da execução durante 30 dias.
+# Segredos necessários (Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL    endereço "Session pooler" (Supabase → Connect), com a palavra-passe da base de dados
+#   BACKUP_PASSPHRASE  palavra-passe longa (24+ caracteres) guardada num gestor de palavras-passe
+# Recuperação: docs/RECUPERACAO.md
+name: Backup da base de dados
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # todos os dias às 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-db
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Copiar e encriptar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.repository == 'Zacasboy/seamless-project-migration'
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Confirmar segredos
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Falta o segredo SUPABASE_DB_URL"; exit 1; fi
+          if [ "${#BACKUP_PASSPHRASE}" -lt 24 ]; then echo "::error::BACKUP_PASSPHRASE em falta ou com menos de 24 caracteres"; exit 1; fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Copiar papéis, estrutura e dados
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p backup
+          supabase db dump --remote="$SUPABASE_DB_URL" -f backup/roles.sql --role-only
+          supabase db dump --remote="$SUPABASE_DB_URL" -f backup/schema.sql
+          supabase db dump --remote="$SUPABASE_DB_URL" -f backup/data.sql --data-only --use-copy \
+            -x "storage.buckets_vectors" -x "storage.vector_indexes"
+
+      - name: Verificar a cópia
+        run: |
+          set -euo pipefail
+          for f in roles schema data; do test -s "backup/$f.sql" || { echo "::error::backup/$f.sql vazio"; exit 1; }; done
+          grep -q 'public.products' backup/schema.sql || { echo "::error::Estrutura sem a tabela products"; exit 1; }
+          grep -q 'COPY "public"."products"\|COPY public.products' backup/data.sql || { echo "::error::Dados sem produtos"; exit 1; }
+          ls -la backup
+
+      - name: Encriptar
+        run: |
+          set -euo pipefail
+          name="pallessiani-db-$(date -u +%Y-%m-%dT%H%MZ).tar.gz.gpg"
+          tar czf - backup | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 -o "$name" 3<<<"$BACKUP_PASSPHRASE"
+          rm -rf backup
+          echo "NAME=$name" >> "$GITHUB_ENV"
+          ls -la "$name"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}
+          retention-days: 30
+          if-no-files-found: error
