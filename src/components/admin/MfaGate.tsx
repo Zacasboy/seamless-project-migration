@@ -96,10 +96,10 @@ export function MfaGate({ state, email, onDone, onSignOut }: { state: MfaState; 
             {factor ? (
               <>
                 <img src={factor.qr} alt="Código QR para a app de autenticação" className="h-48 w-48 bg-white p-2" />
-                <details className="w-full text-xs">
-                  <summary className="cursor-pointer text-muted-foreground">Não consegue ler o QR? Use a chave</summary>
+                <div className="w-full text-xs">
+                  <p className="text-muted-foreground">Chave (guarde-a no gestor de palavras-passe; serve também se não conseguir ler o QR):</p>
                   <code className="mt-1 block break-all bg-[var(--plate)] p-2">{factor.secret}</code>
-                </details>
+                </div>
               </>
             ) : (
               !error && <p aria-busy="true" className="text-sm text-muted-foreground">A preparar…</p>
