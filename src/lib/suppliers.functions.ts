@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAdmin } from "@/lib/admin-guard";
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -10,9 +11,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const PROVIDERS = ["cj", "bigbuy", "printful", "brandsgateway", "aliexpress"] as const;
 import { CATEGORY_NAMES as CATEGORIES } from "@/lib/taxonomy";
 
-async function assertAdmin(db: SupabaseClient<Database>, userId: string) {
-  const { data, error } = await db.rpc("has_role", { _user_id: userId, _role: "admin" });
-  if (error || !data) throw new Error("Só administradores podem usar esta função.");
+async function assertAdmin(ctx: Parameters<typeof requireAdmin>[0]) {
+  await requireAdmin(ctx);
 }
 
 // Limite de tempo para não deixar o painel à espera sem fim.
@@ -44,7 +44,7 @@ const friendly = (e: unknown) =>
 export const getSupplierStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { ADAPTERS } = await import("@/server/suppliers");
     const { data: rows } = await context.supabase
       .from("suppliers")
@@ -76,7 +76,7 @@ export const testSupplierConnection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ provider: z.enum(PROVIDERS) }).parse(d))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { ADAPTERS } = await import("@/server/suppliers");
     const a = ADAPTERS[data.provider];
     if (!a.configured()) return { ok: false, message: `Faltam as variáveis ${a.env.join(", ")}` };
@@ -97,7 +97,7 @@ export const previewSupplierProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => refSchema.parse(d))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { resolveRef } = await import("@/server/suppliers");
     const ref = resolveRef(data.input, data.provider);
     if (!ref)
@@ -150,7 +150,7 @@ export const importSupplierProduct = createServerFn({ method: "POST" })
   .validator((d: unknown) => parseOrExplain(importSchema, d))
   .handler(async ({ data, context }) => {
     const db = context.supabase;
-    await assertAdmin(db, context.userId);
+    await assertAdmin(context);
     const { resolveRef } = await import("@/server/suppliers");
     const { productStockStatus } = await import("@/server/supplier-sync");
     const ref = resolveRef(data.input, data.provider);
@@ -279,7 +279,7 @@ export const importSupplierProduct = createServerFn({ method: "POST" })
 export const syncSuppliersNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { syncSupplierStock } = await import("@/server/supplier-sync");
     return syncSupplierStock(context.supabase);
   });
@@ -289,7 +289,7 @@ export const checkOrderSupplierStock = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ orderId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const db = context.supabase;
-    await assertAdmin(db, context.userId);
+    await assertAdmin(context);
     const { data: items, error } = await db
       .from("order_items")
       .select("product_id, size, title")
@@ -326,7 +326,7 @@ export const checkOrderSupplierStock = createServerFn({ method: "POST" })
 export const startAliExpressAuth = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { aliexpressAdapter, authorizeUrl, aliexpressRedirectUri } = await import(
       "@/server/suppliers/aliexpress"
     );
@@ -352,7 +352,7 @@ export const startAliExpressAuth = createServerFn({ method: "POST" })
 export const checkChannels = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { runChannelCheck } = await import("@/server/channel-check");
     return {
       checkedAt: new Date().toISOString(),
@@ -365,7 +365,7 @@ export const getProductSupplier = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ productId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { data: link } = await context.supabase
       .from("product_supplier_links")
       .select("external_product_id, supplier_product_url, last_checked_at, suppliers(name, provider_key)")
@@ -389,7 +389,7 @@ export const refreshFromSupplier = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ productId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const db = context.supabase;
-    await assertAdmin(db, context.userId);
+    await assertAdmin(context);
     const { data: link } = await db
       .from("product_supplier_links")
       .select("external_product_id, suppliers(provider_key)")

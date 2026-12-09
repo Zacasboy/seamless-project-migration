@@ -12,9 +12,9 @@ export const safeRedirect = (v: unknown) =>
   typeof v === "string" && /^\/(?!\/)[\w\-/.]*$/.test(v) && !v.includes("..") ? v : undefined;
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (s: Record<string, unknown>): { redirect?: string | undefined } => {
+  validateSearch: (s: Record<string, unknown>): { redirect?: string | undefined; motivo?: "inatividade" | undefined } => {
     const r = safeRedirect(s["redirect"]);
-    return r ? { redirect: r } : {};
+    return { ...(r ? { redirect: r } : {}), ...(s["motivo"] === "inatividade" ? { motivo: "inatividade" as const } : {}) };
   },
   head: () =>
     seo({
@@ -52,7 +52,7 @@ function strength(pw: string) {
 
 function AuthPage() {
   const nav = useNavigate();
-  const { redirect } = Route.useSearch();
+  const { redirect, motivo } = Route.useSearch();
   const [mode, setMode] = useState<"in" | "up" | "reset" | "new">("in");
   useEffect(() => {
     // Quem chega pela ligação de recuperação define aqui a nova palavra-passe.
@@ -174,6 +174,11 @@ function AuthPage() {
           </div>
         )}
 
+        {motivo === "inatividade" && (
+          <p role="status" className="mt-4 border-l-2 border-[var(--brand-accent)] bg-[var(--plate)] px-3 py-2 text-sm">
+            A sessão do painel terminou por inatividade. Entre de novo para continuar.
+          </p>
+        )}
         <form onSubmit={submit} noValidate className="mt-6 space-y-4">
           <div hidden={mode === "new"}>
             <Label htmlFor="email">Email</Label>

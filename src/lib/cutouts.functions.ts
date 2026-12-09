@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAdmin } from "@/lib/admin-guard";
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -15,9 +16,8 @@ export const CUTOUT_BUCKET = "outfit-cutouts";
 const MAX_SOURCE = 8 * 1024 * 1024;
 const MAX_CUTOUT = 5 * 1024 * 1024;
 
-async function assertAdmin(db: SupabaseClient<Database>, userId: string) {
-  const { data, error } = await db.rpc("has_role", { _user_id: userId, _role: "admin" });
-  if (error || !data) throw new Error("Só administradores podem usar esta função.");
+async function assertAdmin(ctx: Parameters<typeof requireAdmin>[0]) {
+  await requireAdmin(ctx);
 }
 
 // Só endereços https públicos (sem IPs nem nomes internos).
@@ -39,7 +39,7 @@ export const fetchPhotoForCutout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ url: z.string().url().max(2000) }).parse(d))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const res = await fetch(safeUrl(data.url), {
       redirect: "follow",
       signal: AbortSignal.timeout(20_000),
@@ -63,7 +63,7 @@ export const saveCutout = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const bytes = Buffer.from(data.png.slice(data.png.indexOf(",") + 1), "base64");
     // Confirma que é mesmo um PNG.
     if (bytes.byteLength > MAX_CUTOUT || bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a")
@@ -111,7 +111,7 @@ export const setPhotoTreatment = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as unknown as SupabaseClient;
     const cur = await db.from("products").select("photo_cutouts").eq("id", data.productId).maybeSingle();
@@ -140,7 +140,7 @@ export const replicateCutout = createServerFn({ method: "POST" })
     z.object({ productId: z.string().min(1).max(64), photo: z.string().regex(/^https:\/\/\S+$/).max(2000) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     safeUrl(data.photo);
     const { birefnetCutout } = await import("@/server/replicate");
     const { cropPng, isPng } = await import("@/server/png-crop");
@@ -177,7 +177,7 @@ export const reshootOutfit = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     for (const u of [data.composite, ...data.references]) safeUrl(u);
     const { reshootFlatLay } = await import("@/server/replicate");
     const { bytes, type } = await reshootFlatLay(data.composite, data.references);

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAdmin } from "@/lib/admin-guard";
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AGENT_KEYS, RULES, type RuleKey } from "@/lib/agents";
@@ -8,9 +9,8 @@ import { AGENT_KEYS, RULES, type RuleKey } from "@/lib/agents";
 // Funções do painel para os agentes. As execuções e as decisões sobre alterações correm
 // no servidor com a service role, depois de confirmar que quem pede é administrador.
 
-async function assertAdmin(db: SupabaseClient<Database>, userId: string) {
-  const { data, error } = await db.rpc("has_role", { _user_id: userId, _role: "admin" });
-  if (error || !data) throw new Error("Só administradores podem usar esta função.");
+async function assertAdmin(ctx: Parameters<typeof requireAdmin>[0]) {
+  await requireAdmin(ctx);
 }
 
 async function adminDb() {
@@ -26,7 +26,7 @@ export const getAgentsOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = context.supabase;
-    await assertAdmin(db, context.userId);
+    await assertAdmin(context);
     const { claudeConfigured, agentModel } = await import("@/server/agents/claude");
     const { webSearchEnabled } = await import("@/server/agents/definitions");
     const { data: settings, error } = await db.from("agent_settings").select("*");
@@ -70,7 +70,7 @@ export const runAgentNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ agent: agentSchema }).parse(d))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { claudeConfigured } = await import("@/server/agents/claude");
     if (!claudeConfigured()) throw new Error("Falta ANTHROPIC_API_KEY no servidor (Vercel → Environment Variables).");
     const { runAgent } = await import("@/server/agents/runtime");
@@ -91,7 +91,7 @@ export const updateAgentSettings = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { agent, ...rest } = data;
     const { error } = await context.supabase
       .from("agent_settings")
@@ -105,7 +105,7 @@ export const getAgentRun = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { data: run, error } = await context.supabase.from("agent_runs").select("*").eq("id", data.id).single();
     if (error) throw new Error(error.message);
     const { data: actions } = await context.supabase
@@ -122,7 +122,7 @@ export const listAgentActions = createServerFn({ method: "GET" })
     z.object({ status: z.enum(["proposed", "applied", "all"]).default("all"), limit: z.number().int().min(1).max(200).default(60) }).parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     let q = context.supabase.from("agent_actions").select("*").order("created_at", { ascending: false }).limit(data.limit);
     if (data.status !== "all") q = q.eq("status", data.status);
     const { data: rows, error } = await q;
@@ -136,7 +136,7 @@ export const decideAgentAction = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid(), decision: z.enum(["approve", "reject", "undo"]) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const db = await adminDb();
     const { approveAction, undoAction } = await import("@/server/agents/journal");
     const { data: a, error } = await db.from("agent_actions").select("*").eq("id", data.id).single();
@@ -163,7 +163,7 @@ export const decideAgentAction = createServerFn({ method: "POST" })
 export const listMarketingContent = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { data, error } = await context.supabase
       .from("marketing_content")
       .select("*")
@@ -180,7 +180,7 @@ export const setContentStatus = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid(), status: z.enum(["draft", "approved", "published", "archived"]) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { error } = await context.supabase
       .from("marketing_content")
       .update({ status: data.status, updated_at: new Date().toISOString() })
@@ -192,7 +192,7 @@ export const setContentStatus = createServerFn({ method: "POST" })
 export const listAgentPlans = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { data, error } = await context.supabase
       .from("agent_plans")
       .select("*")
@@ -216,7 +216,7 @@ export const updatePlanStatus = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const db = context.supabase;
     type PlanRow = Database["public"]["Tables"]["agent_plans"]["Row"];
     const patch: Partial<PlanRow> = { updated_at: new Date().toISOString() };
@@ -241,7 +241,7 @@ export const runRulesNow = createServerFn({ method: "POST" })
     z.object({ productIds: z.array(z.string().uuid()).max(500).optional() }).parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { runRules } = await import("@/server/agents/rules");
     const r = await runRules(await adminDb(), {
       trigger: data.productIds?.length ? "import" : "manual",
@@ -267,7 +267,7 @@ export const updateRulesSettings = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.supabase, context.userId);
+    await assertAdmin(context);
     const { error } = await context.supabase
       .from("agent_settings")
       .update({

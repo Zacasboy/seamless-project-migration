@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAdmin } from "@/lib/admin-guard";
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -9,9 +10,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 const DISCONTINUED = "discontinued";
 
-async function admin(db: SupabaseClient<Database>, userId: string) {
-  const { data, error } = await db.rpc("has_role", { _user_id: userId, _role: "admin" });
-  if (error || !data) throw new Error("Só administradores podem usar esta função.");
+async function admin(ctx: Parameters<typeof requireAdmin>[0]) {
+  await requireAdmin(ctx);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin as unknown as SupabaseClient;
 }
@@ -31,7 +31,7 @@ export type DiscontinuedRow = {
 export const listDiscontinued = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<DiscontinuedRow[]> => {
-    const db = await admin(context.supabase, context.userId);
+    const db = await admin(context);
     const { data, error } = await db
       .from("product_supplier_links")
       .select("product_id, external_product_id, last_checked_at, suppliers(name), products(title, slug, image_url)")
@@ -69,7 +69,7 @@ export const deleteDiscontinued = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => Input.parse(d))
   .handler(async ({ data, context }) => {
-    const db = await admin(context.supabase, context.userId);
+    const db = await admin(context);
     const link = await db
       .from("product_supplier_links")
       .select("id")
@@ -95,7 +95,7 @@ export const keepDiscontinued = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => Input.parse(d))
   .handler(async ({ data, context }) => {
-    const db = await admin(context.supabase, context.userId);
+    const db = await admin(context);
     const { error } = await db
       .from("product_supplier_links")
       .update({ availability_status: "out_of_stock" })

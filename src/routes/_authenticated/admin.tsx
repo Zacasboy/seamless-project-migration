@@ -3,6 +3,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useChecks } from "@/lib/admin-data";
+import { useCallback } from "react";
+import { MfaGate, readMfa } from "@/components/admin/MfaGate";
+import { useIdleLogout } from "@/lib/idle";
+
+// Sessão do painel termina após 30 minutos sem atividade (aviso no último minuto).
+const IDLE_MINUTES = 30;
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -55,12 +61,12 @@ function useAccess() {
     queryKey: ["access"],
     queryFn: async () => {
       const { data: u } = await supabase.auth.getUser();
-      if (!u.user) return { admin: false, email: "" };
+      if (!u.user) return { admin: false, email: "", mfa: null };
       const { data: admin } = await supabase.rpc("has_role", {
         _user_id: u.user.id,
         _role: "admin",
       });
-      return { admin: !!admin, email: u.user.email ?? "" };
+      return { admin: !!admin, email: u.user.email ?? "", mfa: admin ? await readMfa() : null };
     },
   });
 }
@@ -70,12 +76,15 @@ function AdminLayout() {
   const qc = useQueryClient();
   const nav = useNavigate();
 
-  async function signOut() {
-    await qc.cancelQueries();
-    qc.clear();
-    await supabase.auth.signOut();
-    await nav({ to: "/auth", replace: true });
-  }
+  const signOut = useCallback(
+    async (reason?: "inatividade") => {
+      await qc.cancelQueries();
+      qc.clear();
+      await supabase.auth.signOut();
+      await nav({ to: "/auth", replace: true, search: (reason ? { motivo: reason } : {}) as never });
+    },
+    [qc, nav],
+  );
 
   if (access.isLoading)
     return (
@@ -89,12 +98,27 @@ function AdminLayout() {
         Não foi possível verificar o acesso. Atualize a página.
       </p>
     );
-  if (!access.data!.admin) return <NoAccess email={access.data!.email} onSignOut={signOut} />;
-  return <Shell email={access.data!.email} onSignOut={signOut} />;
+  const a = access.data!;
+  if (!a.admin) return <NoAccess email={a.email} onSignOut={() => void signOut()} />;
+  // Verificação em dois passos obrigatória: configurar na primeira vez, confirmar em cada sessão.
+  if (a.mfa && a.mfa.aal !== "aal2")
+    return (
+      <MfaGate
+        state={a.mfa}
+        email={a.email}
+        onSignOut={() => void signOut()}
+        onDone={async () => {
+          await supabase.auth.refreshSession();
+          await qc.invalidateQueries();
+        }}
+      />
+    );
+  return <Shell email={a.email} onSignOut={() => void signOut()} onIdle={() => void signOut("inatividade")} />;
 }
 
-function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
+function Shell({ email, onSignOut, onIdle }: { email: string; onSignOut: () => void; onIdle: () => void }) {
   const { failed, snap, mig } = useChecks();
+  const idle = useIdleLogout({ minutes: IDLE_MINUTES, warnSeconds: 60, onTimeout: onIdle });
   const pending = snap.data?.orders.filter((o) => o.status === "pending").length ?? 0;
   const badge = (b?: NavItem["badge"]) => (b === "checks" ? failed : b === "orders" ? pending : 0);
 
@@ -182,6 +206,22 @@ function Shell({ email, onSignOut }: { email: string; onSignOut: () => void }) {
           <Outlet />
         </div>
       </main>
+      {idle.left !== null && (
+        <div role="alertdialog" aria-labelledby="idle-t" aria-describedby="idle-d" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md border bg-card p-4 shadow-lg">
+          <p id="idle-t" className="font-medium">A sessão vai terminar</p>
+          <p id="idle-d" className="mt-1 text-sm text-muted-foreground">
+            Por segurança, o painel fecha após {IDLE_MINUTES} minutos sem atividade. Faltam <span className="num">{idle.left}</span> s.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" onClick={idle.keep} autoFocus className="bg-foreground px-3 py-1.5 text-sm text-background">
+              Continuar
+            </button>
+            <button type="button" onClick={onSignOut} className="border px-3 py-1.5 text-sm">
+              Terminar sessão
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
