@@ -24,11 +24,12 @@ As funções ficam em Londres (`lhr1`), junto à base de dados Supabase (eu-west
 | `VITE_GA_MEASUREMENT_ID` | Google Analytics 4 (só com consentimento) | Opcional |
 | `VITE_CAMPAIGN_IMAGE_URL` | Fotografia do banner (https) | Opcional |
 | `CJ_API_KEY`, `PRINTFUL_TOKEN`, `PRINTFUL_STORE_ID`, `BIGBUY_API_KEY`, `BIGBUY_TAXONOMIES`, `BIGBUY_SANDBOX` | Fornecedores por API | Conforme os fornecedores |
+| `META_AD_ACCOUNT_ID`, `META_ADS_TOKEN` | Só servidor: anúncios Meta (Facebook + Instagram) em Canais e anúncios. Ver «Ligar a Meta Ads» | Para o gasto dos anúncios |
 | `VERCEL_CRON_SCHEDULE` | Frequência da tarefa automática (ver 4) | Só no Pro |
 
 Regras:
 - Tudo o que começa por `VITE_` vai para o browser. **Nunca** use `VITE_` em chaves secretas.
-- `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` e as chaves dos fornecedores: marcar como **Sensitive** e só no ambiente **Production**.
+- `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `META_ADS_TOKEN` e as chaves dos fornecedores: marcar como **Sensitive** e só no ambiente **Production**.
 - Gerar o `CRON_SECRET` no Terminal: `openssl rand -hex 32`.
 - Alterar uma variável `VITE_` exige um novo deploy.
 
@@ -47,6 +48,14 @@ Definida em `vite.config.ts` e gerada no build: `GET /api/cron/sync-stock`, com
 - **Pro:** definir `VERCEL_CRON_SCHEDULE` = `*/15 * * * *` e fazer novo deploy.
 
 Entre execuções, o checkout confirma sempre o stock no fornecedor e o painel tem «Sincronizar stock agora».
+
+## 4b. Ligar a Meta Ads (Facebook + Instagram)
+
+1. Em business.facebook.com › **Definições do negócio › Contas › Contas de anúncios**, copie o ID da conta (`act_123…` ou só os números) para `META_AD_ACCOUNT_ID`.
+2. Em **Utilizadores › Utilizadores de sistema**, crie um utilizador de sistema (função Funcionário), atribua-lhe a conta de anúncios com acesso **Ver desempenho** e gere um token com a permissão `ads_read` e validade «Nunca». Guarde-o em `META_ADS_TOKEN` (Sensitive, Production).
+3. Faça redeploy e, no painel, abra **Canais e anúncios › Sincronizar Meta Ads**. Depois disso a tarefa diária atualiza os números.
+
+Cada campanha ativa (ou com resultados nos últimos 30 dias) aparece como uma linha da plataforma Meta com gasto, impressões, cliques e compras. Se o token deixar de funcionar, o cartão volta a «Conta não ligada». `META_GRAPH_VERSION` (opcional, por omissão `v26.0`) muda a versão da API.
 
 ## 5. Domínio (amen.pt)
 

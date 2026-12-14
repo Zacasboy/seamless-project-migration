@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- tabela ad_channels com colunas dinâmicas */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Panel } from "@/components/admin/AdminHeader";
@@ -7,6 +7,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { euro } from "@/lib/cart";
+import { syncMetaAdsNow } from "@/lib/suppliers.functions";
 import { SITE } from "@/lib/site";
 import { platformStats, PLATFORMS } from "@/lib/traffic";
 import { num, pct, useTraffic } from "@/lib/traffic-data";
@@ -55,6 +56,7 @@ export function ChannelInsights() {
                 <h3 className="text-xl">{p.key}</h3>
                 {connected ? <StatusPill tone="pass">Conta ligada</StatusPill> : <StatusPill tone="none">Conta não ligada</StatusPill>}
               </div>
+              {p.key === "Meta" && <MetaSyncButton />}
               {!connected && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   {p.key === "Email"
@@ -109,6 +111,25 @@ export function ChannelInsights() {
       </div>
       <CampaignLink />
     </div>
+  );
+}
+
+function MetaSyncButton() {
+  const qc = useQueryClient();
+  const sync = useMutation({
+    mutationFn: () => syncMetaAdsNow(),
+    onSuccess: (r) => {
+      if (!r.configured) toast.error(`Faltam na Vercel: ${r.env.join(", ")}. Defina-as e faça redeploy.`);
+      else if (!r.ok) toast.error(r.error);
+      else toast.success(`${r.campaigns} campanhas sincronizadas, ${euro(r.spend)} gastos em 30 dias`);
+      void qc.invalidateQueries({ queryKey: ["admin"] });
+    },
+    onError: (e) => toast.error((e as Error).message),
+  });
+  return (
+    <Button variant="outline" size="sm" className="mt-2" onClick={() => sync.mutate()} disabled={sync.isPending}>
+      {sync.isPending ? "A sincronizar…" : "Sincronizar Meta Ads"}
+    </Button>
   );
 }
 
