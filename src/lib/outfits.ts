@@ -4,6 +4,7 @@
 
 import { cutoutFor } from "@/lib/photos";
 import { findType } from "@/lib/taxonomy";
+import { ALL_PALETTES, NEUTRALS, familyOf, isLook, type Family, type Palette } from "./color-palettes";
 
 export type Role = "cima" | "camada" | "calcas" | "calcado" | "acessorio" | "mala";
 
@@ -162,55 +163,9 @@ export const sortByRole = <T extends { role: Role }>(items: T[]) =>
   [...items].sort((a, b) => ORDER.indexOf(a.role) - ORDER.indexOf(b.role));
 
 // ---------- Cores e combinações ----------
+// Famílias de cor e paletas vivem em color-palettes.ts (também usadas no editor de conjuntos).
 
-export type Family =
-  | "preto"
-  | "branco"
-  | "creme"
-  | "bege"
-  | "camel"
-  | "castanho"
-  | "chocolate"
-  | "cinzento"
-  | "azul-marinho"
-  | "azul"
-  | "bordeaux"
-  | "verde"
-  | "outra";
-
-const FAMILY_WORDS: [RegExp, Family][] = [
-  [/\b(chocolat|chocolate|coffee|castanho escuro|dark brown|espresso)\b|\bcaf[eé](?![a-zà-ÿ])/i, "chocolate"],
-  [/\b(navy|azul[- ]marinho|azul escuro|dark blue|marinho)\b/i, "azul-marinho"],
-  [/\b(bordeaux|burgundy|wine|vinho)\b/i, "bordeaux"],
-  [/\b(camel|caramel|tan|conhaque)\b/i, "camel"],
-  [/\b(cream|creme|marfim|ivory|off[- ]white|branco[- ]sujo|ecru)\b/i, "creme"],
-  [/\b(beige|bege|caqui|khaki|areia|sand|damasco|apricot|champanhe|champagne)\b/i, "bege"],
-  [/\b(brown|castanho|marrom)\b/i, "castanho"],
-  [/\b(black|preto|negro)\b/i, "preto"],
-  [/\b(white|branco)\b/i, "branco"],
-  [/\b(gr[ae]y|cinzento|cinza)\b/i, "cinzento"],
-  [/\b(green|verde|olive|oliva)\b/i, "verde"],
-  [/\b(blue|azul)\b/i, "azul"],
-];
-
-export function familyOf(color: string | null | undefined): Family {
-  if (!color) return "outra";
-  return FAMILY_WORDS.find(([re]) => re.test(color))?.[1] ?? "outra";
-}
-
-/** Combinações da paleta da marca (inspiradas no guia de cores enviado). */
-export const PALETTES: { name: string; mood: string; a: Family[]; b: Family[] }[] = [
-  { name: "Chocolate e creme", mood: "Luxo discreto", a: ["chocolate", "castanho"], b: ["creme", "bege", "branco"] },
-  { name: "Bege e chocolate", mood: "Sofisticado", a: ["bege", "camel"], b: ["chocolate", "castanho"] },
-  { name: "Azul-marinho e camel", mood: "Clássico", a: ["azul-marinho"], b: ["camel", "bege", "castanho"] },
-  { name: "Azul-marinho e branco", mood: "Polido", a: ["azul-marinho"], b: ["branco", "creme"] },
-  { name: "Cinzento e branco", mood: "Limpo", a: ["cinzento"], b: ["branco", "creme"] },
-  { name: "Cinzento e bordeaux", mood: "Afirmativo", a: ["cinzento"], b: ["bordeaux"] },
-  { name: "Chocolate e preto", mood: "Presença", a: ["chocolate"], b: ["preto"] },
-  { name: "Preto e cinzento", mood: "Sóbrio", a: ["preto"], b: ["cinzento"] },
-  { name: "Bege e branco", mood: "Leve", a: ["bege"], b: ["branco", "creme"] },
-  { name: "Verde e creme", mood: "Old money", a: ["verde"], b: ["creme", "bege"] },
-];
+export { FAMILY_INFO, LOOKS, PALETTES, familyOf, matchingPalettes, paletteByName, paletteFits, paletteSwatches, type Family, type Palette } from "./color-palettes";
 
 type CatalogItem = {
   id: string;
@@ -242,7 +197,7 @@ const pickColor = (p: CatalogItem, fams: Family[]): string | undefined => {
  * Sugestões de conjuntos sem IA: para cada combinação de cores, junta uma parte de cima,
  * umas calças e um calçado do mesmo público, com cores da combinação (+ acessório, se houver).
  */
-export function suggestOutfits(products: CatalogItem[], max = 6): Suggestion[] {
+export function suggestOutfits(products: CatalogItem[], max = 6, palettes: Palette[] = ALL_PALETTES): Suggestion[] {
   const live = products.filter((p) => p.published && (p.image_url || p.gallery?.length));
   const by = (r: Role) => live.filter((p) => roleOf(p) === r || (r === "cima" && roleOf(p) === "camada"));
   const tops = by("cima");
@@ -253,18 +208,24 @@ export function suggestOutfits(products: CatalogItem[], max = 6): Suggestion[] {
   const seen = new Set<string>();
   const fits = (p: CatalogItem, g: string) => !p.gender || p.gender === "unisex" || g === "unisex" || p.gender === g;
 
-  for (const pal of PALETTES) {
-    for (const [topFam, bottomFam] of [
-      [pal.a, pal.b],
-      [pal.b, pal.a],
-    ] as const) {
+  for (const pal of palettes) {
+    const all = [...pal.a, ...pal.b];
+    // Paletas de 5 cores: qualquer par de cores diferentes da paleta serve (não só a × b).
+    const pairs: [Family[], Family[]][] = isLook(pal)
+      ? [[all, all]]
+      : [
+          [pal.a, pal.b],
+          [pal.b, pal.a],
+        ];
+    for (const [topFam, anyBottomFam] of pairs) {
       for (const top of tops) {
         const tColor = pickColor(top, [...topFam]);
         if (tColor === undefined) continue;
+        const bottomFam = isLook(pal) ? anyBottomFam.filter((f) => f !== familyOf(tColor)) : anyBottomFam;
         const g = top.gender ?? "unisex";
         const bottom = bottoms.find((b) => fits(b, g) && pickColor(b, [...bottomFam]) !== undefined);
         if (!bottom) continue;
-        const shoeFams: Family[] = [...pal.a, ...pal.b, "preto", "branco"];
+        const shoeFams: Family[] = [...pal.a, ...pal.b, ...NEUTRALS];
         const shoe = shoes.find((s) => fits(s, g) && pickColor(s, shoeFams) !== undefined);
         if (!shoe) continue;
         const key = [top.id, bottom.id, shoe.id].sort().join();
