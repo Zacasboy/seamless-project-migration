@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireAdmin } from "@/lib/admin-guard";
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { safeFetch, safeUrl } from "@/server/safe-fetch";
 
 // Recortes (fotografias sem fundo) para os quadros dos conjuntos.
 // O recorte é feito no navegador do administrador; aqui só se lê a fotografia original
@@ -21,27 +22,13 @@ async function assertAdmin(ctx: Parameters<typeof requireAdmin>[0]) {
 }
 
 // Só endereços https públicos (sem IPs nem nomes internos).
-function safeUrl(raw: string): URL {
-  const u = new URL(raw);
-  const host = u.hostname.toLowerCase();
-  if (
-    u.protocol !== "https:" ||
-    !host.includes(".") ||
-    /^[\d.]+$/.test(host) ||
-    host.includes(":") ||
-    /(^|\.)(localhost|local|internal)$/.test(host)
-  )
-    throw new Error("Endereço de fotografia inválido.");
-  return u;
-}
 
 export const fetchPhotoForCutout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ url: z.string().url().max(2000) }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const res = await fetch(safeUrl(data.url), {
-      redirect: "follow",
+    const res = await safeFetch(data.url, {
       signal: AbortSignal.timeout(20_000),
       headers: { Accept: "image/avif,image/webp,image/png,image/jpeg,image/*" },
     });

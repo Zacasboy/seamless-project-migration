@@ -58,7 +58,7 @@ describe("BiRefNet na Replicate", () => {
     expect(url).toContain("/v1/models/google/nano-banana/predictions");
     expect(body.input?.["image_input"]).toEqual(["https://x.supabase.co/conjuntos/c.png", "https://x.supabase.co/a.png", "https://x.supabase.co/b.png"]);
     expect(body.input?.["aspect_ratio"]).toBe("match_input_image");
-    expect(String(body.input?.["prompt"])).toMatch(/same position/);
+    expect(String(body.input?.["prompt"])).toMatch(/no person/);
     expect(r.type).toBe("image/png");
   });
 

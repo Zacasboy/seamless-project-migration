@@ -363,9 +363,12 @@ function Editor({
       toast.error("Escolha pelo menos 2 peças.");
       return;
     }
+    // Para não sobrepor edições feitas enquanto a composição corre.
+    const startedWith = `${draft.background}|${draft.pieces.map((p) => `${p.key}:${p.productId}`).join(",")}`;
     try {
       const ready: Piece[] = [];
       const skipped: string[] = [];
+      const left: Piece[] = [];
       for (const [i, pc] of draft.pieces.entries()) {
         const p = productOf(pc.productId);
         if (!p) continue;
@@ -377,28 +380,57 @@ function Editor({
           const source = usable.includes(pc.image) ? pc.image : usable[0];
           if (!source) {
             skipped.push(p.title);
+            left.push(pc);
             continue;
           }
-          image = ((await processProductPhoto(p.id, source, { force: "recorte", onStatus: (m) => setComposing(`${p.title}: ${m}`) })) as { url: string }).url;
+          const onStatus = (m: string) => setComposing(`${p.title}: ${m}`);
+          try {
+            image = ((await processProductPhoto(p.id, source, { force: "recorte", onStatus })) as { url: string }).url;
+          } catch (err) {
+            // A Replicate falhou (limite de pedidos, fotografia ilegível…): recorta grátis aqui no navegador.
+            // Se o navegador vir uma pessoa na foto, a peça fica fora da composição (a IA trata dela).
+            console.warn("Recorte na Replicate falhou; a usar o navegador.", err);
+            image = (await processProductPhoto(p.id, source, { engine: "navegador", onStatus })).url;
+          }
+          if (!image) {
+            skipped.push(p.title);
+            left.push(pc);
+            continue;
+          }
         }
         ready.push({ ...pc, image, layout: { ...pc.layout, cutout: true } });
       }
       if (skipped.length)
-        toast.warning(`Ficaram de fora (só têm fotografias com pessoa): ${skipped.join(", ")}. Importe uma fotografia só do produto.`);
-      if (ready.length < 2) throw new Error("São precisas pelo menos 2 peças com fotografia só do produto.");
+        toast.warning(
+          `Ficaram fora da composição (só têm fotografias com pessoa): ${skipped.join(", ")}. Entram na mesma em «Fotografar com IA», que as mostra sem pessoa.`,
+        );
+      if (!ready.length) throw new Error("É precisa pelo menos 1 peça com fotografia só do produto.");
       setComposing("A compor a imagem…");
       const { imageSize } = await import("@/lib/cutout");
-      const sizes = await Promise.all(ready.map((pc) => imageSize(pc.image)));
-      const withRole = ready.map((pc, i) => ({ pc, role: roleOf(productOf(pc.productId) ?? {}), aspect: sizes[i]!.width / Math.max(1, sizes[i]!.height) }));
+      // As peças de fora também recebem um lugar: fica vazio na composição e a IA põe lá a peça.
+      const all = [...ready, ...left];
+      const sizes = await Promise.all(all.map((pc) => imageSize(pc.image).catch(() => ({ width: 3, height: 4 }))));
+      const withRole = all.map((pc, i) => ({ pc, role: roleOf(productOf(pc.productId) ?? {}), aspect: sizes[i]!.width / Math.max(1, sizes[i]!.height) }));
       const ordered = sortByRole(withRole);
       const layouts = fitLayout(ordered);
       const pieces = ordered.map((o, i) => ({ ...o.pc, layout: layouts[i]! }));
+      const outside = new Set(left.map((pc) => pc.key));
       const { renderOutfit } = await import("@/lib/outfit-render");
-      const png = await renderOutfit(draft.background, pieces);
+      const png = await renderOutfit(draft.background, pieces.filter((pc) => !outside.has(pc.key)));
       const { url } = await saveCutout({ data: { productId: "conjuntos", png } });
       // Nova composição: a fotografia por IA anterior deixa de corresponder às posições.
-      setDraft((d) => d && { ...d, pieces, cover: url, aiImage: "", aiStatus: "" });
-      toast.success("Composição criada. Agora pode «Fotografar com IA» ou ajustar as peças e criar de novo.");
+      // As peças que ficaram fora da composição continuam no conjunto (e vão para «Fotografar com IA»).
+      let stale = false;
+      setDraft((d) => {
+        if (!d) return d;
+        if (`${d.background}|${d.pieces.map((p) => `${p.key}:${p.productId}`).join(",")}` !== startedWith) {
+          stale = true;
+          return d;
+        }
+        return { ...d, pieces, cover: url, aiImage: "", aiStatus: "" };
+      });
+      if (stale) toast.warning("O conjunto mudou enquanto a imagem era criada. Carregue de novo em «Criar imagem do conjunto».");
+      else toast.success("Composição criada. Agora pode «Fotografar com IA» ou ajustar as peças e criar de novo.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível criar a imagem.");
     } finally {
@@ -412,12 +444,31 @@ function Editor({
   const [shooting, setShooting] = useState(false);
   const reshoot = async () => {
     if (!draft.cover) return;
+    const cover = draft.cover;
     setShooting(true);
     try {
-      const references = draft.pieces.map((p) => p.image).filter(isStoredCutout).slice(0, 7);
-      const { url } = await reshootOutfit({ data: { composite: draft.cover, references } });
-      setDraft((d) => d && { ...d, aiImage: url, aiStatus: "pendente" });
-      toast.success("Fotografia criada. Compare com a composição antes de aprovar.");
+      // Uma referência por peça: o recorte, se houver; senão a fotografia original (mesmo com pessoa),
+      // para a IA mostrar a peça sozinha. Assim nenhuma peça do conjunto fica de fora.
+      const references = draft.pieces
+        .map((pc) => {
+          const p = productOf(pc.productId);
+          if (isStoredCutout(pc.image)) return pc.image;
+          return (p && draftCutoutFor(p, pc.image)) || pc.image || (p ? productPhotos(p)[0] : "") || "";
+        })
+        .filter((u) => /^https:\/\//.test(u))
+        .slice(0, 7);
+      const { url } = await reshootOutfit({ data: { composite: cover, references } });
+      // Se a composição mudou entretanto, esta fotografia já não lhe corresponde.
+      let stale = false;
+      setDraft((d) => {
+        if (!d || d.cover !== cover) {
+          stale = true;
+          return d;
+        }
+        return { ...d, aiImage: url, aiStatus: "pendente" };
+      });
+      if (stale) toast.warning("A composição mudou entretanto. Fotografe de novo com IA.");
+      else toast.success("Fotografia criada. Compare com a composição antes de aprovar.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível criar a fotografia.");
     } finally {

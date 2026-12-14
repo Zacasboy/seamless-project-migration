@@ -1,5 +1,7 @@
 // BiRefNet (MIT) na Replicate: recorte de fotografias de produto no servidor (~0,0015 $ por foto).
 // A chave fica só na Vercel (REPLICATE_API_TOKEN); nunca vai para o navegador.
+import { safeFetch } from "./safe-fetch";
+
 const API = "https://api.replicate.com/v1";
 const MODEL = "sprited/birefnet";
 let version: string | null = null;
@@ -93,8 +95,7 @@ const SOURCE_MAX = 8 * 1024 * 1024;
  */
 export async function toReplicateInput(imageUrl: string): Promise<string> {
   if (READABLE.test(new URL(imageUrl).hostname)) return imageUrl;
-  const r = await fetch(imageUrl, {
-    redirect: "follow",
+  const r = await safeFetch(imageUrl, {
     signal: AbortSignal.timeout(20_000),
     headers: {
       // Só JPEG/PNG: o alicdn devolve AVIF ou WebP quando o pedido os aceita, e o modelo não lê AVIF.
@@ -131,14 +132,21 @@ export async function birefnetCutout(imageUrl: string): Promise<Uint8Array> {
   return (await download(out)).bytes;
 }
 
-// Pedido ao modelo de edição: fotografar a composição como flat-lay sem mudar as peças nem as posições.
+// Pedido ao modelo de edição: transformar o rascunho num flat-lay de estilista, visto de cima, sem pessoa.
 export const RESHOOT_PROMPT =
-  "Re-photograph the FIRST image as a professional top-down fashion flat-lay photograph on the same plain background. " +
-  "Keep every item exactly the same product: same colours, fabric texture, logos, buttons, stitching and proportions. " +
-  "Keep each item in the same position, size and rotation as in the first image. " +
-  "The other images show each real product for reference; match them faithfully. " +
-  "Make it look naturally arranged by a stylist: garments laid flat (remove any hangers), shoes shown as a matching pair, " +
-  "soft natural contact shadows, even soft studio light. Do not add, remove or change any item. No people, no text, no extra props.";
+  "Create one professional top-down fashion flat-lay photograph of a complete outfit, shot straight from above. " +
+  "Background: a plain, smooth, matte medium-grey surface (like a studio floor), evenly lit, filling the whole frame. " +
+  "The FIRST image is a draft of the layout. The OTHER images show each real product: include EVERY product shown in them " +
+  "exactly once, and nothing else; do not add any item that is not in those images. " +
+  "Keep each product faithful: same colour, fabric texture, pattern, collar, buttons, stitching, hardware and proportions. " +
+  "If a product photo shows it worn by a person or on a hanger, show only the garment, entire and laid flat, with no person, " +
+  "no body parts, no hands, no hanger and no mannequin. " +
+  "Keep each item roughly in the same area and size as in the draft (product links sit on those positions); a product " +
+  "missing from the draft goes into the empty space left for it. Items may overlap slightly at the edges, like a stylist's " +
+  "arrangement: tops laid flat with sleeves neatly folded or angled, trousers laid lengthwise, shoes (if any) as a matching pair, " +
+  "small accessories (if any) placed naturally. " +
+  "Garments look naturally pressed with gentle realistic folds; soft diffuse light with subtle natural contact shadows. " +
+  "Every item fully inside the frame with a small margin. No people, no text, no extra props.";
 
 /**
  * "Fotografa" a composição feita no painel com o Gemini 2.5 Flash Image (google/nano-banana, oficial).
@@ -150,7 +158,7 @@ export async function reshootFlatLay(composite: string, references: string[]) {
     input: {
       prompt: RESHOOT_PROMPT,
       image_input: images,
-      aspect_ratio: "match_input_image",
+      aspect_ratio: "match_input_image", // a composição já é 4:5, o formato do feed do Instagram
       output_format: "png",
     },
   });
