@@ -659,7 +659,7 @@ function Editor({
                   </div>
                   <label className="mt-2 flex items-center gap-2 text-xs">
                     <input type="checkbox" checked={regions} onChange={(e) => setRegions(e.target.checked)} />
-                    Mostrar o contorno das peças: arraste cada contorno para cima da peça na fotografia (são os pontos clicáveis da loja)
+                    Mostrar o contorno das peças: clique numa peça, arraste-a para cima dela na fotografia e use a pega do canto para a redimensionar (são as zonas clicáveis da loja)
                   </label>
                   <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
                     <li>Cada peça é o mesmo produto (cor, padrão, logótipo, botões)?</li>
