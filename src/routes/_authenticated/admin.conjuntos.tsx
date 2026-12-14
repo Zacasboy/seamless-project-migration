@@ -27,6 +27,7 @@ import {
 import { cutoutFor, draftCutoutFor, isStoredCutout, productOnlyPhotos, productPhotos } from "@/lib/photos";
 import { reshootOutfit, saveCutout } from "@/lib/cutouts.functions";
 import { processProductPhoto } from "@/lib/cutout-flow";
+import { Mannequin3DPreview } from "@/components/outfit/Mannequin3DPreview";
 
 export const Route = createFileRoute("/_authenticated/admin/conjuntos")({ component: Page });
 
@@ -773,6 +774,23 @@ function Editor({
           </div>
         </div>
       </div>
+      <Preview3DSection />
     </Panel>
+  );
+}
+
+/** Manequim 3D rotativo (frente → ¾ → perfil → costas → frente, 3 s). Só carrega o Three.js quando se abre. */
+function Preview3DSection() {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="border-t" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer select-none px-5 py-3 text-sm">Manequim 3D rotativo</summary>
+      <div className="px-5 pb-5">
+        <div className="mx-auto max-w-[360px]">{open && <Mannequin3DPreview />}</div>
+        <p className="mx-auto mt-2 max-w-[360px] text-xs text-muted-foreground">
+          Manequim neutro para ver poses e ângulos de apresentação. As peças do conjunto ainda não são vestidas no modelo.
+        </p>
+      </div>
+    </details>
   );
 }
