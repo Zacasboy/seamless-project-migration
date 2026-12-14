@@ -12,6 +12,7 @@ export type Layout = {
   x: number; // % da largura do quadro (canto superior esquerdo)
   y: number; // % da altura
   w: number; // % da largura
+  h?: number | undefined; // % da altura: só para a zona clicável sobre a fotografia por IA (ajustada à mão)
   r: number; // rotação em graus
   z: number;
   cutout?: boolean | undefined; // fotografia sem fundo (PNG): ganha sombra suave

@@ -60,6 +60,7 @@ export function OutfitBoard({
   const pointer = useRef<string>("mouse");
   const board = useRef<HTMLDivElement>(null);
   const drag = useRef<{ key: string; dx: number; dy: number } | null>(null);
+  const resize = useRef<{ key: string; x0: number; y0: number; w0: number; h0: number } | null>(null);
   const focus = editable ? selected : active;
 
   const startDrag = (e: ReactPointerEvent, p: BoardPiece) => {
@@ -80,6 +81,25 @@ export function OutfitBoard({
     const x = Math.max(-10, Math.min(95, ((e.clientX - r.left) / r.width) * 100 - drag.current.dx));
     const y = Math.max(-10, Math.min(95, ((e.clientY - r.top) / r.height) * 100 - drag.current.dy));
     onMove?.(p.key, { ...p.layout, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+  };
+  // Sobre a fotografia por IA: a pega no canto redimensiona a zona clicável (largura e altura livres).
+  const startResize = (e: ReactPointerEvent, p: BoardPiece, el: HTMLElement | null) => {
+    if (!board.current || !el) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onSelect?.(p.key);
+    const r = board.current.getBoundingClientRect();
+    resize.current = { key: p.key, x0: e.clientX, y0: e.clientY, w0: p.layout.w, h0: p.layout.h ?? (el.offsetHeight / r.height) * 100 };
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+  const moveResize = (e: ReactPointerEvent, p: BoardPiece) => {
+    const s = resize.current;
+    if (!s || s.key !== p.key || !board.current) return;
+    e.stopPropagation();
+    const r = board.current.getBoundingClientRect();
+    const w = Math.max(4, Math.min(100, s.w0 + ((e.clientX - s.x0) / r.width) * 100));
+    const h = Math.max(4, Math.min(100, s.h0 + ((e.clientY - s.y0) / r.height) * 100));
+    onMove?.(p.key, { ...p.layout, w: Math.round(w * 10) / 10, h: Math.round(h * 10) / 10 });
   };
 
   return (
@@ -108,6 +128,8 @@ export function OutfitBoard({
           left: `${p.layout.x}%`,
           top: `${p.layout.y}%`,
           width: `${p.layout.w}%`,
+          // Zona ajustada à mão sobre a fotografia: altura própria em vez da proporção do recorte.
+          ...(photo && p.layout.h ? { height: `${p.layout.h}%` } : {}),
           zIndex: isOn ? 50 : p.layout.z,
           transform: `rotate(${p.layout.r}deg) ${isOn && !editable && !photo ? "translateY(-1.5%) scale(1.04)" : ""}`,
           // Sobre a fotografia: a peça em foco fica iluminada e o resto escurece ligeiramente.
@@ -121,7 +143,7 @@ export function OutfitBoard({
             draggable={false}
             loading={eager ? "eager" : "lazy"}
             decoding="async"
-            className={cn("block h-auto w-full", photo && "opacity-0")}
+            className={cn("block h-auto w-full", photo && "opacity-0", photo && p.layout.h && "absolute inset-0 h-full object-cover")}
             style={{
               // Fotografias com fundo claro "fundem-se" no quadro; recortes ganham sombra natural.
               mixBlendMode: !p.layout.cutout && bg.light ? "multiply" : undefined,
@@ -146,6 +168,19 @@ export function OutfitBoard({
               onPointerUp={() => (drag.current = null)}
             >
               {img}
+              {photo && isOn && (
+                <span
+                  role="presentation"
+                  title="Arraste para redimensionar a zona"
+                  className="absolute -bottom-2 -right-2 z-10 h-4 w-4 cursor-nwse-resize rounded-sm border-2 border-white bg-[var(--brand-accent)] shadow"
+                  onPointerDown={(e) => startResize(e, p, e.currentTarget.parentElement)}
+                  onPointerMove={(e) => moveResize(e, p)}
+                  onPointerUp={(e) => {
+                    e.stopPropagation();
+                    resize.current = null;
+                  }}
+                />
+              )}
             </div>
           );
         return (
