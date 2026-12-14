@@ -43,7 +43,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { to: "/admin/clientes", label: "Clientes" },
       { to: "/admin/canais", label: "Canais e anúncios" },
       { to: "/admin/trafego", label: "Tráfego" },
-      { to: "/admin/radar", label: "Radar de oportunidades" },
+      { to: "/admin/bi", label: "Business Intelligence" },
     ],
   },
   { group: "Operar", items: [{ to: "/admin/fornecedores", label: "Fornecedores" }] },
@@ -196,7 +196,7 @@ function Shell({ email, onSignOut, onIdle }: { email: string; onSignOut: () => v
             >
               <span>
                 <b>A base de dados ainda não tem a atualização de 16/11.</b> Encomendas online,
-                Radar e alguns campos dos formulários ficam indisponíveis até ser aplicada.
+                Business Intelligence e alguns campos dos formulários ficam indisponíveis até ser aplicada.
               </span>
               <Link to="/admin/definicoes" className="font-semibold underline underline-offset-4">
                 Ver detalhes

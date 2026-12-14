@@ -112,7 +112,7 @@ export function computeChecks(s: Snapshot, migrationApplied: boolean | undefined
     state: migrationApplied === undefined ? "none" : migrationApplied ? "pass" : "fail",
     value: migrationApplied ? "Aplicada" : "Por aplicar",
     limit: "Aplicada",
-    action: "Aplicar a migration 20261116020000 para ativar encomendas e o Radar.",
+    action: "Aplicar a migration 20261116020000 para ativar encomendas e o Business Intelligence.",
     to: "/admin/definicoes",
   });
 
