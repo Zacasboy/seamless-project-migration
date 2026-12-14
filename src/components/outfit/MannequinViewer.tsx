@@ -147,6 +147,13 @@ export default function MannequinViewer() {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     setReduced(mq.matches);
     if (!mq.matches) setPlaying(true);
+    // Se a preferência mudar com o visualizador aberto, parar logo a animação.
+    const onChange = (e: MediaQueryListEvent) => {
+      setReduced(e.matches);
+      if (e.matches) setPlaying(false);
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
   }, []);
 
   const onEnd = () => {
@@ -175,6 +182,11 @@ export default function MannequinViewer() {
       >
         <Canvas
           shadows
+          // Em pausa só volta a desenhar quando é preciso (redimensionar, etc.).
+          frameloop={playing ? "always" : "demand"}
+          fallback={
+            <p className="p-4 text-sm">Este navegador não consegue mostrar a vista 3D (WebGL).</p>
+          }
           style={{ position: "absolute", inset: 0 }}
           camera={{ position: [0, 0.95, 4.4], fov: 32 }}
           dpr={[1, 1.5]}

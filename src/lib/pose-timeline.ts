@@ -91,9 +91,9 @@ export const easeInOutCubic = (x: number) =>
 
 export type Sample = { rootYaw: number; joints: Joints; pose: string; progress: number };
 
-/** Sample the timeline at time t (seconds). t is clamped to [0, CYCLE_SECONDS]. */
+/** Sample the timeline at time t (seconds). t is clamped to [0, CYCLE_SECONDS]; non-finite t counts as 0. */
 export function samplePose(t: number): Sample {
-  const time = Math.min(Math.max(t, 0), CYCLE_SECONDS);
+  const time = Number.isFinite(t) ? Math.min(Math.max(t, 0), CYCLE_SECONDS) : 0;
   let i = 0;
   while (i < KEYFRAMES.length - 2) {
     const next = KEYFRAMES[i + 1];

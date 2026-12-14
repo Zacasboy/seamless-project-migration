@@ -29,6 +29,8 @@ describe("pose-timeline", () => {
   it("limita o tempo e devolve sempre valores finitos", () => {
     expect(samplePose(-1).rootYaw).toBe(0);
     expect(samplePose(99).progress).toBe(1);
+    expect(samplePose(Number.NaN).rootYaw).toBe(0);
+    expect(samplePose(Number.NaN).progress).toBe(0);
     for (let i = 0; i <= 300; i++) {
       const s = samplePose((i / 300) * CYCLE_SECONDS);
       expect(Number.isFinite(s.rootYaw)).toBe(true);
