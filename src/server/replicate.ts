@@ -71,12 +71,14 @@ export async function toReplicateInput(imageUrl: string): Promise<string> {
     redirect: "follow",
     signal: AbortSignal.timeout(20_000),
     headers: {
-      Accept: "image/avif,image/webp,image/png,image/jpeg,image/*",
+      // Só JPEG/PNG: o alicdn devolve AVIF ou WebP quando o pedido os aceita, e o modelo não lê AVIF.
+      Accept: "image/jpeg,image/png",
       "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36",
     },
   });
   const type = (r.headers.get("content-type") ?? "").split(";")[0]!.trim();
   if (!r.ok || !type.startsWith("image/")) throw new Error(`Não foi possível ler a fotografia do fornecedor (${r.status}).`);
+  if (!/^image\/(jpeg|png|webp|gif)$/i.test(type)) throw new Error(`O fornecedor enviou a fotografia num formato que a Replicate não lê (${type}).`);
   const bytes = new Uint8Array(await r.arrayBuffer());
   if (bytes.byteLength > SOURCE_MAX) throw new Error("Fotografia demasiado grande (máx. 8 MB).");
   if (bytes.byteLength <= INLINE_MAX) return `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;

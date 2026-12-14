@@ -85,4 +85,16 @@ describe("BiRefNet na Replicate", () => {
     const { toReplicateInput } = await import("./replicate");
     await expect(toReplicateInput("https://ae01.alicdn.com/kf/a.jpg")).rejects.toThrow(/fornecedor \(403\)/);
   });
+
+  it("pede só JPEG/PNG ao fornecedor (o alicdn manda AVIF, que o modelo não lê) e recusa AVIF", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
+    let accept = "";
+    vi.stubGlobal("fetch", async (_u: string, init?: RequestInit) => {
+      accept = new Headers(init?.headers).get("Accept") ?? "";
+      return new Response(new Uint8Array([1]), { headers: { "content-type": "image/avif" } });
+    });
+    const { toReplicateInput } = await import("./replicate");
+    await expect(toReplicateInput("https://ae01.alicdn.com/kf/a.jpg")).rejects.toThrow(/image\/avif/);
+    expect(accept).toBe("image/jpeg,image/png");
+  });
 });
