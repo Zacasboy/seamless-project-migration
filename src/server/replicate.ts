@@ -13,14 +13,17 @@ const headers = () => ({ Authorization: `Bearer ${token()}`, "Content-Type": "ap
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // Contas com crédito de teste e sem cartão: 1 pedido/s e no máximo 6 pedidos/min.
-export const RETRY_429 = { tries: 4, maxWaitMs: 35_000, budgetMs: 100_000 };
+export const RETRY_429 = { tries: 4, maxWaitMs: 60_000, budgetMs: 100_000 };
 
-/** Tempo de espera pedido pela Replicate num 429 ("resets in ~30s" ou Retry-After). */
+/** Tempo de espera pedido pela Replicate num 429 (Retry-After em segundos ou data, ou "resets in ~30s"). */
 export function retryDelay(r: Response, detail: string) {
-  const header = Number(r.headers.get("retry-after"));
+  const raw = r.headers.get("retry-after") ?? "";
+  const asDate = Date.parse(raw);
+  const header = /^\d+$/.test(raw.trim()) ? Number(raw) : Number.isFinite(asDate) ? Math.ceil((asDate - Date.now()) / 1000) : 0;
   const fromText = Number(/~?\s*(\d+)\s*s/.exec(detail)?.[1]);
   const secs = header > 0 ? header : fromText > 0 ? fromText : 10;
-  return Math.min(RETRY_429.maxWaitMs, (secs + 1) * 1000);
+  // Um pouco de folga aleatória para pedidos simultâneos não voltarem todos ao mesmo tempo.
+  return Math.min(RETRY_429.maxWaitMs, secs * 1000 + 1000 + Math.floor(Math.random() * 2000));
 }
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
@@ -61,8 +64,8 @@ async function predict(url: string, body: unknown): Promise<string> {
   const started = Date.now();
   while (!["succeeded", "failed", "canceled"].includes(p.status)) {
     if (Date.now() - started > 230_000) throw new Error("A Replicate demorou demasiado. Tente de novo.");
-    // Intervalo largo: cada consulta conta para o limite de pedidos por minuto.
-    await sleep(5000);
+    // 10 s entre consultas: cada uma conta para o limite de 6 pedidos por minuto.
+    await sleep(10_000);
     p = await call<Prediction>(p.urls?.get ?? `${API}/predictions/${p.id}`, { headers: headers() });
   }
   if (p.status !== "succeeded") throw new Error(`A Replicate falhou${p.error ? `: ${String(p.error).slice(0, 160)}` : "."}`);

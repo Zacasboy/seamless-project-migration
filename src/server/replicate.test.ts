@@ -28,7 +28,7 @@ describe("BiRefNet na Replicate", () => {
     const create = calls.find((c) => c.url.endsWith("/predictions"))!;
     expect(JSON.parse(create.body!)).toMatchObject({ version: "v123", input: { image: "data:image/jpeg;base64,/9j/", output_format: "cutout" } });
     expect(create.auth).toBe("Bearer r8_test");
-  }, 15000);
+  }, 25000);
 
   it("explica a falta da chave e a falta de saldo", async () => {
     const { birefnetCutout } = await import("./replicate");
@@ -119,9 +119,15 @@ describe("BiRefNet na Replicate", () => {
 
   it("lê o tempo de espera do 429 e desiste com uma mensagem clara", async () => {
     const m = await import("./replicate");
-    m.RETRY_429.maxWaitMs = 35_000;
-    expect(m.retryDelay(new Response(null, { status: 429 }), "Your rate limit resets in ~30s.")).toBe(31_000);
-    expect(m.retryDelay(new Response(null, { status: 429, headers: { "retry-after": "4" } }), "")).toBe(5_000);
+    m.RETRY_429.maxWaitMs = 60_000;
+    const d1 = m.retryDelay(new Response(null, { status: 429 }), "Your rate limit resets in ~30s.");
+    expect(d1).toBeGreaterThanOrEqual(31_000);
+    expect(d1).toBeLessThan(33_000);
+    const d2 = m.retryDelay(new Response(null, { status: 429, headers: { "retry-after": "4" } }), "");
+    expect(d2).toBeGreaterThanOrEqual(5_000);
+    expect(d2).toBeLessThan(7_000);
+    const when = new Date(Date.now() + 20_000).toUTCString();
+    expect(m.retryDelay(new Response(null, { status: 429, headers: { "retry-after": when } }), "")).toBeGreaterThanOrEqual(19_000);
     vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
     vi.stubGlobal("fetch", async () => json({ detail: "throttled" }, 429));
     m.RETRY_429.maxWaitMs = 5;
