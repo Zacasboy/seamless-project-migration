@@ -165,6 +165,18 @@ function Page() {
           </button>
         ))}
       </nav>
+      {where === "error" && (
+        <p role="alert" className="text-sm text-destructive">
+          Não foi possível ler as ponderações guardadas. As alterações ficam neste navegador até a
+          ligação voltar.
+        </p>
+      )}
+      {d?.truncated && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Há mais registos do que o painel lê de uma vez: os totais usam os mais recentes e podem
+          estar incompletos.
+        </p>
+      )}
       {where === "local" && (
         <p role="status" className="text-xs text-muted-foreground">
           As ponderações ficam guardadas só neste navegador até ser aplicada a atualização da base
@@ -177,25 +189,25 @@ function Page() {
           {(q.error as Error).message}
         </p>
       )}
+      {tab === "mercado" && <Mercado />}
+      {tab === "tendencias" && <Tendencias />}
+      {tab === "contexto" && <Contexto s={s} update={update} />}
+      {tab === "pestel" && <PestelView s={s} update={update} />}
+      {tab === "swot" && <SwotView s={s} update={update} />}
+      {tab === "concorrencia" && <Concorrencia />}
+      {tab === "estrategico" && <Estrategico s={s} />}
+      {tab === "oportunidades" && <OpportunitiesSection />}
       {d && (
         <>
           {tab === "decisao" && (
             <Decisao s={s} portfolio={portfolio} beh={beh!} seg={seg!} camp={camp!} go={go} />
           )}
-          {tab === "mercado" && <Mercado />}
-          {tab === "tendencias" && <Tendencias />}
-          {tab === "contexto" && <Contexto s={s} update={update} />}
-          {tab === "pestel" && <PestelView s={s} update={update} />}
-          {tab === "swot" && <SwotView s={s} update={update} />}
           {tab === "bcg" && (
             <Bcg rows={portfolio} cut={cut} setCut={(v) => update((p) => ({ ...p, bcgCut: v }))} />
           )}
           {tab === "segmentacao" && <Segmentacao seg={seg!} s={s} />}
           {tab === "comportamento" && <Comportamento beh={beh!} />}
-          {tab === "concorrencia" && <Concorrencia />}
-          {tab === "estrategico" && <Estrategico s={s} />}
           {tab === "operacional" && <Operacional camp={camp!} beh={beh!} />}
-          {tab === "oportunidades" && <OpportunitiesSection />}
         </>
       )}
     </div>
@@ -968,13 +980,11 @@ function Segmentacao({ seg, s }: { seg: Seg; s: BiSettings }) {
 
 function Comportamento({ beh }: { beh: Beh }) {
   const steps = beh.funnel;
-  const drop = steps
-    .slice(1)
-    .map((x, i) => ({
-      from: steps[i]!.label,
-      to: x.label,
-      rate: steps[i]!.v ? x.v / steps[i]!.v : null,
-    }));
+  const drop = steps.slice(1).map((x, i) => ({
+    from: steps[i]!.label,
+    to: x.label,
+    rate: steps[i]!.v ? x.v / steps[i]!.v : null,
+  }));
   const worst = drop.filter((d) => d.rate != null).sort((a, b) => a.rate! - b.rate!)[0];
   const label = (k: string) => CHANNEL_INFO[k as ChannelKey]?.label ?? k;
   return (
@@ -1068,10 +1078,8 @@ function Concorrencia() {
 }
 
 function Estrategico({ s }: { s: BiSettings }) {
-  const top = ageRank(s.age)
-    .slice(0, 2)
-    .flatMap((b) => (b.id.match(/\d+/g) ?? []).map(Number));
-  const span = top.length ? `${Math.min(...top)} a ${Math.max(...top)}` : "25 a 44";
+  const [a, b] = ageRank(s.age);
+  const span = `${a!.label} ou ${b!.label}`;
   const mix: [string, string][] = [
     [
       "Produto",

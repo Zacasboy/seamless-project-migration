@@ -10,7 +10,12 @@ function useLiveFindings() {
     queryFn: async () => {
       const [{ data: products }, { data: views }] = await Promise.all([
         supabase.from("products").select("id,title,stock_status,price,cost,published"),
-        supabase.from("page_views").select("product_id").not("product_id", "is", null).limit(5000),
+        supabase
+          .from("page_views")
+          .select("product_id")
+          .not("product_id", "is", null)
+          .or("event.is.null,event.eq.view")
+          .limit(5000),
       ]);
       const viewCount = new Map<string, number>();
       for (const v of views ?? [])

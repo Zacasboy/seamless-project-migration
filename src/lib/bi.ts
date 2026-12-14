@@ -590,6 +590,9 @@ export type BiChannel = {
 
 const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
+/** Estados de encomenda que contam como venda (pendentes e canceladas ficam de fora). */
+const SOLD = new Set(["confirmed", "shipped", "delivered"]);
+
 export type Quadrant = "star" | "q" | "cow" | "dog";
 export const QUAD: Record<Quadrant, { label: string; tone: Tone; action: string }> = {
   star: {
@@ -679,7 +682,7 @@ export function categoryPortfolio(
   }
   for (const it of items) {
     const c = it.product_id && cat.get(it.product_id);
-    if (!c || it.status === "cancelled") continue;
+    if (!c || !SOLD.has(it.status ?? "") || Date.parse(it.created_at) < d60) continue;
     row(c).revenue += n(it.unit_price) * n(it.quantity);
   }
   const list = [...rows.values()];
@@ -690,8 +693,8 @@ export function categoryPortfolio(
   return list
     .map(({ m, ...r }) => {
       const val = basis === "revenue" ? r.revenue : r.views;
-      const growth =
-        r.viewsPrev > 0 ? (r.views - r.viewsPrev) / r.viewsPrev : r.views > 0 ? 1 : null;
+      // Sem visitas no período anterior não há base para medir crescimento.
+      const growth = r.viewsPrev > 0 ? (r.views - r.viewsPrev) / r.viewsPrev : null;
       const relShare = max > 0 ? val / max : 0;
       const share =
         basis === "revenue" ? (totRev ? r.revenue / totRev : 0) : totViews ? r.views / totViews : 0;
@@ -705,7 +708,7 @@ export function categoryPortfolio(
         share,
         margin: m.length ? m.reduce((a, b) => a + b, 0) / m.length : null,
         q,
-        enough: r.views + r.viewsPrev >= 20 || r.revenue > 0,
+        enough: growth != null && (r.views + r.viewsPrev >= 20 || r.revenue > 0),
       };
     })
     .sort((a, b) => b.share - a.share || b.products - a.products);
@@ -723,8 +726,10 @@ export function behaviour(views: BiView[]) {
       channel: string;
     }
   >();
-  views.forEach((v, i) => {
-    const k = v.session_id ?? `solo-${i}`;
+  // Registos antigos sem sessão ficam fora do funil para não contarem como sessões soltas.
+  views.forEach((v) => {
+    const k = v.session_id;
+    if (!k) return;
     const s = sessions.get(k) ?? {
       cart: false,
       checkout: false,
@@ -773,10 +778,10 @@ export function segments(products: BiProduct[], customers: BiCustomer[]) {
   for (const p of live)
     gender.set(p.gender || "sem género", (gender.get(p.gender || "sem género") ?? 0) + 1);
   const bands = [
-    { label: "Até 30 €", min: 0, max: 30 },
-    { label: "30 a 60 €", min: 30, max: 60 },
-    { label: "60 a 90 €", min: 60, max: 90 },
-    { label: "Mais de 90 €", min: 90, max: Infinity },
+    { label: "Menos de 30 €", min: 0, max: 30 },
+    { label: "30 a 59,99 €", min: 30, max: 60 },
+    { label: "60 a 89,99 €", min: 60, max: 90 },
+    { label: "90 € ou mais", min: 90, max: Infinity },
   ].map((b) => ({
     label: b.label,
     v: live.filter((p) => n(p.price) >= b.min && n(p.price) < b.max).length,
@@ -816,14 +821,16 @@ export function campaignStats(channels: BiChannel[]) {
       cpa: n(c.conversions) > 0 ? spend / n(c.conversions) : null,
     };
   });
-  const spend = rows.reduce((t, r) => t + r.spend, 0);
-  const rev = rows.reduce((t, r) => t + r.rev, 0);
+  // Só contas ligadas entram nos totais: valores de contas desligadas podem estar desatualizados.
+  const live = rows.filter((r) => r.linked);
+  const spend = live.reduce((t, r) => t + r.spend, 0);
+  const rev = live.reduce((t, r) => t + r.rev, 0);
   return {
     rows,
     spend,
     rev,
     roas: spend > 0 ? rev / spend : null,
-    linked: rows.filter((r) => r.linked).length,
+    linked: live.length,
   };
 }
 

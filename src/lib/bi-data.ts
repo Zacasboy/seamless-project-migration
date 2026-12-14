@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- bi_settings e colunas novas de page_views fora dos tipos gerados */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { BiChannel, BiCustomer, BiItem, BiProduct, BiView } from "@/lib/bi";
 
@@ -29,6 +30,7 @@ export function useBiData() {
         ),
       ]);
       if (products.error) throw new Error("Não foi possível ler os produtos.");
+      const truncated = (items.data ?? []).length >= 20000 || (views.data ?? []).length >= 50000;
       return {
         products: (products.data ?? []) as BiProduct[],
         items: ((items.data ?? []) as any[]).map((r) => ({
@@ -41,9 +43,11 @@ export function useBiData() {
         views: (views.data ?? []) as BiView[],
         customers: (customers.data ?? []) as BiCustomer[],
         channels: (channels.data ?? []) as BiChannel[],
+        truncated,
       };
     },
     staleTime: 60_000,
+    retry: 1,
   });
 }
 
@@ -65,11 +69,18 @@ const readLocal = (): BiSettings => {
   }
 };
 
-/** Ponderações: na tabela bi_settings se existir; senão neste navegador. */
+const MISSING_TABLE = /PGRST205|42P01|does not exist|schema cache/i;
+
+/**
+ * Ponderações: na tabela bi_settings se existir; senão neste navegador.
+ * Edições feitas antes de a leitura terminar ganham à versão da base de dados.
+ * Cada escrita lê a versão atual e junta só os campos alterados, para não apagar edições de outro separador.
+ */
 export function useBiSettings() {
   const [s, setS] = useState<BiSettings>({});
-  const [where, setWhere] = useState<"db" | "local" | "loading">("loading");
+  const [where, setWhere] = useState<"db" | "local" | "loading" | "error">("loading");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dirty = useRef<BiSettings>({});
   useEffect(() => {
     let live = true;
     (async () => {
@@ -79,21 +90,47 @@ export function useBiSettings() {
         .maybeSingle();
       if (!live) return;
       if (error) {
-        setS(readLocal());
-        setWhere("local");
-      } else {
-        setS((data?.value as BiSettings) ?? readLocal());
-        setWhere("db");
+        setS((prev) => ({ ...readLocal(), ...prev }));
+        setWhere(MISSING_TABLE.test(`${error.code} ${error.message}`) ? "local" : "error");
+        return;
       }
+      setS((prev) => ({ ...((data?.value as BiSettings) ?? readLocal()), ...prev }));
+      setWhere("db");
     })();
     return () => {
       live = false;
     };
   }, []);
+  const flush = useCallback(async () => {
+    const patch = dirty.current;
+    dirty.current = {};
+    const cur = await (supabase.from("bi_settings" as any) as any)
+      .select("value")
+      .eq("key", "analysis")
+      .maybeSingle();
+    const merged = { ...((cur.data?.value as BiSettings) ?? {}), ...patch };
+    const { error } = await (supabase.from("bi_settings" as any) as any).upsert({
+      key: "analysis",
+      value: merged,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) {
+      dirty.current = { ...patch, ...dirty.current };
+      toast.error(
+        "Não foi possível guardar as ponderações. Ficaram neste navegador; tenta de novo.",
+      );
+    }
+  }, []);
+  // Uma escrita que falta fazer quando a leitura inicial termina.
+  useEffect(() => {
+    if (where === "db" && Object.keys(dirty.current).length) void flush();
+  }, [where, flush]);
   const update = useCallback(
     (fn: (prev: BiSettings) => BiSettings) => {
       setS((prev) => {
         const next = fn(prev);
+        for (const k of Object.keys(next) as (keyof BiSettings)[])
+          if (next[k] !== prev[k]) (dirty.current as any)[k] = next[k];
         try {
           localStorage.setItem(LSK, JSON.stringify(next));
         } catch {
@@ -101,18 +138,12 @@ export function useBiSettings() {
         }
         if (where === "db") {
           if (timer.current) clearTimeout(timer.current);
-          timer.current = setTimeout(() => {
-            void (supabase.from("bi_settings" as any) as any).upsert({
-              key: "analysis",
-              value: next,
-              updated_at: new Date().toISOString(),
-            });
-          }, 600);
+          timer.current = setTimeout(() => void flush(), 600);
         }
         return next;
       });
     },
-    [where],
+    [where, flush],
   );
   return { s, update, where };
 }
