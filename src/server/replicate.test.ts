@@ -28,7 +28,7 @@ describe("BiRefNet na Replicate", () => {
     const create = calls.find((c) => c.url.endsWith("/predictions"))!;
     expect(JSON.parse(create.body!)).toMatchObject({ version: "v123", input: { image: "data:image/jpeg;base64,/9j/", output_format: "cutout" } });
     expect(create.auth).toBe("Bearer r8_test");
-  }, 15000);
+  }, 25000);
 
   it("explica a falta da chave e a falta de saldo", async () => {
     const { birefnetCutout } = await import("./replicate");
@@ -96,5 +96,41 @@ describe("BiRefNet na Replicate", () => {
     const { toReplicateInput } = await import("./replicate");
     await expect(toReplicateInput("https://ae01.alicdn.com/kf/a.jpg")).rejects.toThrow(/image\/avif/);
     expect(accept).toBe("image/jpeg,image/png");
+  });
+
+  it("espera e repete quando a Replicate limita os pedidos (429)", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
+    let n = 0;
+    vi.stubGlobal("fetch", async (u: string) => {
+      if (u.endsWith("/models/sprited/birefnet")) {
+        if (++n < 3) return json({ detail: "Request was throttled. Your rate limit resets in ~30s." }, 429);
+        return json({ latest_version: { id: "v9" } });
+      }
+      if (u.endsWith("/predictions")) return json({ id: "p", status: "succeeded", output: "https://replicate.delivery/z.png" });
+      if (u === "https://replicate.delivery/z.png") return new Response(new Uint8Array([0x89]));
+      return json({}, 404);
+    });
+    const m = await import("./replicate");
+    m.RETRY_429.maxWaitMs = 5;
+    const out = await m.birefnetCutout("https://x.supabase.co/a.png");
+    expect(out[0]).toBe(0x89);
+    expect(n).toBe(3);
+  });
+
+  it("lê o tempo de espera do 429 e desiste com uma mensagem clara", async () => {
+    const m = await import("./replicate");
+    m.RETRY_429.maxWaitMs = 60_000;
+    const d1 = m.retryDelay(new Response(null, { status: 429 }), "Your rate limit resets in ~30s.");
+    expect(d1).toBeGreaterThanOrEqual(31_000);
+    expect(d1).toBeLessThan(33_000);
+    const d2 = m.retryDelay(new Response(null, { status: 429, headers: { "retry-after": "4" } }), "");
+    expect(d2).toBeGreaterThanOrEqual(5_000);
+    expect(d2).toBeLessThan(7_000);
+    const when = new Date(Date.now() + 20_000).toUTCString();
+    expect(m.retryDelay(new Response(null, { status: 429, headers: { "retry-after": when } }), "")).toBeGreaterThanOrEqual(19_000);
+    vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
+    vi.stubGlobal("fetch", async () => json({ detail: "throttled" }, 429));
+    m.RETRY_429.maxWaitMs = 5;
+    await expect(m.birefnetCutout("https://x.supabase.co/a.png")).rejects.toThrow(/6 por minuto/);
   });
 });

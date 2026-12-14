@@ -11,11 +11,36 @@ function token() {
 }
 const headers = () => ({ Authorization: `Bearer ${token()}`, "Content-Type": "application/json" });
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// Contas com crédito de teste e sem cartão: 1 pedido/s e no máximo 6 pedidos/min.
+export const RETRY_429 = { tries: 4, maxWaitMs: 60_000, budgetMs: 100_000 };
+
+/** Tempo de espera pedido pela Replicate num 429 (Retry-After em segundos ou data, ou "resets in ~30s"). */
+export function retryDelay(r: Response, detail: string) {
+  const raw = r.headers.get("retry-after") ?? "";
+  const asDate = Date.parse(raw);
+  const header = /^\d+$/.test(raw.trim()) ? Number(raw) : Number.isFinite(asDate) ? Math.ceil((asDate - Date.now()) / 1000) : 0;
+  const fromText = Number(/~?\s*(\d+)\s*s/.exec(detail)?.[1]);
+  const secs = header > 0 ? header : fromText > 0 ? fromText : 10;
+  // Um pouco de folga aleatória para pedidos simultâneos não voltarem todos ao mesmo tempo.
+  return Math.min(RETRY_429.maxWaitMs, secs * 1000 + 1000 + Math.floor(Math.random() * 2000));
+}
+
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(90_000) });
+  const started = Date.now();
+  let r: Response;
+  for (let attempt = 1; ; attempt++) {
+    r = await fetch(url, { ...init, signal: AbortSignal.timeout(90_000) });
+    if (r.status !== 429) break;
+    const wait = retryDelay(r, await r.text().catch(() => ""));
+    if (attempt >= RETRY_429.tries || Date.now() - started + wait > RETRY_429.budgetMs)
+      throw new Error(
+        "A Replicate está a limitar os pedidos (contas sem cartão associado só podem fazer 6 por minuto). Tente daqui a um minuto ou associe um método de pagamento na Replicate.",
+      );
+    await sleep(wait);
+  }
   if (r.status === 401) throw new Error("A Replicate recusou a chave REPLICATE_API_TOKEN.");
   if (r.status === 402) throw new Error("Sem saldo na Replicate: adicione crédito em replicate.com/account/billing.");
-  if (r.status === 429) throw new Error("Demasiados pedidos à Replicate; tente daqui a um minuto.");
   if (!r.ok) throw new Error(`A Replicate respondeu ${r.status}.`);
   return (await r.json()) as T;
 }
@@ -39,7 +64,8 @@ async function predict(url: string, body: unknown): Promise<string> {
   const started = Date.now();
   while (!["succeeded", "failed", "canceled"].includes(p.status)) {
     if (Date.now() - started > 230_000) throw new Error("A Replicate demorou demasiado. Tente de novo.");
-    await new Promise((r) => setTimeout(r, 2000));
+    // 10 s entre consultas: cada uma conta para o limite de 6 pedidos por minuto.
+    await sleep(10_000);
     p = await call<Prediction>(p.urls?.get ?? `${API}/predictions/${p.id}`, { headers: headers() });
   }
   if (p.status !== "succeeded") throw new Error(`A Replicate falhou${p.error ? `: ${String(p.error).slice(0, 160)}` : "."}`);
