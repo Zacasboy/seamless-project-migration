@@ -171,6 +171,12 @@ function Page() {
           ligação voltar.
         </p>
       )}
+      {!!d?.failed.length && (
+        <p role="alert" className="text-sm text-destructive">
+          Não foi possível ler: {d.failed.join(", ")}. As análises que usam esses dados aparecem
+          vazias até a leitura voltar a funcionar.
+        </p>
+      )}
       {d?.truncated && (
         <p role="status" className="text-sm text-muted-foreground">
           Há mais registos do que o painel lê de uma vez: os totais usam os mais recentes e podem

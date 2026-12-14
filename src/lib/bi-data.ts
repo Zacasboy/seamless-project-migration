@@ -30,6 +30,13 @@ export function useBiData() {
         ),
       ]);
       if (products.error) throw new Error("Não foi possível ler os produtos.");
+      // Leituras falhadas ficam listadas para o painel não as mostrar como zero.
+      const failed = [
+        items.error && "encomendas",
+        views.error && "visitas",
+        customers.error && "clientes",
+        channels.error && "canais",
+      ].filter((x): x is string => !!x);
       const truncated = (items.data ?? []).length >= 20000 || (views.data ?? []).length >= 50000;
       return {
         products: (products.data ?? []) as BiProduct[],
@@ -44,6 +51,7 @@ export function useBiData() {
         customers: (customers.data ?? []) as BiCustomer[],
         channels: (channels.data ?? []) as BiChannel[],
         truncated,
+        failed,
       };
     },
     staleTime: 60_000,
