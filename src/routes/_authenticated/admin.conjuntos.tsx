@@ -27,6 +27,8 @@ import {
 import { cutoutFor, draftCutoutFor, isStoredCutout, productOnlyPhotos, productPhotos } from "@/lib/photos";
 import { reshootOutfit, saveCutout } from "@/lib/cutouts.functions";
 import { processProductPhoto } from "@/lib/cutout-flow";
+import { ALL_PALETTES, colorInPalette, paletteByName } from "@/lib/color-palettes";
+import { ColorDot, PaletteField, Swatches } from "@/components/admin/PalettePicker";
 
 export const Route = createFileRoute("/_authenticated/admin/conjuntos")({ component: Page });
 
@@ -252,7 +254,11 @@ function Page() {
 }
 
 function Suggestions({ catalog, onUse }: { catalog: Product[]; onUse: (s: ReturnType<typeof suggestOutfits>[number]) => void }) {
-  const list = useMemo(() => suggestOutfits(catalog, 8), [catalog]);
+  const [only, setOnly] = useState("");
+  const list = useMemo(() => {
+    const pal = paletteByName(only);
+    return suggestOutfits(catalog, 8, pal ? [pal] : ALL_PALETTES);
+  }, [catalog, only]);
   return (
     <Panel>
       <h2 className="text-xl">Sugestões pelas combinações de cores</h2>
@@ -260,10 +266,23 @@ function Suggestions({ catalog, onUse }: { catalog: Product[]; onUse: (s: Return
         Junta parte de cima, calças e calçado do mesmo público com cores que combinam (Chocolate e creme, Azul-marinho e camel…).
         Escolha uma para editar e guardar.
       </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+        <label htmlFor="s-p">Paleta</label>
+        <select id="s-p" value={only} onChange={(e) => setOnly(e.target.value)} className="h-9 border bg-card px-2">
+          <option value="">Todas as paletas</option>
+          {ALL_PALETTES.map((p) => (
+            <option key={p.name} value={p.name}>
+              {p.name} · {p.mood}
+            </option>
+          ))}
+        </select>
+        {paletteByName(only) && <Swatches palette={paletteByName(only)!} size={16} />}
+      </div>
       {list.length === 0 ? (
         <p className="mt-4 text-sm">
-          Ainda não há peças suficientes: são precisos produtos publicados com fotografia em pelo menos três papéis (parte de
-          cima, calças e calçado) e cores reconhecíveis.
+          {only
+            ? `Não há peças com as cores de «${only}» em parte de cima, calças e calçado. Experimente outra paleta.`
+            : "Ainda não há peças suficientes: são precisos produtos publicados com fotografia em pelo menos três papéis (parte de cima, calças e calçado) e cores reconhecíveis."}
         </p>
       ) : (
         <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -281,7 +300,11 @@ function Suggestions({ catalog, onUse }: { catalog: Product[]; onUse: (s: Return
             return (
               <div key={i}>
                 <OutfitBoard title={s.title} background={s.palette.includes("hocolate") ? "areia" : "cinza"} pieces={pieces} />
-                <p className="mt-2 font-medium">{s.title}</p>
+                <p className="mt-2 flex items-center gap-2 font-medium">
+                  {paletteByName(s.palette) && <Swatches palette={paletteByName(s.palette)!} />}
+                  {s.title}
+                </p>
+                {paletteByName(s.palette) && <p className="text-xs text-muted-foreground">{paletteByName(s.palette)!.mood}</p>}
                 <p className="text-xs text-muted-foreground">{pieces.map((p) => `${p.title}${p.color ? ` (${p.color})` : ""}`).join(" · ")}</p>
                 <Button size="sm" className="mt-2" onClick={() => onUse(s)}>
                   Usar esta sugestão
@@ -639,6 +662,9 @@ function Editor({
                 <option value="published">Publicado na loja</option>
               </select>
             </div>
+            <div className="sm:col-span-2">
+              <PaletteField value={draft.palette} colors={draft.pieces.map((p) => p.color)} onChange={(palette) => set({ palette })} />
+            </div>
           </div>
 
           <fieldset>
@@ -715,11 +741,24 @@ function Editor({
               {(currentProduct.color_options ?? []).length > 0 && (
                 <div>
                   <Label htmlFor="o-c">Cor neste conjunto</Label>
-                  <select id="o-c" value={current.color} onChange={(e) => setPiece(current.key, { color: e.target.value })} className="mt-1 h-9 w-full border bg-card px-2">
-                    {(currentProduct.color_options ?? []).map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
+                  <div className="mt-1 flex items-center gap-2">
+                    {current.color && <ColorDot color={current.color} size={16} />}
+                    <select id="o-c" value={current.color} onChange={(e) => setPiece(current.key, { color: e.target.value })} className="h-9 w-full border bg-card px-2">
+                      {(currentProduct.color_options ?? []).map((c) => (
+                        <option key={c} value={c}>
+                          {paletteByName(draft.palette) &&
+                          colorInPalette(paletteByName(draft.palette)!, c)
+                            ? `✓ ${c}`
+                            : c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {paletteByName(draft.palette) && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      ✓ = cor da paleta «{draft.palette}» (preto e branco servem sempre).
+                    </p>
+                  )}
                 </div>
               )}
               <div className="grid grid-cols-2 gap-3">
