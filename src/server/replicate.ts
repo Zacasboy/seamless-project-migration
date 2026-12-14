@@ -55,12 +55,50 @@ async function download(url: string) {
   return { bytes: new Uint8Array(await img.arrayBuffer()), type: (img.headers.get("content-type") ?? "").split(";")[0]!.trim() };
 }
 
+// Endereços que a Replicate consegue ler sozinha: o nosso armazenamento (Supabase) e os ficheiros dela.
+const READABLE = /(^|\.)(supabase\.co|replicate\.delivery|replicate\.com)$/i;
+const INLINE_MAX = 256 * 1024;
+const SOURCE_MAX = 8 * 1024 * 1024;
+
+/**
+ * Os sites dos fornecedores (ex.: ae01.alicdn.com) recusam a Replicate com 403.
+ * Por isso a fotografia é descarregada aqui, no servidor, e entregue à Replicate:
+ * inline (data URI) se for pequena, ou enviada para os ficheiros da Replicate.
+ */
+export async function toReplicateInput(imageUrl: string): Promise<string> {
+  if (READABLE.test(new URL(imageUrl).hostname)) return imageUrl;
+  const r = await fetch(imageUrl, {
+    redirect: "follow",
+    signal: AbortSignal.timeout(20_000),
+    headers: {
+      Accept: "image/avif,image/webp,image/png,image/jpeg,image/*",
+      "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36",
+    },
+  });
+  const type = (r.headers.get("content-type") ?? "").split(";")[0]!.trim();
+  if (!r.ok || !type.startsWith("image/")) throw new Error(`Não foi possível ler a fotografia do fornecedor (${r.status}).`);
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  if (bytes.byteLength > SOURCE_MAX) throw new Error("Fotografia demasiado grande (máx. 8 MB).");
+  if (bytes.byteLength <= INLINE_MAX) return `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
+  const form = new FormData();
+  const ext = type.split("/")[1] ?? "jpg";
+  form.append("content", new Blob([bytes], { type }), `foto.${ext}`);
+  const f = await call<{ urls?: { get?: string } }>(`${API}/files`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token()}` },
+    body: form,
+  });
+  if (!f.urls?.get) throw new Error("A Replicate não aceitou a fotografia.");
+  return f.urls.get;
+}
+
 /** Corre o BiRefNet sobre uma fotografia pública (https) e devolve os bytes do recorte. */
 export async function birefnetCutout(imageUrl: string): Promise<Uint8Array> {
   const v = await latestVersion();
+  const image = await toReplicateInput(imageUrl);
   const out = await predict(`${API}/predictions`, {
     version: v,
-    input: { image: imageUrl, variant: "general", output_format: "cutout", refine_fg: true },
+    input: { image, variant: "general", output_format: "cutout", refine_fg: true },
   });
   return (await download(out)).bytes;
 }
@@ -79,10 +117,11 @@ export const RESHOOT_PROMPT =
  * Recebe a composição e os recortes das peças (referências de fidelidade).
  */
 export async function reshootFlatLay(composite: string, references: string[]) {
+  const images = await Promise.all([composite, ...references].slice(0, 8).map(toReplicateInput));
   const out = await predict(`${API}/models/google/nano-banana/predictions`, {
     input: {
       prompt: RESHOOT_PROMPT,
-      image_input: [composite, ...references].slice(0, 8),
+      image_input: images,
       aspect_ratio: "match_input_image",
       output_format: "png",
     },

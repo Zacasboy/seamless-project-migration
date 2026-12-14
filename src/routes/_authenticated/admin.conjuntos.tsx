@@ -534,7 +534,7 @@ function Editor({
               </Button>
               <p className="min-w-0 flex-1 text-xs text-muted-foreground" role="status" aria-live="polite">
                 {composing ??
-                  "Tira o fundo às peças, arruma-as como se tivessem sido pousadas à mão e cria a imagem com o fundo escolhido."}
+                  "Tira o fundo às peças, arruma-as como se tivessem sido pousadas à mão e cria a imagem com o fundo escolhido. Depois aparece aqui «Fotografar com IA»."}
               </p>
             </div>
             {draft.cover && (
