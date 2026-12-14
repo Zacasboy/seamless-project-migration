@@ -53,13 +53,34 @@ describe("BiRefNet na Replicate", () => {
       if (u === "https://replicate.delivery/y/out.png") return new Response(new Uint8Array([0x89, 0x50]), { headers: { "content-type": "image/png" } });
       return json({}, 404);
     });
-    const { reshootFlatLay } = await import("./replicate");
-    const r = await reshootFlatLay("https://x.supabase.co/conjuntos/c.png", ["https://x.supabase.co/a.png", "https://x.supabase.co/b.png"]);
+    const { generateOutfitPhoto } = await import("./replicate");
+    const r = await generateOutfitPhoto(["https://x.supabase.co/a.png", "https://x.supabase.co/b.png"], "flatlay", "Chocolate e creme");
     expect(url).toContain("/v1/models/google/nano-banana/predictions");
-    expect(body.input?.["image_input"]).toEqual(["https://x.supabase.co/conjuntos/c.png", "https://x.supabase.co/a.png", "https://x.supabase.co/b.png"]);
-    expect(body.input?.["aspect_ratio"]).toBe("match_input_image");
-    expect(String(body.input?.["prompt"])).toMatch(/no person/);
+    expect(body.input?.["image_input"]).toEqual(["https://x.supabase.co/a.png", "https://x.supabase.co/b.png"]);
+    expect(body.input?.["aspect_ratio"]).toBe("4:5");
+    expect(String(body.input?.["prompt"])).toMatch(/top-down/);
+    expect(String(body.input?.["prompt"])).toMatch(/HUMAN STYLING IMPERFECTION RULE/);
+    expect(String(body.input?.["prompt"])).toMatch(/Chocolate e creme/);
     expect(r.type).toBe("image/png");
+  });
+
+  it("modelo vestido e, se o formato 4:5 for recusado, repete com o formato das imagens", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
+    const sent: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", async (u: string, init?: RequestInit) => {
+      if (u.includes("/models/google/nano-banana/predictions")) {
+        const input = JSON.parse(init!.body as string).input;
+        sent.push(input);
+        if (input.aspect_ratio === "4:5") return json({ detail: "invalid aspect_ratio" }, 422);
+        return json({ id: "p3", status: "succeeded", output: "https://replicate.delivery/z/out.png" });
+      }
+      if (u === "https://replicate.delivery/z/out.png") return new Response(new Uint8Array([0x89, 0x50]), { headers: { "content-type": "image/png" } });
+      return json({}, 404);
+    });
+    const { generateOutfitPhoto } = await import("./replicate");
+    await generateOutfitPhoto(["https://x.supabase.co/a.png", "https://x.supabase.co/b.png"], "modelo");
+    expect(sent.map((i) => i["aspect_ratio"])).toEqual(["4:5", "match_input_image"]);
+    expect(String(sent[0]!["prompt"])).toMatch(/full-body/);
   });
 
   it("envia fotografias grandes dos fornecedores para os ficheiros da Replicate (o alicdn recusa a Replicate)", async () => {

@@ -24,7 +24,7 @@ import {
   type Layout,
   type Role,
 } from "@/lib/outfits";
-import { cutoutFor, draftCutoutFor, isStoredCutout, productOnlyPhotos, productPhotos } from "@/lib/photos";
+import { cutoutFor, cutoutMap, draftCutoutFor, isStoredCutout, productOnlyPhotos, productPhotos } from "@/lib/photos";
 import { reshootOutfit, saveCutout } from "@/lib/cutouts.functions";
 import { processProductPhoto } from "@/lib/cutout-flow";
 import { ALL_PALETTES, colorInPalette, paletteByName } from "@/lib/color-palettes";
@@ -402,7 +402,7 @@ function Editor({
       }
       if (skipped.length)
         toast.warning(
-          `Ficaram fora da composição (só têm fotografias com pessoa): ${skipped.join(", ")}. Entram na mesma em «Fotografar com IA», que as mostra sem pessoa.`,
+          `Ficaram fora da composição (só têm fotografias com pessoa): ${skipped.join(", ")}. A fotografia com IA inclui-as sem pessoa.`,
         );
       if (!ready.length) throw new Error("É precisa pelo menos 1 peça com fotografia só do produto.");
       setComposing("A compor a imagem…");
@@ -427,10 +427,11 @@ function Editor({
           stale = true;
           return d;
         }
-        return { ...d, pieces, cover: url, aiImage: "", aiStatus: "" };
+        // A fotografia por IA não depende da composição: fica como está.
+        return { ...d, pieces, cover: url };
       });
       if (stale) toast.warning("O conjunto mudou enquanto a imagem era criada. Carregue de novo em «Criar imagem do conjunto».");
-      else toast.success("Composição criada. Agora pode «Fotografar com IA» ou ajustar as peças e criar de novo.");
+      else toast.success("Composição criada.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível criar a imagem.");
     } finally {
@@ -438,41 +439,44 @@ function Editor({
     }
   };
   /**
-   * Opção híbrida: a composição (recortes reais, posições certas) vai uma vez ao modelo de edição,
-   * com os recortes como referência. Fica por verificar até ser aprovada.
+   * Fotografia por IA a partir das fotografias originais dos produtos (o Nano Banana tira-as das fotos com
+   * pessoa ou cabide e arruma-as como um estilista). Fica por verificar até ser aprovada.
    */
-  const [shooting, setShooting] = useState(false);
-  const reshoot = async () => {
-    if (!draft.cover) return;
-    const cover = draft.cover;
-    setShooting(true);
+  const [shooting, setShooting] = useState<"" | "flatlay" | "modelo">("");
+  const piecesSig = (pcs: Piece[]) => pcs.map((p) => `${p.key}:${p.productId}`).join(",");
+  /** Fotografia original do produto por trás de cada peça (não o recorte). */
+  const originalPhoto = (pc: Piece) => {
+    const p = productOf(pc.productId);
+    if (pc.image && !isStoredCutout(pc.image) && !/\/outfit-cutouts\//.test(pc.image)) return pc.image;
+    if (!p) return "";
+    const fromCutout = Object.entries(cutoutMap(p)).find(([, e]) => e?.url === pc.image)?.[0];
+    return fromCutout || productPhotos(p)[0] || "";
+  };
+  const reshoot = async (mode: "flatlay" | "modelo") => {
+    const references = draft.pieces.map(originalPhoto).filter((u) => /^https:\/\//.test(u)).slice(0, 8);
+    if (references.length < 2) {
+      toast.error("São precisas pelo menos 2 peças com fotografia.");
+      return;
+    }
+    const sig = piecesSig(draft.pieces);
+    setShooting(mode);
     try {
-      // Uma referência por peça: o recorte, se houver; senão a fotografia original (mesmo com pessoa),
-      // para a IA mostrar a peça sozinha. Assim nenhuma peça do conjunto fica de fora.
-      const references = draft.pieces
-        .map((pc) => {
-          const p = productOf(pc.productId);
-          if (isStoredCutout(pc.image)) return pc.image;
-          return (p && draftCutoutFor(p, pc.image)) || pc.image || (p ? productPhotos(p)[0] : "") || "";
-        })
-        .filter((u) => /^https:\/\//.test(u))
-        .slice(0, 7);
-      const { url } = await reshootOutfit({ data: { composite: cover, references } });
-      // Se a composição mudou entretanto, esta fotografia já não lhe corresponde.
+      const { url } = await reshootOutfit({ data: { references, mode, palette: draft.palette || undefined } });
+      // Se as peças mudaram entretanto, esta fotografia já não lhes corresponde.
       let stale = false;
       setDraft((d) => {
-        if (!d || d.cover !== cover) {
+        if (!d || piecesSig(d.pieces) !== sig) {
           stale = true;
           return d;
         }
         return { ...d, aiImage: url, aiStatus: "pendente" };
       });
-      if (stale) toast.warning("A composição mudou entretanto. Fotografe de novo com IA.");
-      else toast.success("Fotografia criada. Compare com a composição antes de aprovar.");
+      if (stale) toast.warning("As peças mudaram entretanto. Crie a fotografia de novo.");
+      else toast.success("Fotografia criada. Verifique as peças e ajuste os contornos antes de aprovar.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível criar a fotografia.");
     } finally {
-      setShooting(false);
+      setShooting("");
     }
   };
   const [regions, setRegions] = useState(true);
@@ -612,68 +616,68 @@ function Editor({
           <div className="mx-auto mt-4 max-w-[560px] border p-3">
             <div className="flex flex-wrap items-center gap-3">
               <Button type="button" onClick={compose} disabled={!!composing || draft.pieces.length < 2}>
-                {composing ? "A criar…" : draft.cover ? "Criar de novo" : "Criar imagem do conjunto"}
+                {composing ? "A criar…" : draft.cover ? "Compor de novo" : "Composição sem IA"}
               </Button>
               <p className="min-w-0 flex-1 text-xs text-muted-foreground" role="status" aria-live="polite">
                 {composing ??
-                  "Tira o fundo às peças, arruma-as como se tivessem sido pousadas à mão e cria a imagem com o fundo escolhido. Depois aparece aqui «Fotografar com IA»."}
+                  "Sem IA: tira o fundo às peças e junta-as numa composição com o fundo escolhido. Para uma fotografia de estilista, use os botões de IA abaixo."}
               </p>
             </div>
-            {draft.cover && (
-              <div className="mt-4 border-t pt-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button type="button" variant="outline" onClick={reshoot} disabled={shooting || !!composing}>
-                    {shooting ? "A fotografar… (até 1 min)" : draft.aiImage ? "Fotografar de novo com IA" : "Fotografar com IA"}
-                  </Button>
-                  <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-                    Transforma a composição numa fotografia de flat-lay natural (cerca de 4 cêntimos). A IA pode alterar detalhes:
-                    só aprove se as peças estiverem iguais aos produtos e nos mesmos sítios.
-                  </p>
-                </div>
-                {draft.aiImage && (
-                  <div className="mt-3">
-                    <div className="grid grid-cols-2 gap-3">
-                      <figure>
-                        <img src={draft.cover} alt="Composição com as fotografias reais" className="w-full border" />
-                        <figcaption className="mt-1 text-xs text-muted-foreground">Composição (produtos reais)</figcaption>
-                      </figure>
-                      <figure>
-                        <OutfitBoard
-                          title={draft.title || "Conjunto"}
-                          background={draft.background}
-                          pieces={pieces}
-                          photo={draft.aiImage}
-                          showRegions={regions}
-                          hotspots
-                        />
-                        <figcaption className="mt-1 text-xs text-muted-foreground">
-                          Fotografia por IA ·{" "}
-                          {draft.aiStatus === "aprovado" ? "aprovada" : draft.aiStatus === "rejeitado" ? "rejeitada" : "por verificar"}
-                        </figcaption>
-                      </figure>
-                    </div>
-                    <label className="mt-2 flex items-center gap-2 text-xs">
-                      <input type="checkbox" checked={regions} onChange={(e) => setRegions(e.target.checked)} />
-                      Mostrar o contorno das peças (os pontos e o destaque da loja usam estas posições)
-                    </label>
-                    <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
-                      <li>Cada peça é o mesmo produto (cor, padrão, logótipo, botões)?</li>
-                      <li>Os contornos tracejados caem em cima da peça certa?</li>
-                      <li>Não apareceu nem desapareceu nenhuma peça?</li>
-                    </ul>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <Button type="button" size="sm" disabled={draft.aiStatus === "aprovado"} onClick={() => set({ aiStatus: "aprovado" })}>
-                        Aprovar fotografia
-                      </Button>
-                      <Button type="button" size="sm" variant="outline" disabled={draft.aiStatus === "rejeitado"} onClick={() => set({ aiStatus: "rejeitado" })}>
-                        Rejeitar (a loja usa a composição)
-                      </Button>
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">A decisão fica gravada ao carregar em «Guardar».</p>
-                  </div>
-                )}
+            <div className="mt-4 border-t pt-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" onClick={() => reshoot("flatlay")} disabled={!!shooting || !!composing || draft.pieces.length < 2}>
+                  {shooting === "flatlay" ? "A criar… (até 1 min)" : "Fotografia flat lay com IA"}
+                </Button>
+                <Button type="button" variant="outline" onClick={() => reshoot("modelo")} disabled={!!shooting || !!composing || draft.pieces.length < 2}>
+                  {shooting === "modelo" ? "A criar… (até 1 min)" : "Modelo vestido com IA"}
+                </Button>
               </div>
-            )}
+              <p className="mt-2 text-xs text-muted-foreground">
+                A IA recebe as fotografias originais dos produtos (mesmo com pessoa ou cabide) e cria uma fotografia nova em 4:5, como um
+                estilista (cerca de 4 cêntimos). Pode alterar detalhes: só aprove se as peças forem iguais aos produtos.
+              </p>
+              {draft.aiImage && (
+                <div className="mt-3">
+                  <div className="mx-auto max-w-[420px]">
+                    <OutfitBoard
+                      title={draft.title || "Conjunto"}
+                      background={draft.background}
+                      pieces={pieces}
+                      photo={draft.aiImage}
+                      showRegions={regions}
+                      editable
+                      selected={selected}
+                      onSelect={setSelected}
+                      onMove={(key, layout) => set({ pieces: draft.pieces.map((p) => (p.key === key ? { ...p, layout } : p)) })}
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Fotografia por IA · {draft.aiStatus === "aprovado" ? "aprovada" : draft.aiStatus === "rejeitado" ? "rejeitada" : "por verificar"} ·{" "}
+                      <a href={draft.aiImage} target="_blank" rel="noopener" className="underline">
+                        Abrir imagem
+                      </a>
+                    </p>
+                  </div>
+                  <label className="mt-2 flex items-center gap-2 text-xs">
+                    <input type="checkbox" checked={regions} onChange={(e) => setRegions(e.target.checked)} />
+                    Mostrar o contorno das peças: arraste cada contorno para cima da peça na fotografia (são os pontos clicáveis da loja)
+                  </label>
+                  <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+                    <li>Cada peça é o mesmo produto (cor, padrão, logótipo, botões)?</li>
+                    <li>Os contornos tracejados estão em cima da peça certa?</li>
+                    <li>Não apareceu nem desapareceu nenhuma peça?</li>
+                  </ul>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button type="button" size="sm" disabled={draft.aiStatus === "aprovado"} onClick={() => set({ aiStatus: "aprovado" })}>
+                      Aprovar fotografia
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" disabled={draft.aiStatus === "rejeitado"} onClick={() => set({ aiStatus: "rejeitado" })}>
+                      Rejeitar (a loja usa a composição)
+                    </Button>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">A decisão fica gravada ao carregar em «Guardar».</p>
+                </div>
+              )}
+            </div>
             {draft.cover && (
               <div className="mt-3 flex items-start gap-3">
                 <img src={draft.cover} alt={`Imagem do conjunto ${draft.title}`} className="w-40 border" />

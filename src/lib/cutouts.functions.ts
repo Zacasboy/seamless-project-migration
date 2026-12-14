@@ -149,25 +149,25 @@ export const replicateCutout = createServerFn({ method: "POST" })
   });
 
 /**
- * Opção híbrida dos conjuntos: a composição feita no painel (recortes reais, posições certas) é
- * "fotografada" como flat-lay por IA. O resultado fica por verificar: só vai para a loja depois de
- * comparado lado a lado e aprovado.
+ * Fotografia do conjunto por IA, a partir das fotografias originais dos produtos (flat lay ou modelo vestido).
+ * O resultado fica por verificar: só vai para a loja depois de comparado e aprovado à mão.
  */
 export const reshootOutfit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
     z
       .object({
-        composite: z.string().regex(/^https:\/\/\S+$/).max(2000),
-        references: z.array(z.string().regex(/^https:\/\/\S+$/).max(2000)).max(7),
+        references: z.array(z.string().regex(/^https:\/\/\S+$/).max(2000)).min(1).max(8),
+        mode: z.enum(["flatlay", "modelo"]).default("flatlay"),
+        palette: z.string().max(200).optional(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    for (const u of [data.composite, ...data.references]) safeUrl(u);
-    const { reshootFlatLay } = await import("@/server/replicate");
-    const { bytes, type } = await reshootFlatLay(data.composite, data.references);
+    for (const u of data.references) safeUrl(u);
+    const { generateOutfitPhoto } = await import("@/server/replicate");
+    const { bytes, type } = await generateOutfitPhoto(data.references, data.mode, data.palette);
     const ext = type === "image/jpeg" ? "jpg" : type === "image/webp" ? "webp" : "png";
     if (bytes.byteLength > MAX_CUTOUT) throw new Error("A imagem gerada é demasiado grande.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
