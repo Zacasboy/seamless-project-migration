@@ -122,7 +122,14 @@ function Page() {
   const remove = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await (supabase.from("editorial_outfits" as any) as any).delete().eq("id", id);
-      if (error) throw new Error(error.message);
+      if (error)
+        throw new Error(
+          /only in draft/i.test(error.message)
+            ? "Não foi possível apagar: falta a atualização da base de dados (migration editorial_item_guard_cascade)."
+            : /foreign key|collection_items/i.test(error.message)
+              ? "Este conjunto está numa coleção. Retire-o da coleção primeiro."
+              : error.message,
+        );
     },
     onSuccess: () => {
       toast.success("Conjunto apagado.");
