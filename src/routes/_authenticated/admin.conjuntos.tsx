@@ -342,6 +342,7 @@ function Editor({
     try {
       const ready: Piece[] = [];
       const skipped: string[] = [];
+      const left: Piece[] = [];
       for (const [i, pc] of draft.pieces.entries()) {
         const p = productOf(pc.productId);
         if (!p) continue;
@@ -353,14 +354,24 @@ function Editor({
           const source = usable.includes(pc.image) ? pc.image : usable[0];
           if (!source) {
             skipped.push(p.title);
+            left.push(pc);
             continue;
           }
-          image = ((await processProductPhoto(p.id, source, { force: "recorte", onStatus: (m) => setComposing(`${p.title}: ${m}`) })) as { url: string }).url;
+          const onStatus = (m: string) => setComposing(`${p.title}: ${m}`);
+          try {
+            image = ((await processProductPhoto(p.id, source, { force: "recorte", onStatus })) as { url: string }).url;
+          } catch (err) {
+            // A Replicate falhou (limite de pedidos, fotografia ilegível…): recorta grátis aqui no navegador.
+            console.warn("Recorte na Replicate falhou; a usar o navegador.", err);
+            image = ((await processProductPhoto(p.id, source, { engine: "navegador", force: "recorte", onStatus })) as { url: string }).url;
+          }
         }
         ready.push({ ...pc, image, layout: { ...pc.layout, cutout: true } });
       }
       if (skipped.length)
-        toast.warning(`Ficaram de fora (só têm fotografias com pessoa): ${skipped.join(", ")}. Importe uma fotografia só do produto.`);
+        toast.warning(
+          `Ficaram fora da composição (só têm fotografias com pessoa): ${skipped.join(", ")}. Entram na mesma em «Fotografar com IA», que as mostra sem pessoa.`,
+        );
       if (ready.length < 2) throw new Error("São precisas pelo menos 2 peças com fotografia só do produto.");
       setComposing("A compor a imagem…");
       const { imageSize } = await import("@/lib/cutout");
@@ -373,7 +384,8 @@ function Editor({
       const png = await renderOutfit(draft.background, pieces);
       const { url } = await saveCutout({ data: { productId: "conjuntos", png } });
       // Nova composição: a fotografia por IA anterior deixa de corresponder às posições.
-      setDraft((d) => d && { ...d, pieces, cover: url, aiImage: "", aiStatus: "" });
+      // As peças que ficaram fora da composição continuam no conjunto (e vão para «Fotografar com IA»).
+      setDraft((d) => d && { ...d, pieces: [...pieces, ...left], cover: url, aiImage: "", aiStatus: "" });
       toast.success("Composição criada. Agora pode «Fotografar com IA» ou ajustar as peças e criar de novo.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível criar a imagem.");
@@ -390,7 +402,16 @@ function Editor({
     if (!draft.cover) return;
     setShooting(true);
     try {
-      const references = draft.pieces.map((p) => p.image).filter(isStoredCutout).slice(0, 7);
+      // Uma referência por peça: o recorte, se houver; senão a fotografia original (mesmo com pessoa),
+      // para a IA mostrar a peça sozinha. Assim nenhuma peça do conjunto fica de fora.
+      const references = draft.pieces
+        .map((pc) => {
+          const p = productOf(pc.productId);
+          if (isStoredCutout(pc.image)) return pc.image;
+          return (p && draftCutoutFor(p, pc.image)) || pc.image || (p ? productPhotos(p)[0] : "") || "";
+        })
+        .filter((u) => /^https:\/\//.test(u))
+        .slice(0, 7);
       const { url } = await reshootOutfit({ data: { composite: draft.cover, references } });
       setDraft((d) => d && { ...d, aiImage: url, aiStatus: "pendente" });
       toast.success("Fotografia criada. Compare com a composição antes de aprovar.");

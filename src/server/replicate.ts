@@ -131,14 +131,20 @@ export async function birefnetCutout(imageUrl: string): Promise<Uint8Array> {
   return (await download(out)).bytes;
 }
 
-// Pedido ao modelo de edição: fotografar a composição como flat-lay sem mudar as peças nem as posições.
+// Pedido ao modelo de edição: transformar o rascunho num flat-lay de estilista, visto de cima, sem pessoa.
 export const RESHOOT_PROMPT =
-  "Re-photograph the FIRST image as a professional top-down fashion flat-lay photograph on the same plain background. " +
-  "Keep every item exactly the same product: same colours, fabric texture, logos, buttons, stitching and proportions. " +
-  "Keep each item in the same position, size and rotation as in the first image. " +
-  "The other images show each real product for reference; match them faithfully. " +
-  "Make it look naturally arranged by a stylist: garments laid flat (remove any hangers), shoes shown as a matching pair, " +
-  "soft natural contact shadows, even soft studio light. Do not add, remove or change any item. No people, no text, no extra props.";
+  "Create one professional top-down fashion flat-lay photograph of a complete men's outfit, shot straight from above. " +
+  "Background: a plain, smooth, matte medium-grey surface (like a studio floor), evenly lit, filling the whole frame. " +
+  "The FIRST image is only a rough draft of the outfit. The OTHER images show each real product: include EVERY product " +
+  "shown in them exactly once, even if it is missing from the draft, and nothing else. " +
+  "Keep each product faithful: same colour, fabric texture, pattern, collar, buttons, stitching, hardware and proportions. " +
+  "If a product photo shows it worn by a person or on a hanger, show only the garment, entire and laid flat, with no person, " +
+  "no body parts, no hands, no hanger and no mannequin. " +
+  "Arrange it like a stylist would: the top laid flat in the centre with sleeves neatly folded or angled, the trousers laid " +
+  "lengthwise and partly overlapping the side of the top, shoes as a matching pair placed below, and small accessories " +
+  "(belt rolled or curved, watch, sunglasses, socks) placed in the free space around them. " +
+  "Garments look naturally pressed with gentle realistic folds; soft diffuse light with subtle natural contact shadows. " +
+  "Every item fully inside the frame with a small margin. No people, no text, no logos that are not on the products, no extra props.";
 
 /**
  * "Fotografa" a composição feita no painel com o Gemini 2.5 Flash Image (google/nano-banana, oficial).
@@ -150,7 +156,7 @@ export async function reshootFlatLay(composite: string, references: string[]) {
     input: {
       prompt: RESHOOT_PROMPT,
       image_input: images,
-      aspect_ratio: "match_input_image",
+      aspect_ratio: "match_input_image", // a composição já é 4:5, o formato do feed do Instagram
       output_format: "png",
     },
   });
