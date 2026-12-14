@@ -1,5 +1,6 @@
 // BiRefNet (MIT) na Replicate: recorte de fotografias de produto no servidor (~0,0015 $ por foto).
 // A chave fica só na Vercel (REPLICATE_API_TOKEN); nunca vai para o navegador.
+import { outfitPrompt, type OutfitShot } from "./outfit-prompts";
 import { safeFetch } from "./safe-fetch";
 
 const API = "https://api.replicate.com/v1";
@@ -132,35 +133,19 @@ export async function birefnetCutout(imageUrl: string): Promise<Uint8Array> {
   return (await download(out)).bytes;
 }
 
-// Pedido ao modelo de edição: transformar o rascunho num flat-lay de estilista, visto de cima, sem pessoa.
-export const RESHOOT_PROMPT =
-  "Create one professional top-down fashion flat-lay photograph of a complete outfit, shot straight from above. " +
-  "Background: a plain, smooth, matte medium-grey surface (like a studio floor), evenly lit, filling the whole frame. " +
-  "The FIRST image is a draft of the layout. The OTHER images show each real product: include EVERY product shown in them " +
-  "exactly once, and nothing else; do not add any item that is not in those images. " +
-  "Keep each product faithful: same colour, fabric texture, pattern, collar, buttons, stitching, hardware and proportions. " +
-  "If a product photo shows it worn by a person or on a hanger, show only the garment, entire and laid flat, with no person, " +
-  "no body parts, no hands, no hanger and no mannequin. " +
-  "Keep each item roughly in the same area and size as in the draft (product links sit on those positions); a product " +
-  "missing from the draft goes into the empty space left for it. Items may overlap slightly at the edges, like a stylist's " +
-  "arrangement: tops laid flat with sleeves neatly folded or angled, trousers laid lengthwise, shoes (if any) as a matching pair, " +
-  "small accessories (if any) placed naturally. " +
-  "Garments look naturally pressed with gentle realistic folds; soft diffuse light with subtle natural contact shadows. " +
-  "Every item fully inside the frame with a small margin. No people, no text, no extra props.";
+/** O modelo recusou o formato pedido (422)? Então repete com o formato das imagens de entrada. */
+const isUnprocessable = (e: unknown) => e instanceof Error && /respondeu 422/.test(e.message);
 
 /**
- * "Fotografa" a composição feita no painel com o Gemini 2.5 Flash Image (google/nano-banana, oficial).
- * Recebe a composição e os recortes das peças (referências de fidelidade).
+ * Cria a fotografia do conjunto com o Gemini 2.5 Flash Image (google/nano-banana, oficial) a partir das
+ * fotografias originais dos produtos: flat lay de estilista ou modelo vestido, em 4:5 (feed do Instagram).
  */
-export async function reshootFlatLay(composite: string, references: string[]) {
-  const images = await Promise.all([composite, ...references].slice(0, 8).map(toReplicateInput));
-  const out = await predict(`${API}/models/google/nano-banana/predictions`, {
-    input: {
-      prompt: RESHOOT_PROMPT,
-      image_input: images,
-      aspect_ratio: "match_input_image", // a composição já é 4:5, o formato do feed do Instagram
-      output_format: "png",
-    },
-  });
+export async function generateOutfitPhoto(references: string[], mode: OutfitShot = "flatlay", palette?: string) {
+  const images = await Promise.all(references.slice(0, 8).map(toReplicateInput));
+  const run = (aspect_ratio: string) =>
+    predict(`${API}/models/google/nano-banana/predictions`, {
+      input: { prompt: outfitPrompt(mode, palette), image_input: images, aspect_ratio, output_format: "png" },
+    });
+  const out = await run("4:5").catch((e) => (isUnprocessable(e) ? run("match_input_image") : Promise.reject(e)));
   return download(out);
 }
