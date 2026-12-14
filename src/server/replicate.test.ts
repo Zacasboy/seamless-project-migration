@@ -19,13 +19,14 @@ describe("BiRefNet na Replicate", () => {
       if (url.endsWith("/predictions")) return json({ id: "p1", status: "starting", urls: { get: "https://api.replicate.com/v1/predictions/p1" } });
       if (url.endsWith("/predictions/p1")) return json(++polls < 2 ? { id: "p1", status: "processing" } : { id: "p1", status: "succeeded", output: "https://replicate.delivery/x/out.png" });
       if (url === "https://replicate.delivery/x/out.png") return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4, 5]));
+      if (url === "https://ae01.alicdn.com/kf/a.jpg") return new Response(new Uint8Array([0xff, 0xd8, 0xff]), { headers: { "content-type": "image/jpeg" } });
       return json({}, 404);
     });
     const { birefnetCutout } = await import("./replicate");
     const out = await birefnetCutout("https://ae01.alicdn.com/kf/a.jpg");
     expect(out[0]).toBe(0x89);
     const create = calls.find((c) => c.url.endsWith("/predictions"))!;
-    expect(JSON.parse(create.body!)).toMatchObject({ version: "v123", input: { image: "https://ae01.alicdn.com/kf/a.jpg", output_format: "cutout" } });
+    expect(JSON.parse(create.body!)).toMatchObject({ version: "v123", input: { image: "data:image/jpeg;base64,/9j/", output_format: "cutout" } });
     expect(create.auth).toBe("Bearer r8_test");
   }, 15000);
 
@@ -53,11 +54,35 @@ describe("BiRefNet na Replicate", () => {
       return json({}, 404);
     });
     const { reshootFlatLay } = await import("./replicate");
-    const r = await reshootFlatLay("https://s/conjuntos/c.png", ["https://s/a.png", "https://s/b.png"]);
+    const r = await reshootFlatLay("https://x.supabase.co/conjuntos/c.png", ["https://x.supabase.co/a.png", "https://x.supabase.co/b.png"]);
     expect(url).toContain("/v1/models/google/nano-banana/predictions");
-    expect(body.input?.["image_input"]).toEqual(["https://s/conjuntos/c.png", "https://s/a.png", "https://s/b.png"]);
+    expect(body.input?.["image_input"]).toEqual(["https://x.supabase.co/conjuntos/c.png", "https://x.supabase.co/a.png", "https://x.supabase.co/b.png"]);
     expect(body.input?.["aspect_ratio"]).toBe("match_input_image");
     expect(String(body.input?.["prompt"])).toMatch(/same position/);
     expect(r.type).toBe("image/png");
+  });
+
+  it("envia fotografias grandes dos fornecedores para os ficheiros da Replicate (o alicdn recusa a Replicate)", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
+    let uploaded: FormData | null = null;
+    vi.stubGlobal("fetch", async (u: string, init?: RequestInit) => {
+      if (u === "https://ae01.alicdn.com/kf/big.jpg") return new Response(new Uint8Array(300 * 1024), { headers: { "content-type": "image/jpeg" } });
+      if (u.endsWith("/v1/files")) {
+        uploaded = init!.body as FormData;
+        return json({ id: "f1", urls: { get: "https://api.replicate.com/v1/files/f1" } });
+      }
+      return json({}, 404);
+    });
+    const { toReplicateInput } = await import("./replicate");
+    expect(await toReplicateInput("https://ae01.alicdn.com/kf/big.jpg")).toBe("https://api.replicate.com/v1/files/f1");
+    expect((uploaded as FormData | null)?.get("content")).toBeInstanceOf(Blob);
+    expect(await toReplicateInput("https://abc.supabase.co/storage/v1/object/public/x.png")).toBe("https://abc.supabase.co/storage/v1/object/public/x.png");
+  });
+
+  it("explica quando o fornecedor também recusa o servidor", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
+    vi.stubGlobal("fetch", async () => new Response("no", { status: 403 }));
+    const { toReplicateInput } = await import("./replicate");
+    await expect(toReplicateInput("https://ae01.alicdn.com/kf/a.jpg")).rejects.toThrow(/fornecedor \(403\)/);
   });
 });
