@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-// Pílula de estado no estilo do Radar: cor + texto, nunca só cor.
+// Pílula de estado no estilo do Business Intelligence: cor + texto, nunca só cor.
 const TONES: Record<string, string> = {
   pass: "bg-[#E3EDE5] text-[#2F5A3D]",
   fail: "bg-[#F4E1DF] text-[#8E2626]",

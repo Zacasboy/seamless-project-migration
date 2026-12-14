@@ -27,6 +27,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as ProdutoSlugRouteImport } from './routes/produto.$slug'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminAgentesRouteImport } from './routes/_authenticated/admin.agentes'
+import { Route as AuthenticatedAdminBiRouteImport } from './routes/_authenticated/admin.bi'
 import { Route as AuthenticatedAdminCanaisRouteImport } from './routes/_authenticated/admin.canais'
 import { Route as AuthenticatedAdminClientesRouteImport } from './routes/_authenticated/admin.clientes'
 import { Route as AuthenticatedAdminColecoesRouteImport } from './routes/_authenticated/admin.colecoes'
@@ -134,6 +135,11 @@ const AuthenticatedAdminAgentesRoute =
     path: '/agentes',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminBiRoute = AuthenticatedAdminBiRouteImport.update({
+  id: '/bi',
+  path: '/bi',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
 const AuthenticatedAdminCanaisRoute =
   AuthenticatedAdminCanaisRouteImport.update({
     id: '/canais',
@@ -244,6 +250,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/produto/$slug': typeof ProdutoSlugRoute
   '/admin/agentes': typeof AuthenticatedAdminAgentesRoute
+  '/admin/bi': typeof AuthenticatedAdminBiRoute
   '/admin/canais': typeof AuthenticatedAdminCanaisRoute
   '/admin/clientes': typeof AuthenticatedAdminClientesRoute
   '/admin/colecoes': typeof AuthenticatedAdminColecoesRoute
@@ -278,6 +285,7 @@ export interface FileRoutesByTo {
   '/termos': typeof TermosRoute
   '/produto/$slug': typeof ProdutoSlugRoute
   '/admin/agentes': typeof AuthenticatedAdminAgentesRoute
+  '/admin/bi': typeof AuthenticatedAdminBiRoute
   '/admin/canais': typeof AuthenticatedAdminCanaisRoute
   '/admin/clientes': typeof AuthenticatedAdminClientesRoute
   '/admin/colecoes': typeof AuthenticatedAdminColecoesRoute
@@ -315,6 +323,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/produto/$slug': typeof ProdutoSlugRoute
   '/_authenticated/admin/agentes': typeof AuthenticatedAdminAgentesRoute
+  '/_authenticated/admin/bi': typeof AuthenticatedAdminBiRoute
   '/_authenticated/admin/canais': typeof AuthenticatedAdminCanaisRoute
   '/_authenticated/admin/clientes': typeof AuthenticatedAdminClientesRoute
   '/_authenticated/admin/colecoes': typeof AuthenticatedAdminColecoesRoute
@@ -352,6 +361,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/produto/$slug'
     | '/admin/agentes'
+    | '/admin/bi'
     | '/admin/canais'
     | '/admin/clientes'
     | '/admin/colecoes'
@@ -386,6 +396,7 @@ export interface FileRouteTypes {
     | '/termos'
     | '/produto/$slug'
     | '/admin/agentes'
+    | '/admin/bi'
     | '/admin/canais'
     | '/admin/clientes'
     | '/admin/colecoes'
@@ -422,6 +433,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/produto/$slug'
     | '/_authenticated/admin/agentes'
+    | '/_authenticated/admin/bi'
     | '/_authenticated/admin/canais'
     | '/_authenticated/admin/clientes'
     | '/_authenticated/admin/colecoes'
@@ -590,6 +602,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminAgentesRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/bi': {
+      id: '/_authenticated/admin/bi'
+      path: '/bi'
+      fullPath: '/admin/bi'
+      preLoaderRoute: typeof AuthenticatedAdminBiRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/canais': {
       id: '/_authenticated/admin/canais'
       path: '/canais'
@@ -707,6 +726,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminAgentesRoute: typeof AuthenticatedAdminAgentesRoute
+  AuthenticatedAdminBiRoute: typeof AuthenticatedAdminBiRoute
   AuthenticatedAdminCanaisRoute: typeof AuthenticatedAdminCanaisRoute
   AuthenticatedAdminClientesRoute: typeof AuthenticatedAdminClientesRoute
   AuthenticatedAdminColecoesRoute: typeof AuthenticatedAdminColecoesRoute
@@ -725,6 +745,7 @@ interface AuthenticatedAdminRouteChildren {
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminAgentesRoute: AuthenticatedAdminAgentesRoute,
+  AuthenticatedAdminBiRoute: AuthenticatedAdminBiRoute,
   AuthenticatedAdminCanaisRoute: AuthenticatedAdminCanaisRoute,
   AuthenticatedAdminClientesRoute: AuthenticatedAdminClientesRoute,
   AuthenticatedAdminColecoesRoute: AuthenticatedAdminColecoesRoute,

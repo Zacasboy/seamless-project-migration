@@ -32,7 +32,7 @@ function Page() {
       name: "Atualização da base de dados de 16/11",
       ok: mig.data?.applied,
       detail:
-        "Ficheiro supabase/migrations/20261116020000_admin_alignment_orders.sql. Ativa encomendas seguras, Radar, métricas de canais e gestão de administradores. Só acrescenta; não apaga dados.",
+        "Ficheiro supabase/migrations/20261116020000_admin_alignment_orders.sql. Ativa encomendas seguras, Business Intelligence, métricas de canais e gestão de administradores. Só acrescenta; não apaga dados.",
     },
     {
       name: "Dados legais da empresa",
