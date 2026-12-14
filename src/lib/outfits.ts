@@ -4,7 +4,7 @@
 
 import { cutoutFor } from "@/lib/photos";
 import { findType } from "@/lib/taxonomy";
-import { ALL_PALETTES, NEUTRALS, familyOf, type Family, type Palette } from "./color-palettes";
+import { ALL_PALETTES, NEUTRALS, familyOf, isLook, type Family, type Palette } from "./color-palettes";
 
 export type Role = "cima" | "camada" | "calcas" | "calcado" | "acessorio" | "mala";
 
@@ -209,13 +209,19 @@ export function suggestOutfits(products: CatalogItem[], max = 6, palettes: Palet
   const fits = (p: CatalogItem, g: string) => !p.gender || p.gender === "unisex" || g === "unisex" || p.gender === g;
 
   for (const pal of palettes) {
-    for (const [topFam, bottomFam] of [
-      [pal.a, pal.b],
-      [pal.b, pal.a],
-    ] as const) {
+    const all = [...pal.a, ...pal.b];
+    // Paletas de 5 cores: qualquer par de cores diferentes da paleta serve (não só a × b).
+    const pairs: [Family[], Family[]][] = isLook(pal)
+      ? [[all, all]]
+      : [
+          [pal.a, pal.b],
+          [pal.b, pal.a],
+        ];
+    for (const [topFam, anyBottomFam] of pairs) {
       for (const top of tops) {
         const tColor = pickColor(top, [...topFam]);
         if (tColor === undefined) continue;
+        const bottomFam = isLook(pal) ? anyBottomFam.filter((f) => f !== familyOf(tColor)) : anyBottomFam;
         const g = top.gender ?? "unisex";
         const bottom = bottoms.find((b) => fits(b, g) && pickColor(b, [...bottomFam]) !== undefined);
         if (!bottom) continue;

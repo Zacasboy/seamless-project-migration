@@ -248,7 +248,8 @@ export const paletteByName = (name: string | null | undefined) =>
 export const paletteSwatches = (p: Palette) =>
   [...new Set([...p.a, ...p.b, ...(p.extra ?? [])])].map((f) => FAMILY_INFO[f]);
 
-const isLook = (p: Palette) => LOOKS.includes(p);
+/** Paleta de 5 cores (qualquer par de cores dela combina)? */
+export const isLook = (p: Palette) => LOOKS.includes(p);
 const familiesOf = (p: Palette) => new Set<Family>([...p.a, ...p.b, ...(p.extra ?? [])]);
 
 /**

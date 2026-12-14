@@ -55,6 +55,8 @@ export function PaletteField({
   const [guide, setGuide] = useState(false);
   const chosen = paletteByName(value);
   const known = colors.filter((c) => c && familyOf(c) !== "outra");
+  // Cores que o guia não reconhece: a verificação fica só parcial.
+  const unknown = colors.filter((c) => c && familyOf(c) === "outra");
   const matches = matchingPalettes(colors);
   const fitsChosen = chosen ? matches.includes(chosen) : false;
 
@@ -92,8 +94,14 @@ export function PaletteField({
 
       {known.length >= 2 && (
         <div className="text-xs" role="status">
-          {chosen && fitsChosen && (
+          {chosen && fitsChosen && !unknown.length && (
             <p className="text-emerald-700">As cores das peças combinam com «{chosen.name}».</p>
+          )}
+          {chosen && fitsChosen && unknown.length > 0 && (
+            <p className="text-amber-700">
+              As cores reconhecidas combinam com «{chosen.name}», mas não sei verificar:{" "}
+              {unknown.join(", ")}. Confirme essas peças a olho.
+            </p>
           )}
           {chosen && !fitsChosen && (
             <p className="text-amber-700">
