@@ -44,17 +44,18 @@ export function purchaseValue(list: Action[] | undefined) {
   return 0;
 }
 
+// Tudo o que não está a correr (pausado, arquivado, terminado) conta como pausado.
 export function statusLabel(effective: string) {
-  if (effective === "ACTIVE") return "Ativo";
-  if (effective === "PAUSED" || effective === "CAMPAIGN_PAUSED" || effective === "ADSET_PAUSED")
-    return "Pausado";
-  return "Planeado";
+  return effective === "ACTIVE" ? "Ativo" : "Pausado";
 }
+
+const MAX_PAGES = 20;
 
 async function getAll<T>(url: string, token: string): Promise<T[]> {
   const out: T[] = [];
   let next: string | undefined = url;
-  for (let page = 0; next && page < 20; page++) {
+  for (let page = 0; next; page++) {
+    if (page >= MAX_PAGES) throw new Error("Meta: demasiadas páginas de resultados");
     const res: Response = await fetch(next, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(20000),
@@ -77,13 +78,39 @@ export type MetaSyncResult =
   | { configured: true; ok: true; campaigns: number; spend: number }
   | { configured: true; ok: false; error: string };
 
+const must = ({ error }: { error: { message: string } | null }) => {
+  if (error) throw new Error(error.message);
+};
+
 export async function syncMetaAds(db: Db): Promise<MetaSyncResult> {
   const cfg = config();
-  if (!cfg) return { configured: false, env: META_ENV };
-  const base = `${GRAPH}/${cfg.version}/${cfg.account}`;
   const now = new Date().toISOString();
+  if (!cfg) {
+    // Sem credenciais, as linhas sincronizadas antes deixam de aparecer como ligadas.
+    await db
+      .from("ad_channels")
+      .update({ last_sync_status: "not_configured" })
+      .eq("platform", "Meta")
+      .not("external_account_id", "is", null);
+    return { configured: false, env: META_ENV };
+  }
+  const base = `${GRAPH}/${cfg.version}/${cfg.account}`;
 
   try {
+    const account = await fetch(`${base}?fields=currency`, {
+      headers: { Authorization: `Bearer ${cfg.token}` },
+      signal: AbortSignal.timeout(20000),
+    });
+    const info = (await account.json().catch(() => ({}))) as {
+      currency?: string;
+      error?: { message?: string };
+    };
+    if (!account.ok || info.error)
+      throw new Error(`Meta: ${info.error?.message ?? `HTTP ${account.status}`}`.slice(0, 300));
+    // O painel mostra tudo em euros; outra moeda daria números errados.
+    if (info.currency && info.currency !== "EUR")
+      throw new Error(`Meta: a conta de anúncios usa ${info.currency}; o painel só mostra EUR.`);
+
     const [campaigns, insights] = await Promise.all([
       getAll<Campaign>(`${base}/campaigns?fields=id,name,effective_status&limit=200`, cfg.token),
       getAll<Insight>(
@@ -95,12 +122,12 @@ export async function syncMetaAds(db: Db): Promise<MetaSyncResult> {
     // Só entram campanhas ativas ou com resultados nos últimos 30 dias.
     const keep = campaigns.filter((c) => c.effective_status === "ACTIVE" || byId.has(c.id));
 
-    const { data: existing, error } = await db
+    const { data: existing, error: readError } = await db
       .from("ad_channels")
       .select("id, external_account_id")
       .eq("platform", "Meta")
       .not("external_account_id", "is", null);
-    if (error) throw new Error(error.message);
+    if (readError) throw new Error(readError.message);
     const rowOf = new Map((existing ?? []).map((r) => [r.external_account_id!, r.id]));
 
     let spend = 0;
@@ -122,50 +149,64 @@ export async function syncMetaAds(db: Db): Promise<MetaSyncResult> {
       };
       spend += values.spend;
       const id = rowOf.get(c.id);
-      const { error: e } = id
-        ? await db.from("ad_channels").update(values).eq("id", id)
-        : await db.from("ad_channels").insert(values);
-      if (e) throw new Error(e.message);
+      must(
+        id
+          ? await db.from("ad_channels").update(values).eq("id", id)
+          : await db.from("ad_channels").insert(values),
+      );
     }
 
     // Campanhas sincronizadas antes que já não correm nem tiveram resultados: zera os números.
-    const gone = [...rowOf.keys()].filter((k) => !keep.some((c) => c.id === k));
+    const gone = [...rowOf.keys()].filter(
+      (k) => k !== cfg.account && !keep.some((c) => c.id === k),
+    );
     if (gone.length) {
-      await db
-        .from("ad_channels")
-        .update({
-          status: "Pausado",
-          spend: 0,
-          impressions: 0,
-          clicks: 0,
-          conversions: 0,
-          revenue: 0,
-          last_sync_status: "connected",
-          last_synced_at: now,
-        })
-        .in("external_account_id", gone);
+      must(
+        await db
+          .from("ad_channels")
+          .update({
+            status: "Pausado",
+            spend: 0,
+            impressions: 0,
+            clicks: 0,
+            conversions: 0,
+            revenue: 0,
+            last_sync_status: "connected",
+            last_synced_at: now,
+          })
+          .in("external_account_id", gone),
+      );
     }
 
-    // Conta sem campanhas: ainda assim fica ligada, através de uma linha da própria conta.
-    if (!keep.length && !rowOf.size) {
-      await db.from("ad_channels").insert({
-        name: "Conta Meta Ads",
-        platform: "Meta",
-        status: "Pausado",
-        external_account_id: cfg.account,
-        last_sync_status: "connected",
-        last_synced_at: now,
-      });
-    } else if (rowOf.has(cfg.account)) {
-      await db
-        .from("ad_channels")
-        .update({ last_sync_status: "connected", last_synced_at: now })
-        .eq("external_account_id", cfg.account);
+    // Conta sem campanhas: fica ligada através de uma linha da própria conta,
+    // que é apagada assim que houver campanhas.
+    if (keep.length && rowOf.has(cfg.account)) {
+      must(await db.from("ad_channels").delete().eq("id", rowOf.get(cfg.account)!));
+    } else if (!keep.length && !rowOf.size) {
+      must(
+        await db.from("ad_channels").insert({
+          name: "Conta Meta Ads",
+          platform: "Meta",
+          status: "Pausado",
+          external_account_id: cfg.account,
+          last_sync_status: "connected",
+          last_synced_at: now,
+        }),
+      );
+    } else if (!keep.length) {
+      must(
+        await db
+          .from("ad_channels")
+          .update({ last_sync_status: "connected", last_synced_at: now })
+          .eq("platform", "Meta")
+          .not("external_account_id", "is", null),
+      );
     }
 
     return { configured: true, ok: true, campaigns: keep.length, spend };
   } catch (e) {
     const message = e instanceof Error ? e.message : "erro";
+    console.error("[meta-ads]", message);
     // O cartão deixa de dizer "ligada" quando o token expira ou perde acesso.
     await db
       .from("ad_channels")

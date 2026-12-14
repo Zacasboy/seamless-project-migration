@@ -17,6 +17,7 @@ async function run(request: Request) {
     const channels = await runChannelCheck(supabaseAdmin, { write: true });
     // Conta de anúncios Meta (só corre com META_AD_ACCOUNT_ID e META_ADS_TOKEN definidos).
     const meta = await syncMetaAds(supabaseAdmin);
+    if (meta.configured && !meta.ok) console.error("[cron sync-stock] Meta Ads:", meta.error);
     return Response.json({
       ...summary,
       channels: channels.map((c) => ({ name: c.name, state: c.state, message: c.message })),

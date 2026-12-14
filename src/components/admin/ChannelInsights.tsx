@@ -23,12 +23,13 @@ export function ChannelInsights() {
   const accounts = useQuery({
     queryKey: ["admin", "ad_channels", "insights"],
     queryFn: async () => {
-      const { data } = await (supabase.from("ad_channels") as any).select("platform,name,status,last_sync_status,spend,revenue,clicks,impressions");
+      const { data } = await (supabase.from("ad_channels") as any).select("platform,name,status,last_sync_status,spend,revenue,clicks,impressions,is_demo");
       return (data ?? []) as {
         platform: string;
         name: string;
         status: string;
         last_sync_status: string;
+        is_demo: boolean;
         spend: number;
         clicks: number;
         impressions: number;
@@ -48,7 +49,10 @@ export function ChannelInsights() {
           const rows = (accounts.data ?? []).filter((a) => a.platform === p.key);
           const connected = rows.some((a) => a.last_sync_status === "connected");
           const spend = rows.reduce((t, a) => t + Number(a.spend || 0), 0);
-          const planned = rows.filter((a) => a.status === "Ativo").map((a) => a.name);
+          // Só campanhas sincronizadas da conta (não linhas planeadas à mão nem de demonstração).
+          const planned = rows
+            .filter((a) => a.status === "Ativo" && a.last_sync_status === "connected" && !a.is_demo)
+            .map((a) => a.name);
           const running = [...new Set([...st.liveCampaigns, ...(connected ? planned : [])])];
           return (
             <Panel key={p.key}>
