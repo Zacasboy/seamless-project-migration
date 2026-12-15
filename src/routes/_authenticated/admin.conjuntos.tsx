@@ -31,6 +31,7 @@ import { processProductPhoto } from "@/lib/cutout-flow";
 import { ALL_PALETTES, colorInPalette, paletteByName } from "@/lib/color-palettes";
 import { ColorDot, PaletteField, Swatches } from "@/components/admin/PalettePicker";
 import { Mannequin3DPreview } from "@/components/outfit/Mannequin3DPreview";
+import { ROLE_PART, dressMannequin, type GarmentPiece } from "@/lib/mannequin-outfit";
 
 export const Route = createFileRoute("/_authenticated/admin/conjuntos")({ component: Page });
 
@@ -904,21 +905,28 @@ function Editor({
           </div>
         </div>
       </div>
-      <Preview3DSection />
+      <Preview3DSection
+        pieces={pieces.map((pc) => ({ role: roleOf(productOf(pc.productId) ?? {}), title: pc.title, color: pc.color, image: pc.image }))}
+      />
     </Panel>
   );
 }
 
-/** Manequim 3D rotativo (frente → ¾ → perfil → costas → frente, 3 s). Só carrega o Three.js quando se abre. */
-function Preview3DSection() {
+/** Manequim 3D rotativo (frente → ¾ → perfil → costas → frente, 3 s), vestido com as cores das peças. Só carrega o Three.js quando se abre. */
+function Preview3DSection({ pieces }: { pieces: GarmentPiece[] }) {
   const [open, setOpen] = useState(false);
+  const { outfit, skipped } = dressMannequin(pieces);
+  const worn = Object.values(outfit).filter(Boolean).length;
   return (
     <details className="border-t" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer select-none px-5 py-3 text-sm">Manequim 3D rotativo</summary>
       <div className="px-5 pb-5">
-        <div className="mx-auto max-w-[360px]">{open && <Mannequin3DPreview />}</div>
+        <div className="mx-auto max-w-[360px]">{open && <Mannequin3DPreview outfit={outfit} />}</div>
         <p className="mx-auto mt-2 max-w-[360px] text-xs text-muted-foreground">
-          Manequim neutro para ver poses e ângulos de apresentação. As peças do conjunto ainda não são vestidas no modelo.
+          {worn
+            ? "O manequim veste cada peça com a sua cor (do nome da cor ou da fotografia). A forma é aproximada: não mostra o corte, o padrão nem o tecido."
+            : "Junte peças ao conjunto para as ver vestidas no manequim."}
+          {skipped.length > 0 && ` Fora do manequim: ${skipped.map((p) => `${p.title} (${ROLE_PART[p.role]})`).join(", ")}.`}
         </p>
       </div>
     </details>
