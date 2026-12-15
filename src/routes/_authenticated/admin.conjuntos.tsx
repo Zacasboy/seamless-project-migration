@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- tabelas editoriais com colunas opcionais (galeria/posição) */
 import { createFileRoute } from "@tanstack/react-router";
+import { safeHref } from "@/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { toast } from "sonner";
@@ -689,7 +690,7 @@ function Editor({
                     />
                     <p className="mt-1 text-xs text-muted-foreground">
                       Fotografia por IA · {draft.aiStatus === "aprovado" ? "aprovada" : draft.aiStatus === "rejeitado" ? "rejeitada" : "por verificar"} ·{" "}
-                      <a href={draft.aiImage} target="_blank" rel="noopener" className="underline">
+                      <a href={safeHref(draft.aiImage)} target="_blank" rel="noopener" className="underline">
                         Abrir imagem
                       </a>
                     </p>
@@ -720,7 +721,7 @@ function Editor({
                 <img src={draft.cover} alt={`Imagem do conjunto ${draft.title}`} className="w-40 border" />
                 <div className="space-y-1 text-xs">
                   <p>Imagem pronta para redes sociais e partilha (1200×1500).</p>
-                  <a href={draft.cover} target="_blank" rel="noopener" className="underline">
+                  <a href={safeHref(draft.cover)} target="_blank" rel="noopener" className="underline">
                     Abrir imagem
                   </a>
                 </div>

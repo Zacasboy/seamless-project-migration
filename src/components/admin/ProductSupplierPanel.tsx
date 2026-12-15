@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { safeHref } from "@/lib/utils";
 import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -54,7 +55,7 @@ export function ProductSupplierPanel({ row, setRow }: { row: Row; setRow: (r: Ro
         <div className="flex gap-2">
           {s.url && (
             <Button asChild size="sm" variant="outline">
-              <a href={s.url} target="_blank" rel="noopener noreferrer">
+              <a href={safeHref(s.url)} target="_blank" rel="noopener noreferrer">
                 Abrir no fornecedor <ExternalLink className="ml-1 h-3.5 w-3.5" />
               </a>
             </Button>
@@ -66,7 +67,7 @@ export function ProductSupplierPanel({ row, setRow }: { row: Row; setRow: (r: Ro
       </div>
       {s.url && (
         <p className="break-all text-xs">
-          <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+          <a href={safeHref(s.url)} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
             {s.url}
           </a>
         </p>

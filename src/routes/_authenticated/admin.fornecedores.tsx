@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { safeHref } from "@/lib/utils";
 import { AdminCrud } from "@/components/admin/AdminCrud";
 import { StatusPill } from "@/components/StatusPill";
 import { ChannelsSection } from "@/components/admin/ChannelsSection";
@@ -42,7 +43,7 @@ function Page() {
             render: (r) =>
               r["website"] ? (
                 <a
-                  href={String(r["website"])}
+                  href={safeHref(r["website"])}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="underline underline-offset-4"
