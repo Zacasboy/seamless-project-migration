@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoLayout, boardPieces, familyOf, roleOf, suggestOutfits } from "./outfits";
+import { autoLayout, boardPieces, familyOf, publishError, roleOf, suggestOutfits } from "./outfits";
 
 const P = (o: Record<string, unknown>) => ({
   slug: String(o["id"]),
@@ -141,5 +141,13 @@ describe("roleOf pelo nome", () => {
     expect(roleOf({ title: "Cinto de couro fivela quadrada", category: "Conjuntos" })).toBe("acessorio");
     expect(roleOf({ title: "Camisola de lã", category: "Conjuntos" })).toBe("cima");
     expect(roleOf({ title: "Sapatos Mocassin", category: "Calçado" })).toBe("calcado");
+  });
+});
+
+describe("publishError", () => {
+  it("traduz as validações da base de dados ao publicar", () => {
+    expect(publishError("Outfit requires 2 to 12 products")).toMatch(/2 a 12 peças/);
+    expect(publishError("Unpublished product or invalid variant")).toMatch(/não estão publicadas/);
+    expect(publishError("outra coisa")).toBe("outra coisa");
   });
 });

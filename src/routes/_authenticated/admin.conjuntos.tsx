@@ -23,6 +23,7 @@ import {
   type BackgroundKey,
   type Layout,
   type Role,
+  publishError,
 } from "@/lib/outfits";
 import { cutoutFor, cutoutMap, draftCutoutFor, isStoredCutout, productOnlyPhotos, productPhotos } from "@/lib/photos";
 import { reshootOutfit, saveCutout } from "@/lib/cutouts.functions";
@@ -122,6 +123,19 @@ function Page() {
   const catalog = products.data ?? [];
   const live = catalog.filter((p) => p.published);
 
+  const setStatus = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: "draft" | "published" }) => {
+      const { error } = await (supabase.from("editorial_outfits" as any) as any).update({ status }).eq("id", id);
+      if (error) throw new Error(status === "published" ? `Não foi possível publicar: ${publishError(error.message)}` : error.message);
+      return status;
+    },
+    onSuccess: (status) => {
+      toast.success(status === "published" ? "Conjunto publicado na loja." : "Conjunto retirado da loja (fica como rascunho).");
+      void qc.invalidateQueries({ queryKey: ["admin", "outfits"] });
+      void qc.invalidateQueries({ queryKey: ["outfits"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const remove = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await (supabase.from("editorial_outfits" as any) as any).delete().eq("id", id);
@@ -232,9 +246,17 @@ function Page() {
                   </StatusPill>
                 </div>
                 <p className="text-xs text-muted-foreground">{pieces.length} peças</p>
-                <div className="mt-2 flex gap-2">
+                <div className="mt-2 flex flex-wrap gap-2">
                   <Button size="sm" variant="outline" onClick={() => edit(o)}>
                     Editar
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={o.status === "published" ? "outline" : "default"}
+                    disabled={setStatus.isPending}
+                    onClick={() => setStatus.mutate({ id: o.id, status: o.status === "published" ? "draft" : "published" })}
+                  >
+                    {o.status === "published" ? "Retirar da loja" : "Publicar na loja"}
                   </Button>
                   <Button
                     size="sm"
@@ -520,14 +542,16 @@ function Editor({
     .slice(0, 12);
 
   const save = useMutation({
-    mutationFn: async () => {
+    // A base de dados só deixa mexer nas peças com o conjunto em rascunho: grava tudo em rascunho
+    // e só no fim muda o estado para publicado (é aí que se valida que as peças estão à venda).
+    mutationFn: async (target: Draft["status"] = draft.status) => {
       if (draft.title.trim().length < 2) throw new Error("Dê um nome ao conjunto.");
       if (draft.pieces.length < 2) throw new Error("Um conjunto precisa de pelo menos 2 peças.");
       const outfits = supabase.from("editorial_outfits" as any) as any;
       const base = {
         title: draft.title.trim(),
         description: draft.description.trim() || null,
-        status: draft.status,
+        status: "draft" as const,
       };
       const extra = {
         background: draft.background,
@@ -569,9 +593,16 @@ function Editor({
       let ins = await items.insert(rows.map((row, i) => ({ ...row, image_url: draft.pieces[i]!.image || null, layout: draft.pieces[i]!.layout })));
       if (ins.error && /image_url|layout|column/i.test(ins.error.message)) ins = await items.insert(rows);
       if (ins.error) throw new Error(ins.error.message);
+      if (target === "published") {
+        const pub = await outfits.update({ status: "published" }).eq("id", id);
+        if (pub.error) throw new Error(`Guardado como rascunho, mas não publicado: ${publishError(pub.error.message)}`);
+      }
+      return target;
     },
-    onSuccess: () => {
-      toast.success(draft.status === "published" ? "Conjunto publicado." : "Rascunho guardado.");
+    onSuccess: (target) => {
+      toast.success(target === "published" ? "Conjunto publicado na loja." : "Rascunho guardado.");
+      if (target === "published" && draft.aiImage && draft.aiStatus !== "aprovado")
+        toast.info("A fotografia por IA ainda não está aprovada: a loja mostra a composição até a aprovar.");
       onDone();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -587,9 +618,14 @@ function Editor({
           <Button variant="outline" onClick={() => setDraft(null)}>
             Cancelar
           </Button>
-          <Button onClick={() => save.mutate()} disabled={save.isPending}>
-            {save.isPending ? "A guardar…" : "Guardar"}
+          <Button variant="outline" onClick={() => save.mutate(draft.status)} disabled={save.isPending}>
+            {save.isPending ? "A guardar…" : draft.status === "published" ? "Guardar" : "Guardar rascunho"}
           </Button>
+          {draft.status !== "published" && (
+            <Button onClick={() => save.mutate("published")} disabled={save.isPending}>
+              Publicar na loja
+            </Button>
+          )}
         </div>
       </div>
       <div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_420px]">
