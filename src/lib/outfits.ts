@@ -303,3 +303,11 @@ export function boardPieces(items: StoredItem[], products: ProductLite[]) {
     };
   });
 }
+
+/** Erros da validação da base de dados ao publicar, em português. */
+export function publishError(message: string) {
+  if (/2 to 12 products/i.test(message)) return "um conjunto publicado precisa de 2 a 12 peças.";
+  if (/unpublished product|invalid variant/i.test(message))
+    return "há peças que não estão publicadas na loja ou com uma cor ou tamanho que o produto já não tem. Publique-as ou corrija a cor e o tamanho.";
+  return message;
+}
