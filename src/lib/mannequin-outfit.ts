@@ -1,29 +1,83 @@
 /**
- * Que peças do conjunto vão para o manequim 3D, e com que cor.
+ * Que peças do conjunto vão para o manequim 3D, com que molde, corte, material e cor.
+ * Só entram as peças escolhidas para o conjunto: nada é inventado para «completar» o visual.
  * Módulo puro (sem React/three) para poder ser testado.
  */
 import { FAMILY_INFO, familyOf } from "./color-palettes";
 import type { Role } from "./outfits";
+import {
+  KIND_LAYER,
+  KIND_REGION,
+  classifyGarment,
+  type Fit,
+  type GarmentKind,
+  type GarmentProfile,
+  type Material,
+} from "./garment/classify";
+import { matchTemplate, templateFit, type TemplateMatch } from "./garment/registry";
 
 export type GarmentPiece = {
+  productId?: string | undefined;
   role: Role;
   title: string;
   color?: string | null | undefined;
   image?: string | null | undefined;
+  category?: string | null | undefined;
+  garment_type?: string | null | undefined;
+  description?: string | null | undefined;
+  /** Correção manual do administrador (revisão da peça). */
+  override?: GarmentOverride | null | undefined;
 };
 
+export type GarmentOverride = {
+  kind?: GarmentKind | null | undefined;
+  fit?: Fit | null | undefined;
+  material?: Material | null | undefined;
+};
+
+/** Zonas do manequim. Tronco por camadas: base (camisa) → meio (camisola) → fora (casaco). */
+export type Slot =
+  | "base"
+  | "mid"
+  | "outer"
+  | "lower"
+  | "feet"
+  | "bag"
+  | "belt"
+  | "watch"
+  | "scarf"
+  | "tie"
+  | "hat"
+  | "sunglasses";
+export const SLOT_ORDER: Slot[] = [
+  "base",
+  "mid",
+  "outer",
+  "lower",
+  "feet",
+  "belt",
+  "tie",
+  "scarf",
+  "watch",
+  "hat",
+  "sunglasses",
+  "bag",
+];
+
 export type Garment = {
+  productId?: string | undefined;
   title: string;
   /** Cor da peça: do nome da cor escolhida; sem nome conhecido fica null e é lida da fotografia. */
   hex: string | null;
   image: string | null;
+  profile: GarmentProfile;
+  match: TemplateMatch;
+  /** Corte efetivo no molde. */
+  fit: Fit;
+  slot: Slot;
 };
 
-/** Uma peça por zona do corpo: a primeira de cada papel no conjunto. */
-export type MannequinOutfit = Partial<Record<Role, Garment>>;
-
-/** Zonas que o manequim sabe vestir. Acessórios (cintos, lenços, bijutaria…) não são desenhados. */
-export const DRESSABLE: Role[] = ["cima", "camada", "calcas", "calcado", "mala"];
+export type MannequinOutfit = Partial<Record<Slot, Garment>>;
 
 export const ROLE_PART: Record<Role, string> = {
   cima: "parte de cima",
@@ -39,18 +93,80 @@ export function colorHex(color: string | null | undefined): string | null {
   return fam === "outra" ? null : FAMILY_INFO[fam].hex;
 }
 
+export function profileFor(p: GarmentPiece): GarmentProfile {
+  const auto = classifyGarment(p);
+  const o = p.override;
+  if (!o) return auto;
+  const kind = o.kind ?? auto.kind;
+  const changedKind = kind !== auto.kind;
+  return {
+    ...auto,
+    kind,
+    region: KIND_REGION[kind],
+    layer: KIND_LAYER[kind],
+    // Confirmado à mão: deixa de haver dúvida sobre o tipo.
+    confidence: o.kind ? 1 : auto.confidence,
+    conflicts: o.kind ? [] : auto.conflicts,
+    fit: o.fit ?? auto.fit,
+    fitEstimated: o.fit ? false : auto.fitEstimated,
+    materials: o.material ? [o.material] : auto.materials,
+    materialSource: o.material ? "fabricante" : auto.materialSource,
+    evidence: [
+      ...auto.evidence,
+      ...(changedKind ? ["Tipo corrigido pelo administrador"] : []),
+      ...(o.fit ? ["Corte corrigido pelo administrador"] : []),
+      ...(o.material ? ["Material confirmado pelo administrador"] : []),
+    ],
+  };
+}
+
+function slotsFor(profile: GarmentProfile): Slot[] {
+  switch (profile.region) {
+    case "upper":
+    case "outer": {
+      const layer = profile.layer ?? "base";
+      // Peças abertas à frente (cardigan, colete) podem subir para a camada de fora se a do meio estiver ocupada.
+      if (layer === "mid" && (profile.kind === "cardigan" || profile.kind === "waistcoat"))
+        return ["mid", "outer"];
+      if (layer === "mid") return ["mid"];
+      if (layer === "outer") return ["outer"];
+      return ["base"];
+    }
+    case "lower":
+      return ["lower"];
+    case "feet":
+      return ["feet"];
+    case "bag":
+      return ["bag"];
+    case "accessory":
+      return [profile.kind as Slot];
+  }
+}
+
 export function dressMannequin(pieces: GarmentPiece[]): {
   outfit: MannequinOutfit;
-  skipped: GarmentPiece[];
+  skipped: (GarmentPiece & { reason: string })[];
 } {
   const outfit: MannequinOutfit = {};
-  const skipped: GarmentPiece[] = [];
+  const skipped: (GarmentPiece & { reason: string })[] = [];
   for (const p of pieces) {
-    if (!DRESSABLE.includes(p.role) || outfit[p.role]) {
-      skipped.push(p);
+    const profile = profileFor(p);
+    const slot = slotsFor(profile).find((s) => !outfit[s]);
+    if (!slot) {
+      skipped.push({ ...p, reason: "zona já ocupada por outra peça do conjunto" });
       continue;
     }
-    outfit[p.role] = { title: p.title, hex: colorHex(p.color), image: p.image ?? null };
+    const match = matchTemplate(profile);
+    outfit[slot] = {
+      productId: p.productId,
+      title: p.title,
+      hex: colorHex(p.color),
+      image: p.image ?? null,
+      profile,
+      match,
+      fit: templateFit(match.template, profile.fit),
+      slot,
+    };
   }
   return { outfit, skipped };
 }

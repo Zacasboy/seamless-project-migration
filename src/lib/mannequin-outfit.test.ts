@@ -2,19 +2,61 @@ import { describe, expect, it } from "vitest";
 import { colorHex, dominantHex, dressMannequin } from "./mannequin-outfit";
 
 describe("dressMannequin", () => {
-  it("põe uma peça por zona e deixa de fora acessórios e repetidas", () => {
+  it("veste só as peças escolhidas, por camadas, e não inventa nada", () => {
     const { outfit, skipped } = dressMannequin([
-      { role: "cima", title: "Camisa", color: "Branco" },
-      { role: "calcas", title: "Calça", color: "Navy" },
-      { role: "calcado", title: "Mocassim", color: null, image: "a.png" },
-      { role: "cima", title: "Top", color: "Preto" },
-      { role: "acessorio", title: "Cinto" },
+      { productId: "a", role: "cima", title: "Camisa social branca", color: "Branco" },
+      { productId: "b", role: "cima", title: "Camisola de lã", color: "Bege" },
+      { productId: "c", role: "camada", title: "Blazer", color: "Navy" },
+      { productId: "d", role: "calcas", title: "Chinos", color: "Bege" },
+      { productId: "e", role: "calcado", title: "Mocassins de couro", color: null, image: "a.png" },
+      { productId: "f", role: "acessorio", title: "Cinto de couro" },
     ]);
-    expect(outfit.cima?.title).toBe("Camisa");
-    expect(outfit.cima?.hex).toBe(colorHex("Branco"));
-    expect(outfit.calcas?.hex).not.toBeNull();
-    expect(outfit.calcado).toEqual({ title: "Mocassim", hex: null, image: "a.png" });
-    expect(skipped.map((s) => s.title)).toEqual(["Top", "Cinto"]);
+    expect(outfit.base?.profile.kind).toBe("formal_shirt");
+    expect(outfit.mid?.profile.kind).toBe("sweater");
+    expect(outfit.outer?.profile.kind).toBe("blazer");
+    expect(outfit.lower?.profile.kind).toBe("chinos");
+    expect(outfit.feet?.profile.kind).toBe("loafers");
+    expect(outfit.feet?.hex).toBeNull();
+    expect(outfit.belt?.profile.kind).toBe("belt");
+    expect(outfit.base?.hex).toBe(colorHex("Branco"));
+    expect(skipped).toEqual([]);
+    // Nada além das 6 peças escolhidas.
+    expect(Object.keys(outfit)).toHaveLength(6);
+    expect(outfit.watch).toBeUndefined();
+  });
+
+  it("segunda peça na mesma zona fica de fora com o motivo", () => {
+    const { outfit, skipped } = dressMannequin([
+      { role: "cima", title: "Polo de algodão" },
+      { role: "cima", title: "T-shirt" },
+    ]);
+    expect(outfit.base?.profile.kind).toBe("polo");
+    expect(skipped.map((s) => s.title)).toEqual(["T-shirt"]);
+    expect(skipped[0]?.reason).toMatch(/ocupada/);
+  });
+
+  it("cardigan sobe para a camada de fora quando a do meio está ocupada", () => {
+    const { outfit } = dressMannequin([
+      { role: "cima", title: "Camisola de malha" },
+      { role: "camada", title: "Cardigan" },
+    ]);
+    expect(outfit.mid?.profile.kind).toBe("sweater");
+    expect(outfit.outer?.profile.kind).toBe("cardigan");
+  });
+
+  it("aplica a correção manual do administrador", () => {
+    const { outfit } = dressMannequin([
+      {
+        role: "calcas",
+        title: "Calças",
+        category: "Calças",
+        override: { kind: "jeans", fit: "slim", material: "denim" },
+      },
+    ]);
+    expect(outfit.lower?.profile.kind).toBe("jeans");
+    expect(outfit.lower?.fit).toBe("slim");
+    expect(outfit.lower?.profile.confidence).toBe(1);
+    expect(outfit.lower?.profile.materials).toEqual(["denim"]);
   });
 });
 
