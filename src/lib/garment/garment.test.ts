@@ -191,7 +191,8 @@ describe("corte", () => {
       layer: 0,
       tucked: false,
     });
-    expect(ringAt(reg.torso, 0.16).rx - ringAt(slim.torso, 0.16).rx).toBeGreaterThan(0.015);
+    expect(ringAt(reg.torso, 0.25).rx - ringAt(slim.torso, 0.25).rx).toBeGreaterThan(0.015);
+    expect(ringAt(reg.torso, 0.35).rx - ringAt(slim.torso, 0.35).rx).toBeGreaterThan(0.008);
   });
   it("relaxed e oversized distinguem-se (volume e ombro descaído)", () => {
     const rel = upperPattern({

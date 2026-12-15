@@ -186,11 +186,13 @@ export function upperPattern(opts: {
     // Ombro: o oversized alarga a linha do ombro.
     if (y > 0.42 && y < 0.5) rx += shape.shoulderDrop * 0.5;
     // Por fora das calças: abaixo da cintura a peça tem folga para o cós e a bacia das calças.
-    // Somada à folga do corte, para o slim continuar mais justo do que o regular.
+    // Só a folga que falta para passar por cima das calças mais largas (sem criar barriga nem anca).
     if (!opts.tucked && y < 0.21) {
-      const k = clamp01((0.21 - y) / 0.06);
-      rx += 0.024 * k;
-      rz += 0.024 * k;
+      const k = clamp01((0.21 - y) / 0.05);
+      // Na anca as pernas das calças (coxas) também ocupam espaço: mais folga abaixo de y = 0,08.
+      const need = 0.027 * k + 0.014 * clamp01((0.08 - y) / 0.06);
+      rx = Math.max(rx, body.rx + need + layerEase);
+      rz = Math.max(rz, body.rz + need * 0.6 + layerEase);
     }
     // Pescoço: a gola fica encostada mas sem tocar.
     if (y >= neckY - 0.001) {
