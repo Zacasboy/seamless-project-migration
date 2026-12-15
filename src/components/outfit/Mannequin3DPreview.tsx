@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { ClientOnly } from "@tanstack/react-router";
+import type { MannequinOutfit } from "@/lib/mannequin-outfit";
 import { Button } from "@/components/ui/button";
 
 // Three.js / React Three Fiber só correm no navegador: o módulo é carregado à parte
@@ -33,7 +34,7 @@ class ViewerBoundary extends Component<
   }
 }
 
-export function Mannequin3DPreview() {
+export function Mannequin3DPreview({ outfit }: { outfit?: MannequinOutfit | undefined }) {
   const [attempt, setAttempt] = useState(0);
   // Um import que falhou fica rejeitado em cache no lazy: cada tentativa cria um novo.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- attempt força um novo lazy
@@ -42,7 +43,7 @@ export function Mannequin3DPreview() {
     <ClientOnly fallback={loading}>
       <ViewerBoundary key={attempt} onRetry={() => setAttempt((a) => a + 1)}>
         <Suspense fallback={loading}>
-          <MannequinViewer />
+          <MannequinViewer outfit={outfit} />
         </Suspense>
       </ViewerBoundary>
     </ClientOnly>
