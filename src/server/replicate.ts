@@ -1,7 +1,7 @@
 // BiRefNet (MIT) na Replicate: recorte de fotografias de produto no servidor (~0,0015 $ por foto).
 // A chave fica só na Vercel (REPLICATE_API_TOKEN); nunca vai para o navegador.
 import { outfitPrompt, type OutfitShot } from "./outfit-prompts";
-import { safeFetch } from "./safe-fetch";
+import { readLimited, safeFetch } from "./safe-fetch";
 
 const API = "https://api.replicate.com/v1";
 const MODEL = "sprited/birefnet";
@@ -79,9 +79,12 @@ async function predict(url: string, body: unknown): Promise<string> {
 }
 
 async function download(url: string) {
-  const img = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+  // Só se descarrega dos domínios da própria Replicate.
+  if (!/(^|\.)replicate\.(delivery|com)$/i.test(new URL(url).hostname))
+    throw new Error("A Replicate devolveu um endereço inesperado.");
+  const img = await fetch(url, { signal: AbortSignal.timeout(60_000), redirect: "error" });
   if (!img.ok) throw new Error("Não foi possível descarregar a imagem da Replicate.");
-  return { bytes: new Uint8Array(await img.arrayBuffer()), type: (img.headers.get("content-type") ?? "").split(";")[0]!.trim() };
+  return { bytes: await readLimited(img, 20 * 1024 * 1024, "Imagem da Replicate demasiado grande."), type: (img.headers.get("content-type") ?? "").split(";")[0]!.trim() };
 }
 
 // Endereços que a Replicate consegue ler sozinha: o nosso armazenamento (Supabase) e os ficheiros dela.
@@ -107,8 +110,7 @@ export async function toReplicateInput(imageUrl: string): Promise<string> {
   const type = (r.headers.get("content-type") ?? "").split(";")[0]!.trim();
   if (!r.ok || !type.startsWith("image/")) throw new Error(`Não foi possível ler a fotografia do fornecedor (${r.status}).`);
   if (!/^image\/(jpeg|png|webp|gif)$/i.test(type)) throw new Error(`O fornecedor enviou a fotografia num formato que a Replicate não lê (${type}).`);
-  const bytes = new Uint8Array(await r.arrayBuffer());
-  if (bytes.byteLength > SOURCE_MAX) throw new Error("Fotografia demasiado grande (máx. 8 MB).");
+  const bytes = await readLimited(r, SOURCE_MAX, "Fotografia demasiado grande (máx. 8 MB).");
   if (bytes.byteLength <= INLINE_MAX) return `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
   const form = new FormData();
   const ext = type.split("/")[1] ?? "jpg";

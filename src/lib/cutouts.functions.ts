@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireAdmin } from "@/lib/admin-guard";
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { safeFetch, safeUrl } from "@/server/safe-fetch";
+import { readLimited, safeFetch, safeUrl } from "@/server/safe-fetch";
 
 // Recortes (fotografias sem fundo) para os quadros dos conjuntos.
 // O recorte é feito no navegador do administrador; aqui só se lê a fotografia original
@@ -34,8 +34,7 @@ export const fetchPhotoForCutout = createServerFn({ method: "POST" })
     });
     const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim();
     if (!res.ok || !type.startsWith("image/")) throw new Error("Não foi possível ler a fotografia.");
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.byteLength > MAX_SOURCE) throw new Error("Fotografia demasiado grande (máx. 8 MB).");
+    const buf = Buffer.from(await readLimited(res, MAX_SOURCE, "Fotografia demasiado grande (máx. 8 MB)."));
     return { dataUrl: `data:${type};base64,${buf.toString("base64")}` };
   });
 

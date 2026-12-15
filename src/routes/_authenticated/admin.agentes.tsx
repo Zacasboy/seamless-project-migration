@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { safeHref } from "@/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -505,7 +506,7 @@ function RunDetail({ id, onClose }: { id: string; onClose: () => void }) {
               <ul className="mt-2 space-y-1">
                 {sources.map((s) => (
                   <li key={s.url}>
-                    <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-4 break-words">
+                    <a href={safeHref(s.url)} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-4 break-words">
                       {s.title}
                     </a>
                   </li>

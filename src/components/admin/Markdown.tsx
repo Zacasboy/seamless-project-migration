@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { safeHref } from "@/lib/utils";
 
 // Markdown simples para relatórios dos agentes, gerado como elementos React (sem HTML cru).
 // Suporta títulos, parágrafos, listas, tabelas, **negrito**, `código` e ligações http(s).
@@ -24,7 +25,7 @@ function inline(text: string, key = 0): ReactNode[] {
       const label = t.startsWith("[") ? t.slice(1, t.indexOf("]")) : t;
       const href = t.startsWith("[") ? m[2]! : t;
       out.push(
-        <a key={k} href={href} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-4 break-words">
+        <a key={k} href={safeHref(href)} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-4 break-words">
           {label}
         </a>,
       );
