@@ -34,7 +34,13 @@ class ViewerBoundary extends Component<
   }
 }
 
-export function Mannequin3DPreview({ outfit }: { outfit?: MannequinOutfit | undefined }) {
+export function Mannequin3DPreview({
+  outfit,
+  compact,
+}: {
+  outfit?: MannequinOutfit | undefined;
+  compact?: boolean | undefined;
+}) {
   const [attempt, setAttempt] = useState(0);
   // Um import que falhou fica rejeitado em cache no lazy: cada tentativa cria um novo.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- attempt força um novo lazy
@@ -43,7 +49,7 @@ export function Mannequin3DPreview({ outfit }: { outfit?: MannequinOutfit | unde
     <ClientOnly fallback={loading}>
       <ViewerBoundary key={attempt} onRetry={() => setAttempt((a) => a + 1)}>
         <Suspense fallback={loading}>
-          <MannequinViewer outfit={outfit} />
+          <MannequinViewer outfit={outfit} compact={compact} />
         </Suspense>
       </ViewerBoundary>
     </ClientOnly>

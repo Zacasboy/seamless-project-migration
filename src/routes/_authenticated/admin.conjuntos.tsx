@@ -32,7 +32,10 @@ import { processProductPhoto } from "@/lib/cutout-flow";
 import { ALL_PALETTES, colorInPalette, paletteByName } from "@/lib/color-palettes";
 import { ColorDot, PaletteField, Swatches } from "@/components/admin/PalettePicker";
 import { Mannequin3DPreview } from "@/components/outfit/Mannequin3DPreview";
-import { ROLE_PART, dressMannequin, type GarmentPiece } from "@/lib/mannequin-outfit";
+import { ROLE_PART, dressMannequin, SLOT_ORDER } from "@/lib/mannequin-outfit";
+import { GarmentComparison, StatusBadge, type ComparablePiece } from "@/components/outfit/GarmentComparison";
+import { finalStatus, useGarmentReviews } from "@/lib/garment/reviews";
+import { FIT_LABEL, KIND_LABEL, MATERIAL_LABEL } from "@/lib/garment/classify";
 
 export const Route = createFileRoute("/_authenticated/admin/conjuntos")({ component: Page });
 
@@ -43,6 +46,7 @@ type Product = {
   price: number | string;
   category: string | null;
   garment_type: string | null;
+  description?: string | null;
   gender: string | null;
   color_options: string[] | null;
   image_url: string | null;
@@ -907,28 +911,98 @@ function Editor({
         </div>
       </div>
       <Preview3DSection
-        pieces={pieces.map((pc) => ({ role: roleOf(productOf(pc.productId) ?? {}), title: pc.title, color: pc.color, image: pc.image }))}
+        pieces={pieces.map((pc) => {
+          const p = productOf(pc.productId);
+          return {
+            productId: pc.productId,
+            role: roleOf(p ?? {}),
+            title: pc.title,
+            color: pc.color,
+            image: pc.image,
+            photo: p ? productPhotos(p)[0] : null,
+            category: p?.category,
+            garment_type: p?.garment_type,
+            description: p?.description,
+          };
+        })}
       />
     </Panel>
   );
 }
 
-/** Manequim 3D rotativo (frente → ¾ → perfil → costas → frente, 3 s), vestido com as cores das peças. Só carrega o Three.js quando se abre. */
-function Preview3DSection({ pieces }: { pieces: GarmentPiece[] }) {
+/**
+ * Manequim 3D rotativo vestido com as peças do conjunto (moldes por tipo, corte e tecido) e
+ * comparação de cada peça com a fotografia original. Só carrega o Three.js quando se abre.
+ */
+function Preview3DSection({ pieces }: { pieces: ComparablePiece[] }) {
   const [open, setOpen] = useState(false);
-  const { outfit, skipped } = dressMannequin(pieces);
-  const worn = Object.values(outfit).filter(Boolean).length;
+  const [compare, setCompare] = useState(false);
+  const reviewsQ = useGarmentReviews(open ? pieces.map((p) => p.productId) : []);
+  const reviews = reviewsQ.data?.reviews ?? {};
+  // Correções guardadas pelo administrador entram no manequim do conjunto.
+  const withOverrides = pieces.map((p) => {
+    const r = reviews[p.productId];
+    return r ? { ...p, override: { kind: r.kind, fit: r.fit, material: r.material } } : p;
+  });
+  const { outfit, skipped } = dressMannequin(withOverrides);
+  const worn = SLOT_ORDER.flatMap((s) => (outfit[s] ? [outfit[s]!] : []));
   return (
     <details className="border-t" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer select-none px-5 py-3 text-sm">Manequim 3D rotativo</summary>
-      <div className="px-5 pb-5">
-        <div className="mx-auto max-w-[360px]">{open && <Mannequin3DPreview outfit={outfit} />}</div>
-        <p className="mx-auto mt-2 max-w-[360px] text-xs text-muted-foreground">
-          {worn
-            ? "O manequim veste cada peça com a sua cor (do nome da cor ou da fotografia). A forma é aproximada: não mostra o corte, o padrão nem o tecido."
-            : "Junte peças ao conjunto para as ver vestidas no manequim."}
-          {skipped.length > 0 && ` Fora do manequim: ${skipped.map((p) => `${p.title} (${ROLE_PART[p.role]})`).join(", ")}.`}
+      <div className="space-y-4 px-5 pb-5">
+        <div className="mx-auto max-w-[380px]">{open && <Mannequin3DPreview outfit={outfit} />}</div>
+        {worn.length > 0 ? (
+          <table className="mx-auto w-full max-w-3xl text-left text-xs">
+            <thead className="text-muted-foreground">
+              <tr>
+                <th className="py-1 pr-2 font-normal">Peça</th>
+                <th className="py-1 pr-2 font-normal">Reconhecida como</th>
+                <th className="py-1 pr-2 font-normal">Corte</th>
+                <th className="py-1 pr-2 font-normal">Material</th>
+                <th className="py-1 font-normal">Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {worn.map((g) => (
+                <tr key={g.slot} className="border-t align-top">
+                  <td className="py-1 pr-2">{g.title}</td>
+                  <td className="py-1 pr-2">
+                    {KIND_LABEL[g.profile.kind]} <span className="text-muted-foreground">({Math.round(g.profile.confidence * 100)}%)</span>
+                  </td>
+                  <td className="py-1 pr-2">
+                    {FIT_LABEL[g.fit]}
+                    {g.profile.fitEstimated ? <span className="text-muted-foreground"> · estimado</span> : null}
+                  </td>
+                  <td className="py-1 pr-2">
+                    {g.profile.materials.map((m) => MATERIAL_LABEL[m]).join(" + ") || "—"}
+                    {g.profile.materialSource !== "fabricante" && <span className="text-muted-foreground"> · {g.profile.materialSource === "nome" ? "pelo nome" : "não confirmado"}</span>}
+                  </td>
+                  <td className="py-1">
+                    <StatusBadge status={finalStatus(g.match.status, g.productId ? reviews[g.productId] : null)} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="text-center text-xs text-muted-foreground">Junte peças ao conjunto para as ver vestidas no manequim.</p>
+        )}
+        <p className="mx-auto max-w-3xl text-xs text-muted-foreground">
+          Cada peça usa o molde do seu tipo (gola, carcela, botões, cós, bolsos, sola…), o corte e o tecido indicados pelo fornecedor. É uma representação aproximada: padrões, logótipos e bordados não são reproduzidos, e nada é acrescentado ao que foi escolhido para o conjunto.
+          {skipped.length > 0 && ` Fora do manequim: ${skipped.map((p) => `${p.title} (${ROLE_PART[p.role]}: ${p.reason})`).join(", ")}.`}
         </p>
+        {worn.length > 0 && (
+          <div className="mx-auto max-w-3xl">
+            <Button size="sm" variant="outline" onClick={() => setCompare((c) => !c)}>
+              {compare ? "Fechar comparação" : "Comparar com o produto original"}
+            </Button>
+            {compare && (
+              <div className="mt-3">
+                <GarmentComparison pieces={pieces} reviews={reviews} missingTable={!!reviewsQ.data?.missing} />
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </details>
   );
