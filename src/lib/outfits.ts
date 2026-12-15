@@ -4,6 +4,7 @@
 
 import { cutoutFor } from "@/lib/photos";
 import { findType } from "@/lib/taxonomy";
+import type { Zone } from "./outfit-zones";
 import { ALL_PALETTES, NEUTRALS, familyOf, isLook, type Family, type Palette } from "./color-palettes";
 
 export type Role = "cima" | "camada" | "calcas" | "calcado" | "acessorio" | "mala";
@@ -16,6 +17,8 @@ export type Layout = {
   r: number; // rotação em graus
   z: number;
   cutout?: boolean | undefined; // fotografia sem fundo (PNG): ganha sombra suave
+  /** Zona clicável da peça sobre a fotografia por IA (independente da posição na composição). */
+  zone?: Zone | undefined;
 };
 
 export const BACKGROUNDS = {
@@ -310,4 +313,40 @@ export function publishError(message: string) {
   if (/unpublished product|invalid variant/i.test(message))
     return "há peças que não estão publicadas na loja ou com uma cor ou tamanho que o produto já não tem. Publique-as ou corrija a cor e o tamanho.";
   return message;
+}
+
+// ---------- Modelo vestido: o que falta ao conjunto para vestir uma pessoa ----------
+
+/** Partes do corpo que o conjunto não cobre. A IA não as inventa: ou se acrescenta um produto da loja, ou a fotografia não as mostra. */
+export type LookGap = "cima" | "calcas" | "calcado";
+
+export const GAP_LABEL: Record<LookGap, string> = { cima: "parte de cima", calcas: "calças", calcado: "calçado" };
+
+export function lookGaps(roles: Role[]): LookGap[] {
+  const gaps: LookGap[] = [];
+  // Só um casaco em cima: o modelo veste-o fechado (sem camisola por baixo inventada). Sem nada em cima: falta.
+  if (!roles.some((r) => r === "cima" || r === "camada")) gaps.push("cima");
+  if (!roles.includes("calcas")) gaps.push("calcas");
+  if (!roles.includes("calcado")) gaps.push("calcado");
+  return gaps;
+}
+
+/** Produtos publicados da loja que podem preencher uma falta, os da paleta do conjunto primeiro. */
+export function gapCandidates<T extends { id: string; title?: string | null; category?: string | null; garment_type?: string | null; color_options?: string[] | null; published?: boolean }>(
+  gap: LookGap,
+  catalog: T[],
+  exclude: string[],
+  palette?: Palette | undefined,
+  max = 3,
+): T[] {
+  const fits = (p: T) => (palette ? (p.color_options ?? []).some((c) => colorFits(palette, c)) : false);
+  return catalog
+    .filter((p) => p.published !== false && !exclude.includes(p.id) && roleOf(p) === gap)
+    .sort((a, b) => Number(fits(b)) - Number(fits(a)))
+    .slice(0, max);
+}
+
+function colorFits(p: Palette, c: string) {
+  const f = familyOf(c);
+  return f !== "outra" && (NEUTRALS.includes(f) || [...p.a, ...p.b, ...(p.extra ?? [])].includes(f));
 }

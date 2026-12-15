@@ -1,6 +1,6 @@
 // BiRefNet (MIT) na Replicate: recorte de fotografias de produto no servidor (~0,0015 $ por foto).
 // A chave fica só na Vercel (REPLICATE_API_TOKEN); nunca vai para o navegador.
-import { outfitPrompt, type OutfitShot } from "./outfit-prompts";
+import { detectPrompt, outfitPrompt, type OutfitGap, type OutfitItem, type OutfitShot } from "./outfit-prompts";
 import { readLimited, safeFetch } from "./safe-fetch";
 
 const API = "https://api.replicate.com/v1";
@@ -57,8 +57,8 @@ async function latestVersion() {
 
 type Prediction = { id: string; status: string; output?: unknown; error?: unknown; urls?: { get?: string } };
 
-/** Cria a previsão, espera pelo fim e devolve o endereço da imagem produzida. */
-async function predict(url: string, body: unknown): Promise<string> {
+/** Cria a previsão, espera pelo fim e devolve o resultado tal como vem. */
+async function predictOutput(url: string, body: unknown): Promise<unknown> {
   let p = await call<Prediction>(url, {
     method: "POST",
     headers: { ...headers(), Prefer: "wait=55" },
@@ -72,7 +72,13 @@ async function predict(url: string, body: unknown): Promise<string> {
     p = await call<Prediction>(p.urls?.get ?? `${API}/predictions/${p.id}`, { headers: headers() });
   }
   if (p.status !== "succeeded") throw new Error(`A Replicate falhou${p.error ? `: ${String(p.error).slice(0, 160)}` : "."}`);
-  const out = Array.isArray(p.output) ? p.output[0] : p.output;
+  return p.output;
+}
+
+/** Cria a previsão, espera pelo fim e devolve o endereço da imagem produzida. */
+async function predict(url: string, body: unknown): Promise<string> {
+  const output = await predictOutput(url, body);
+  const out = Array.isArray(output) ? output[0] : output;
   const img = typeof out === "string" ? out : (out as { url?: string } | null)?.url;
   if (!img || !/^https:\/\//.test(img)) throw new Error("A Replicate não devolveu imagem.");
   return img;
@@ -142,12 +148,36 @@ const isUnprocessable = (e: unknown) => e instanceof Error && /respondeu 422/.te
  * Cria a fotografia do conjunto com o Gemini 2.5 Flash Image (google/nano-banana, oficial) a partir das
  * fotografias originais dos produtos: flat lay de estilista ou modelo vestido, em 4:5 (feed do Instagram).
  */
-export async function generateOutfitPhoto(references: string[], mode: OutfitShot = "flatlay", palette?: string) {
+export async function generateOutfitPhoto(
+  references: string[],
+  mode: OutfitShot = "flatlay",
+  palette?: string,
+  items: OutfitItem[] = [],
+  gaps: OutfitGap[] = [],
+) {
   const images = await Promise.all(references.slice(0, 8).map(toReplicateInput));
+  // A lista de peças só serve se corresponder às imagens enviadas, uma a uma.
+  const list = items.length === images.length ? items : [];
   const run = (aspect_ratio: string) =>
     predict(`${API}/models/google/nano-banana/predictions`, {
-      input: { prompt: outfitPrompt(mode, palette), image_input: images, aspect_ratio, output_format: "png" },
+      input: { prompt: outfitPrompt(mode, palette, list, gaps), image_input: images, aspect_ratio, output_format: "png" },
     });
   const out = await run("4:5").catch((e) => (isUnprocessable(e) ? run("match_input_image") : Promise.reject(e)));
   return download(out);
+}
+
+/**
+ * Encontra cada peça do conjunto na fotografia gerada (Gemini 2.5 Flash, oficial na Replicate) e aponta
+ * o que lá aparece sem estar no conjunto. Devolve o texto da resposta (JSON), lido por parseDetection.
+ */
+export async function detectOutfitPieces(photo: string, references: string[], items: OutfitItem[], catalog: OutfitItem[] = []) {
+  const refs = references.slice(0, 8);
+  const images = await Promise.all([photo, ...refs].map(toReplicateInput));
+  const out = await predictOutput(`${API}/models/google/gemini-2.5-flash/predictions`, {
+    input: { prompt: detectPrompt(items.slice(0, refs.length), catalog.slice(0, 60)), images, temperature: 0 },
+  });
+  // Os modelos de texto da Replicate devolvem o texto aos bocados (lista de strings).
+  const text = Array.isArray(out) ? out.map(String).join("") : typeof out === "string" ? out : "";
+  if (!text.trim()) throw new Error("A deteção das peças não devolveu resposta.");
+  return text;
 }

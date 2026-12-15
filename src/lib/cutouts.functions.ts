@@ -147,6 +147,8 @@ export const replicateCutout = createServerFn({ method: "POST" })
     return { url, doubtful };
   });
 
+const ITEM = z.object({ title: z.string().min(1).max(120), kind: z.string().max(60).optional() });
+
 /**
  * Fotografia do conjunto por IA, a partir das fotografias originais dos produtos (flat lay ou modelo vestido).
  * O resultado fica por verificar: só vai para a loja depois de comparado e aprovado à mão.
@@ -159,6 +161,8 @@ export const reshootOutfit = createServerFn({ method: "POST" })
         references: z.array(z.string().regex(/^https:\/\/\S+$/).max(2000)).min(1).max(8),
         mode: z.enum(["flatlay", "modelo"]).default("flatlay"),
         palette: z.string().max(200).optional(),
+        items: z.array(ITEM).max(8).optional(),
+        gaps: z.array(z.enum(["cima", "calcas", "calcado"])).max(3).optional(),
       })
       .parse(d),
   )
@@ -166,7 +170,7 @@ export const reshootOutfit = createServerFn({ method: "POST" })
     await assertAdmin(context);
     for (const u of data.references) safeUrl(u);
     const { generateOutfitPhoto } = await import("@/server/replicate");
-    const { bytes, type } = await generateOutfitPhoto(data.references, data.mode, data.palette);
+    const { bytes, type } = await generateOutfitPhoto(data.references, data.mode, data.palette, data.items, data.gaps);
     const ext = type === "image/jpeg" ? "jpg" : type === "image/webp" ? "webp" : "png";
     if (bytes.byteLength > MAX_CUTOUT) throw new Error("A imagem gerada é demasiado grande.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -181,4 +185,29 @@ export const reshootOutfit = createServerFn({ method: "POST" })
           : "Não foi possível guardar a imagem gerada.",
       );
     return { url: supabaseAdmin.storage.from(CUTOUT_BUCKET).getPublicUrl(path).data.publicUrl };
+  });
+
+/**
+ * Deteta onde está cada peça do conjunto na fotografia por IA (zonas clicáveis) e o que lá aparece sem
+ * estar no conjunto. A fotografia tem de ser uma das nossas (armazenamento do Supabase).
+ */
+export const locateOutfitPieces = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    z
+      .object({
+        photo: z.string().regex(/^https:\/\/\S+$/).max(2000),
+        references: z.array(z.string().regex(/^https:\/\/\S+$/).max(2000)).min(1).max(8),
+        items: z.array(ITEM).min(1).max(8),
+        catalog: z.array(ITEM).max(60).default([]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    if (!/(^|\.)supabase\.co$/i.test(new URL(data.photo).hostname)) throw new Error("A fotografia tem de estar guardada na loja.");
+    for (const u of [data.photo, ...data.references]) safeUrl(u);
+    if (data.items.length !== data.references.length) throw new Error("Cada peça precisa da sua fotografia.");
+    const { detectOutfitPieces } = await import("@/server/replicate");
+    return { text: await detectOutfitPieces(data.photo, data.references, data.items, data.catalog) };
   });

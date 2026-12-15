@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { euro } from "@/lib/cart";
 import { BACKGROUNDS, type BackgroundKey, type Layout } from "@/lib/outfits";
+import { zoneOf, type Zone } from "@/lib/outfit-zones";
 import { cn } from "@/lib/utils";
 
 export type BoardPiece = {
@@ -48,8 +49,8 @@ export function OutfitBoard({
   /** Produto da página atual: a etiqueta diz «Está a ver». */
   currentProductId?: string | undefined;
   /**
-   * Fotografia do conjunto (gerada a partir da composição e aprovada). As peças continuam nas mesmas
-   * posições, invisíveis, para o destaque e o clique de cada uma.
+   * Fotografia do conjunto (por IA, aprovada). Cada peça fica clicável na sua zona (layout.zone),
+   * detetada na fotografia ou posta à mão; peças sem zona não ficam clicáveis sobre a fotografia.
    */
   photo?: string | null | undefined;
   /** No painel: mostra o contorno de cada peça sobre a fotografia, para confirmar que coincidem. */
@@ -68,10 +69,11 @@ export function OutfitBoard({
     e.preventDefault();
     onSelect?.(p.key);
     const r = board.current.getBoundingClientRect();
+    const at = photo ? zoneOf(p.layout) ?? p.layout : p.layout;
     drag.current = {
       key: p.key,
-      dx: ((e.clientX - r.left) / r.width) * 100 - p.layout.x,
-      dy: ((e.clientY - r.top) / r.height) * 100 - p.layout.y,
+      dx: ((e.clientX - r.left) / r.width) * 100 - at.x,
+      dy: ((e.clientY - r.top) / r.height) * 100 - at.y,
     };
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
   };
@@ -80,7 +82,10 @@ export function OutfitBoard({
     const r = board.current.getBoundingClientRect();
     const x = Math.max(-10, Math.min(95, ((e.clientX - r.left) / r.width) * 100 - drag.current.dx));
     const y = Math.max(-10, Math.min(95, ((e.clientY - r.top) / r.height) * 100 - drag.current.dy));
-    onMove?.(p.key, { ...p.layout, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+    const pos = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+    // Sobre a fotografia mexe-se só a zona clicável; a posição na composição fica igual.
+    const z = photo ? zoneOf(p.layout) : null;
+    onMove?.(p.key, z ? { ...p.layout, zone: { ...z, ...pos, origem: "mao" } } : { ...p.layout, ...pos });
   };
   // Sobre a fotografia por IA: a pega no canto redimensiona a zona clicável (largura e altura livres).
   const startResize = (e: ReactPointerEvent, p: BoardPiece, el: HTMLElement | null) => {
@@ -89,7 +94,8 @@ export function OutfitBoard({
     e.stopPropagation();
     onSelect?.(p.key);
     const r = board.current.getBoundingClientRect();
-    resize.current = { key: p.key, x0: e.clientX, y0: e.clientY, w0: p.layout.w, h0: p.layout.h ?? (el.offsetHeight / r.height) * 100 };
+    const z = zoneOf(p.layout);
+    resize.current = { key: p.key, x0: e.clientX, y0: e.clientY, w0: z?.w ?? p.layout.w, h0: z?.h ?? (el.offsetHeight / r.height) * 100 };
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
   };
   const moveResize = (e: ReactPointerEvent, p: BoardPiece) => {
@@ -99,7 +105,9 @@ export function OutfitBoard({
     const r = board.current.getBoundingClientRect();
     const w = Math.max(4, Math.min(100, s.w0 + ((e.clientX - s.x0) / r.width) * 100));
     const h = Math.max(4, Math.min(100, s.h0 + ((e.clientY - s.y0) / r.height) * 100));
-    onMove?.(p.key, { ...p.layout, w: Math.round(w * 10) / 10, h: Math.round(h * 10) / 10 });
+    const z = zoneOf(p.layout);
+    if (!z) return;
+    onMove?.(p.key, { ...p.layout, zone: { ...z, w: Math.round(w * 10) / 10, h: Math.round(h * 10) / 10, origem: "mao" } });
   };
 
   return (
@@ -122,28 +130,37 @@ export function OutfitBoard({
         />
       )}
       {pieces.map((p) => {
+        // Sobre a fotografia só há zona clicável onde a peça foi encontrada (ou posta à mão):
+        // uma peça sem zona não ganha um contorno solto num sítio qualquer.
+        const zone: Zone | null = photo ? zoneOf(p.layout) : null;
+        if (photo && !zone) return null;
         const isOn = focus === p.key;
         const dim = !!focus && !isOn && !photo;
+        const rot = zone ? 0 : p.layout.r;
         const style = {
-          left: `${p.layout.x}%`,
-          top: `${p.layout.y}%`,
-          width: `${p.layout.w}%`,
-          // Zona ajustada à mão sobre a fotografia: altura própria em vez da proporção do recorte.
-          ...(photo && p.layout.h ? { height: `${p.layout.h}%` } : {}),
-          zIndex: isOn ? 50 : p.layout.z,
-          transform: `rotate(${p.layout.r}deg) ${isOn && !editable && !photo ? "translateY(-1.5%) scale(1.04)" : ""}`,
+          left: `${zone ? zone.x : p.layout.x}%`,
+          top: `${zone ? zone.y : p.layout.y}%`,
+          width: `${zone ? zone.w : p.layout.w}%`,
+          ...(zone ? { height: `${zone.h}%` } : {}),
+          // Zonas mais pequenas por cima das maiores (o cinto por cima das calças).
+          zIndex: isOn ? 50 : zone ? 40 - Math.min(39, Math.round((zone.w * zone.h) / 260)) : p.layout.z,
+          transform: `rotate(${rot}deg) ${isOn && !editable && !photo ? "translateY(-1.5%) scale(1.04)" : ""}`,
           // Sobre a fotografia: a peça em foco fica iluminada e o resto escurece ligeiramente.
           ...(photo && isOn && !editable ? { boxShadow: "0 0 0 9999px rgba(0,0,0,.28)", borderRadius: "6px" } : {}),
           ...(photo && showRegions ? { outline: "2px dashed rgba(255,255,255,.9)", outlineOffset: "-2px" } : {}),
         };
-        const img = (
+        const img = zone ? (
+          showRegions ? (
+            <span className="pointer-events-none absolute left-1 top-1 max-w-[95%] truncate bg-black/60 px-1 text-[10px] leading-4 text-white">{p.title}</span>
+          ) : null
+        ) : (
           <img
             src={p.image}
             alt=""
             draggable={false}
             loading={eager ? "eager" : "lazy"}
             decoding="async"
-            className={cn("block h-auto w-full", photo && "opacity-0", photo && p.layout.h && "absolute inset-0 h-full object-cover")}
+            className="block h-auto w-full"
             style={{
               // Fotografias com fundo claro "fundem-se" no quadro; recortes ganham sombra natural.
               mixBlendMode: !p.layout.cutout && bg.light ? "multiply" : undefined,
@@ -211,7 +228,7 @@ export function OutfitBoard({
                   "pointer-events-none absolute left-1/2 top-1/2 grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/90 shadow-md ring-1 ring-black/10 transition-opacity duration-300",
                   isOn ? "opacity-0" : "opacity-100",
                 )}
-                style={{ transform: `translate(-50%,-50%) rotate(${-p.layout.r}deg)` }}
+                style={{ transform: `translate(-50%,-50%) rotate(${-rot}deg)` }}
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-neutral-900" />
               </span>

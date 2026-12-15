@@ -160,4 +160,53 @@ describe("BiRefNet na Replicate", () => {
     m.RETRY_429.maxWaitMs = 5;
     await expect(m.birefnetCutout("https://x.supabase.co/a.png")).rejects.toThrow(/6 por minuto/);
   });
+
+  it("modelo vestido: envia a lista das peças e o que falta, sem permitir peças a mais", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
+    let prompt = "";
+    vi.stubGlobal("fetch", async (u: string, init?: RequestInit) => {
+      if (u.includes("/models/google/nano-banana/predictions")) {
+        prompt = JSON.parse(init!.body as string).input.prompt;
+        return json({ id: "p4", status: "succeeded", output: "https://replicate.delivery/w/out.png" });
+      }
+      if (u === "https://replicate.delivery/w/out.png") return new Response(new Uint8Array([0x89, 0x50]), { headers: { "content-type": "image/png" } });
+      return json({}, 404);
+    });
+    const { generateOutfitPhoto } = await import("./replicate");
+    await generateOutfitPhoto(
+      ["https://x.supabase.co/a.png", "https://x.supabase.co/b.png"],
+      "modelo",
+      undefined,
+      [{ title: "Casaco de Couro", kind: "Casacos" }, { title: "Calça de lã", kind: "Calças" }],
+      ["calcado"],
+    );
+    expect(prompt).toMatch(/EXACTLY 2 PRODUCTS/);
+    expect(prompt).toMatch(/Image 1: Casaco de Couro \(Casacos\)/);
+    expect(prompt).toMatch(/no extra shirt, sweater/);
+    expect(prompt).toMatch(/feet are not visible/);
+    expect(prompt).not.toMatch(/plain undershirt/);
+  });
+
+  it("deteta as peças na fotografia com o Gemini e junta o texto aos bocados", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
+    let input: Record<string, unknown> = {};
+    vi.stubGlobal("fetch", async (u: string, init?: RequestInit) => {
+      if (u.includes("/models/google/gemini-2.5-flash/predictions")) {
+        input = JSON.parse(init!.body as string).input;
+        return json({ id: "g1", status: "succeeded", output: ['{"pieces":', '[{"id":"p1","found":true,"box":[1,2,3,4]}],"extras":[]}'] });
+      }
+      return json({}, 404);
+    });
+    const { detectOutfitPieces } = await import("./replicate");
+    const text = await detectOutfitPieces(
+      "https://x.supabase.co/ia.png",
+      ["https://x.supabase.co/a.png"],
+      [{ title: "Casaco de Couro" }],
+      [{ title: "Malha de lã", kind: "Camisolas" }],
+    );
+    expect(text).toContain('"pieces":[');
+    expect(input["images"]).toEqual(["https://x.supabase.co/ia.png", "https://x.supabase.co/a.png"]);
+    expect(String(input["prompt"])).toMatch(/p1: Casaco de Couro — reference image 2/);
+    expect(String(input["prompt"])).toMatch(/c1: Malha de lã \(Camisolas\)/);
+  });
 });
