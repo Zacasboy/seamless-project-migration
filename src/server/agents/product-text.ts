@@ -98,11 +98,17 @@ const DETAILS: { re: RegExp; pt: { adj?: string; feat?: string }; en: { adj?: st
   { re: /\b(lapel collar|gola dobrada|gola de lapela)\b/i, pt: { feat: "com gola de lapela" }, en: { feat: "with lapel collar" } },
 ];
 
+// Linhas da ficha com resposta negativa ("Com capuz: Não", "Hooded: No") não são detalhes da peça.
+const NEGATED_FIELD = /^[ \t]*[^:\n]{1,40}:[ \t]*(n[aã]o|no|none|nenhum[a]?|sem)[ \t]*\.?[ \t]*$/gimu;
+
 /** Um adjetivo e uma característica, por esta ordem de fontes (nome primeiro). */
+
 export function findDetails(...sources: (string | null | undefined)[]) {
   const found: (typeof DETAILS)[number][] = [];
-  for (const src of sources)
+  for (const raw of sources) {
+    const src = raw?.replace(NEGATED_FIELD, "");
     if (src) for (const d of DETAILS) if (d.re.test(src) && !found.includes(d)) found.push(d);
+  }
   return found;
 }
 

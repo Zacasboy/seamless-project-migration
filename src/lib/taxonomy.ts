@@ -8,7 +8,7 @@ export const CATEGORIES = [
   { name: "Camisas", subs: ["Camisas", "Polos", "T-shirts"], line: "Camisas, polos e t-shirts" },
   { name: "Casacos", subs: ["Casacos", "Blusões", "Blazers"], line: "Casacos, blusões e blazers" },
   { name: "Malas", subs: ["Malas de mão", "Malas de ombro", "Malas tiracolo", "Totes", "Mochilas", "Clutches", "Carteiras"], line: "Para o dia a dia e para a noite" },
-  { name: "Acessórios", subs: ["Cachecóis", "Cintos"], line: "Cachecóis e cintos" },
+  { name: "Acessórios", subs: ["Cachecóis", "Cintos", "Meias", "Óculos de sol"], line: "Cachecóis, cintos, meias e óculos de sol" },
   { name: "Vestidos", subs: ["Vestidos", "Saias"], line: "Vestidos e saias" },
   // Produtos vendidos como conjunto (duas peças). Não confundir com a página Conjuntos (looks montados).
   { name: "Coordenados", subs: [], line: "Duas peças a condizer, vendidas juntas" },
@@ -30,6 +30,8 @@ export type ProductType = {
 // Do mais específico para o mais genérico; a ordem resolve ambiguidades
 // ("dress pants" são calças, "dress shoes" são sapatos, "denim jacket" é casaco).
 export const TYPES: ProductType[] = [
+  // Coordenados primeiro: "Conjunto de camisa e calças" é um conjunto, não calças nem camisa.
+  { re: /\b(two[- ]piece|2[- ]?pcs?|co-?ords?|conjuntos?|(?:outfit|matching) sets?)\b/i, pt: "Conjunto", en: "Two-piece set", category: "Coordenados", sub: "" },
   // Calçado
   { re: /\b(chelsea boots?|botas? chelsea)\b/i, pt: "Botas Chelsea", en: "Chelsea boots", category: "Calçado", sub: "Botas" },
   { re: /\b(ankle boots?|botins?)\b/i, pt: "Botins", en: "Ankle boots", category: "Calçado", sub: "Botas" },
@@ -51,6 +53,8 @@ export const TYPES: ProductType[] = [
   // Acessórios
   { re: /\b(scarf|scarves|cachec[oó]is|cachecol|echarpes?|len[cç]os? de pesco[cç]o)\b/i, pt: "Cachecol", en: "Scarf", category: "Acessórios", sub: "Cachecóis" },
   { re: /\b(belts?|cintos?)\b/i, pt: "Cinto", en: "Belt", category: "Acessórios", sub: "Cintos" },
+  { re: /\b(socks?|meias)\b/i, pt: "Meias", en: "Socks", category: "Acessórios", sub: "Meias" },
+  { re: /\bsunglasses\b|(?:^|[^\p{L}])[oó]culos de sol(?![\p{L}])/iu, pt: "Óculos de sol", en: "Sunglasses", category: "Acessórios", sub: "Óculos de sol" },
   // Malas
   { re: /\b(backpacks?|mochilas?)\b/i, pt: "Mochila", en: "Backpack", category: "Malas", sub: "Mochilas" },
   { re: /\b(totes?|tote bags?|shopper)\b/i, pt: "Mala tote", en: "Tote bag", category: "Malas", sub: "Totes" },
@@ -74,8 +78,6 @@ export const TYPES: ProductType[] = [
   // Camisolas
   { re: /\b(hoodies?|sweatshirts?|moletons?)\b/i, pt: "Sweatshirt", en: "Sweatshirt", category: "Camisolas", sub: "Sweatshirts" },
   { re: /\b(sweaters?|jumpers?|pullovers?|camisolas?|su[eé]ter(es)?|knitwear)\b|\btric[oô](?![a-zà-ÿ])/i, pt: "Camisola", en: "Sweater", category: "Camisolas", sub: "Camisolas" },
-  // Coordenados (duas peças vendidas juntas)
-  { re: /\b(two[- ]piece|2[- ]?pcs?|co-?ords?|conjuntos?|(?:outfit|matching) sets?)\b/i, pt: "Conjunto", en: "Two-piece set", category: "Coordenados", sub: "" },
   // Vestidos e saias
   { re: /\b(dress(es)?|vestidos?)\b/i, pt: "Vestido", en: "Dress", category: "Vestidos", sub: "Vestidos" },
   { re: /\b(skirts?|saias?)\b/i, pt: "Saia", en: "Skirt", category: "Vestidos", sub: "Saias" },
