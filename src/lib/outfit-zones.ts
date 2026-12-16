@@ -19,6 +19,8 @@ export type Detection = {
   zones: Record<string, Zone>;
   /** Peças do conjunto que a IA não encontrou na fotografia. */
   missing: string[];
+  /** Peças encontradas mas diferentes do produto (ex.: com capuz que o produto não tem). */
+  mismatches: { key: string; diff: string }[];
   /** Peças que aparecem na fotografia sem estarem no conjunto (com o produto da loja que parece ser, se houver). */
   extras: { label: string; productId?: string | undefined; zone?: Zone | undefined }[];
 };
@@ -97,13 +99,16 @@ export function parseDetection(text: string, keys: string[], catalog: string[] =
   const json = firstJson(text) as { pieces?: unknown; extras?: unknown } | null;
   if (!json || typeof json !== "object") throw new Error("A deteção das peças não devolveu uma resposta válida.");
   const zones: Record<string, Zone> = {};
+  const mismatches: Detection["mismatches"] = [];
   for (const raw of Array.isArray(json.pieces) ? json.pieces : []) {
-    const r = raw as { id?: unknown; found?: unknown; box?: unknown };
+    const r = raw as { id?: unknown; found?: unknown; box?: unknown; same?: unknown; diff?: unknown };
     const i = Number(/^p(\d+)$/i.exec(String(r.id ?? ""))?.[1]) - 1;
     const key = keys[i];
     if (!key || r.found === false || zones[key]) continue;
     const z = boxToZone(r.box);
-    if (z) zones[key] = z;
+    if (!z) continue;
+    zones[key] = z;
+    if (r.same === false) mismatches.push({ key, diff: String(r.diff ?? "").trim().slice(0, 160) || "different from the product" });
   }
   const extras: Detection["extras"] = [];
   for (const raw of Array.isArray(json.extras) ? json.extras : []) {
@@ -113,5 +118,5 @@ export function parseDetection(text: string, keys: string[], catalog: string[] =
     const ci = Number(/^c(\d+)$/i.exec(String(r.catalog ?? ""))?.[1]) - 1;
     extras.push({ label, productId: catalog[ci], zone: boxToZone(r.box) ?? undefined });
   }
-  return { zones, missing: keys.filter((k) => !zones[k]), extras: extras.slice(0, 8) };
+  return { zones, missing: keys.filter((k) => !zones[k]), mismatches, extras: extras.slice(0, 8) };
 }

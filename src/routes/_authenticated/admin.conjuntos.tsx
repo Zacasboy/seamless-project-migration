@@ -539,7 +539,8 @@ function Editor({
       // Peças que nem foram enviadas (mais de 8 ou sem fotografia) também contam como por encontrar.
       const missing = [...found.missing, ...base.filter((pc) => !used.includes(pc)).map((pc) => pc.key)];
       setCheck({ ...found, missing, ignored: [] });
-      if (found.extras.length) toast.warning("A fotografia tem peças que não estão no conjunto. Veja a lista por baixo da fotografia.");
+      if (found.mismatches.length) toast.warning("Há peças diferentes do produto na fotografia. Veja a lista por baixo da fotografia.");
+      else if (found.extras.length) toast.warning("A fotografia tem peças que não estão no conjunto. Veja a lista por baixo da fotografia.");
       else if (missing.length) toast.warning("Há peças que não encontrei na fotografia. Veja a lista por baixo da fotografia.");
       else toast.success("Zonas clicáveis colocadas sobre cada peça.");
     } catch (e) {
@@ -598,6 +599,8 @@ function Editor({
   // Sobre a fotografia por IA: peças ainda sem zona clicável e peças a mais por resolver.
   const unplaced = draft.aiImage ? draft.pieces.filter((pc) => !zoneOf(pc.layout)) : [];
   const extras = (check?.extras ?? []).filter((x) => !check?.ignored.includes(x.label));
+  // Peças encontradas mas diferentes do produto (capuz inventado, gola diferente…), ainda por aceitar.
+  const mismatches = (check?.mismatches ?? []).filter((m) => !check?.ignored.includes(`m:${m.key}`) && draft.pieces.some((pc) => pc.key === m.key));
   const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
   const setPiece = (key: string, patch: Partial<Piece>) =>
     set({ pieces: draft.pieces.map((p) => (p.key === key ? { ...p, ...patch } : p)) });
@@ -860,6 +863,27 @@ function Editor({
                       <p className="mt-1 text-muted-foreground">Se a peça não aparece mesmo na fotografia, crie a fotografia de novo.</p>
                     </div>
                   )}
+                  {mismatches.length > 0 && (
+                    <div className="mt-2 border border-destructive/60 p-2 text-xs" role="alert">
+                      <p className="font-medium">Peças diferentes do produto verdadeiro:</p>
+                      <ul className="mt-1 space-y-1">
+                        {mismatches.map((m) => {
+                          const pc = draft.pieces.find((x) => x.key === m.key);
+                          return (
+                            <li key={m.key} className="flex flex-wrap items-center gap-2">
+                              <span>
+                                {productOf(pc?.productId ?? "")?.title ?? "Produto"}: <span className="text-muted-foreground">{m.diff}</span>
+                              </span>
+                              <Button type="button" size="sm" variant="ghost" onClick={() => setCheck((c) => c && { ...c, ignored: [...c.ignored, `m:${m.key}`] })}>
+                                Está igual (ignorar)
+                              </Button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <p className="mt-1 text-muted-foreground">A loja não pode mostrar uma peça diferente da que vende: crie a fotografia de novo.</p>
+                    </div>
+                  )}
                   {extras.length > 0 && (
                     <div className="mt-2 border border-destructive/60 p-2 text-xs" role="alert">
                       <p className="font-medium">A fotografia mostra peças que não estão no conjunto:</p>
@@ -893,8 +917,8 @@ function Editor({
                     <Button
                       type="button"
                       size="sm"
-                      disabled={draft.aiStatus === "aprovado" || unplaced.length > 0 || extras.length > 0 || detecting}
-                      title={unplaced.length || extras.length ? "Resolva primeiro as peças sem zona e as peças a mais" : undefined}
+                      disabled={draft.aiStatus === "aprovado" || unplaced.length > 0 || extras.length > 0 || mismatches.length > 0 || detecting}
+                      title={unplaced.length || extras.length || mismatches.length ? "Resolva primeiro as peças sem zona, diferentes ou a mais" : undefined}
                       onClick={() => set({ aiStatus: "aprovado" })}
                     >
                       Aprovar fotografia

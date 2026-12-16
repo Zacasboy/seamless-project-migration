@@ -22,6 +22,11 @@ describe("zonas clicáveis sobre a fotografia por IA", () => {
     ]);
   });
 
+  it("aponta peças diferentes do produto (ex.: capuz inventado)", () => {
+    const d = parseDetection('{"pieces":[{"id":"p1","found":true,"box":[100,100,500,500],"same":false,"diff":"has a hood"},{"id":"p2","found":true,"box":[500,100,900,500],"same":true}],"extras":[]}', ["polo", "calcas"]);
+    expect(d.mismatches).toEqual([{ key: "polo", diff: "has a hood" }]);
+  });
+
   it("recusa respostas sem JSON", () => {
     expect(() => parseDetection("não sei", ["a"])).toThrow(/resposta válida/);
   });

@@ -206,7 +206,7 @@ describe("BiRefNet na Replicate", () => {
     );
     expect(text).toContain('"pieces":[');
     expect(input["images"]).toEqual(["https://x.supabase.co/ia.png", "https://x.supabase.co/a.png"]);
-    expect(String(input["prompt"])).toMatch(/p1: Casaco de Couro — reference image 2/);
+    expect(String(input["prompt"])).toMatch(/p1: Casaco de Couro \[jacket or coat; leather look; NO hood\] — reference image 2/);
     expect(String(input["prompt"])).toMatch(/c1: Malha de lã \(Camisolas\)/);
   });
 
@@ -221,13 +221,50 @@ describe("BiRefNet na Replicate", () => {
     });
     const { detectOutfitPieces } = await import("./replicate");
     expect(await detectOutfitPieces("https://x.supabase.co/ia.png", ["https://x.supabase.co/a.png"], [{ title: "Casaco" }])).toContain("pieces");
-    expect(asked.filter((u) => u.includes("gemini"))).toHaveLength(2);
+    expect(asked.filter((u) => u.includes("gemini")).map((u) => /models\/(.+)\/predictions/.exec(u)?.[1])).toEqual([
+      "google/gemini-3.5-flash",
+      "google/gemini-3-flash",
+      "google/gemini-2.5-flash",
+    ]);
   });
 
   it("explica quando nenhum modelo de deteção existe", async () => {
     vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
     vi.stubGlobal("fetch", async () => json({ detail: "gone" }, 410));
     const { detectOutfitPieces } = await import("./replicate");
-    await expect(detectOutfitPieces("https://x.supabase.co/ia.png", ["https://x.supabase.co/a.png"], [{ title: "Casaco" }])).rejects.toThrow(/deixou de estar disponível/);
+    await expect(detectOutfitPieces("https://x.supabase.co/ia.png", ["https://x.supabase.co/a.png"], [{ title: "Casaco" }])).rejects.toThrow(
+      /Nenhum modelo Gemini.*respondeu 410: gone/,
+    );
+  });
+
+  it("se os modelos conhecidos foram todos retirados, procura o Gemini Flash mais recente na Replicate", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (u: string) => {
+      asked.push(u);
+      if (u.includes("/v1/search"))
+        return json({
+          models: [
+            { model: { owner: "google", name: "gemini-4-flash-lite" } },
+            { model: { owner: "google", name: "gemini-4-flash" } },
+            { model: { owner: "someone", name: "gemini-9-flash" } },
+            { model: { owner: "google", name: "gemini-4-flash-image" } },
+          ],
+        });
+      if (u.includes("/models/google/gemini-4-flash/predictions")) return json({ id: "g4", status: "succeeded", output: ['{"pieces":[]', ',"extras":[]}'] });
+      return json({ detail: "Model is deprecated" }, 410);
+    });
+    const { detectOutfitPieces } = await import("./replicate");
+    expect(await detectOutfitPieces("https://x.supabase.co/ia.png", ["https://x.supabase.co/a.png"], [{ title: "Casaco" }])).toBe('{"pieces":[],"extras":[]}');
+    expect(asked.some((u) => u.includes("gemini-4-flash-lite"))).toBe(false);
+  });
+
+  it("o pedido de deteção descreve cada peça em inglês e pede para comparar a construção", async () => {
+    const { detectPrompt, describeItem } = await import("./outfit-prompts");
+    expect(describeItem({ title: "Polo de malha", kind: "Polos" })).toMatch(/polo collar.*NO hood/);
+    expect(describeItem({ title: "Polo de poliéster com capuz" })).toMatch(/has a hood/);
+    expect(describeItem({ title: "Polo de poliéster com capuz" })).not.toMatch(/NO hood/);
+    expect(describeItem({ title: "Camisola de lã" })).toMatch(/sweater.*wool.*NO hood/);
+    expect(detectPrompt([{ title: "Polo de malha" }])).toMatch(/"same":true/);
   });
 });
