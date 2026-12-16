@@ -17,6 +17,7 @@ import { prefersReducedMotion, storePhotos } from "@/lib/photos";
 import { OutfitBoard } from "@/components/OutfitBoard";
 import { outfitsQuery, type OutfitRow, approvedOutfitPhoto } from "@/lib/outfits.functions";
 import { boardPieces } from "@/lib/outfits";
+import { SizeGuide } from "@/components/SizeGuide";
 
 const productQuery = (slug: string) =>
   queryOptions({ queryKey: ["product", slug], queryFn: () => getProduct({ data: { slug } }) });
@@ -194,9 +195,12 @@ function ProductPage() {
 
           {sizes.length > 0 && (
             <fieldset className="mt-6" aria-describedby={sizeError ? "tamanho-erro" : undefined}>
-              <legend className="text-sm">
-                Tamanho: <span className="font-medium">{size ?? "escolha o tamanho"}</span>
-              </legend>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <legend className="text-sm">
+                  Tamanho: <span className="font-medium">{size ?? "escolha o tamanho"}</span>
+                </legend>
+                <SizeGuide product={p} selected={size} />
+              </div>
               <div id="tamanho" tabIndex={-1} className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(3.25rem,1fr))] gap-2">
                 {sizes.map((s) => (
                   <button
