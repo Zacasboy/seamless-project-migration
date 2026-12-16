@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byChannel, campaigns, daily, exitPages, funnel, landingPages, paths, platformStats, summarize, toSessions, topProducts, type Hit } from "./traffic";
+import { byChannel, campaigns, countries, daily, exitPages, funnel, landingPages, paths, platformStats, summarize, toSessions, topProducts, type Hit } from "./traffic";
 
 const h = (s: string, t: string, event: string, path: string, extra: Partial<Hit> = {}): Hit => ({
   session_id: s, event, path, product_id: null, channel: "direto", source: "(direto)", campaign: null, device: "mobile", value: null,
@@ -23,6 +23,17 @@ const hits: Hit[] = [
 
 describe("tráfego", () => {
   const s = toSessions(hits);
+  it("conta as visitas por país, com desconhecidos à parte", () => {
+    const withCountry = toSessions([
+      h("x", "00", "view", "/", { country: null }),
+      h("x", "01", "view", "/loja", { country: "PT" }),
+      h("y", "00", "view", "/", { country: "PT" }),
+      h("z", "00", "view", "/", { country: "ES" }),
+      h("w", "00", "view", "/"),
+    ]);
+    expect(withCountry.find((x) => x.id === "x")!.country).toBe("PT");
+    expect(countries(withCountry)).toEqual([["PT", 2], ["ES", 1], ["??", 1]]);
+  });
   it("agrupa em visitas com percurso e ações", () => {
     expect(s).toHaveLength(3);
     const a = s.find((x) => x.id === "a")!;

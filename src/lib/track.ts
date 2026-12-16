@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { attribute, deviceOf, type Attribution } from "@/lib/attribution";
+import { getVisitorCountry } from "@/lib/geo.functions";
 
 // Medição própria da loja, sem cookies nem dados pessoais: a visita tem um identificador aleatório
 // que só existe em memória enquanto a página está aberta (não fica guardado no dispositivo).
@@ -7,7 +8,13 @@ import { attribute, deviceOf, type Attribution } from "@/lib/attribution";
 
 export type TrackEvent = "view" | "cart" | "checkout" | "order";
 
-let session: { id: string; attr: Attribution; landed: boolean } | null = null;
+let session: { id: string; attr: Attribution; landed: boolean; country: Promise<string | null> } | null = null;
+
+// O país é pedido uma vez por visita. Se o servidor demorar ou falhar, a ação é registada sem país.
+function lookupCountry(): Promise<string | null> {
+  const timeout = new Promise<null>((r) => setTimeout(() => r(null), 2500));
+  return Promise.race([getVisitorCountry().catch(() => null), timeout]);
+}
 
 function current() {
   if (session) return session;
@@ -21,6 +28,7 @@ function current() {
     id,
     attr: attribute({ url: location.href, referrer: document.referrer || null, host: location.hostname }),
     landed: false,
+    country: lookupCountry(),
   };
   return session;
 }
@@ -45,19 +53,30 @@ export function track(event: TrackEvent, data: { path?: string; productId?: stri
       device: deviceOf(window.innerWidth),
       value: typeof data.value === "number" && Number.isFinite(data.value) ? Math.round(data.value * 100) / 100 : null,
     };
-    // O pedido só é enviado quando o resultado é pedido (then): sem isto nada era registado.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- colunas novas fora dos tipos gerados
-    (supabase.from("page_views") as any).insert(row).then(
-      ({ error }: { error: { message: string } | null }) => {
-        // Base de dados ainda sem as colunas novas: regista pelo menos a visita.
-        if (error && /column|schema/i.test(error.message) && event === "view")
-          void supabase.from("page_views").insert({ path: row.path, product_id: row.product_id, referrer: row.referrer }).then(() => {});
-      },
-      () => {},
-    );
+    void s.country.then((country) => send({ ...row, country }, event));
   } catch {
     /* a medição nunca pode partir a loja */
   }
+}
+
+function send(row: Record<string, unknown> & { path: string; product_id: string | null; referrer: string | null }, event: TrackEvent) {
+  // O pedido só é enviado quando o resultado é pedido (then): sem isto nada era registado.
+  const insert = (r: Record<string, unknown>) =>
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- colunas novas fora dos tipos gerados
+    (supabase.from("page_views") as any).insert(r) as PromiseLike<{ error: { message: string } | null }>;
+  const isSchema = (e: { message: string } | null) => !!e && /column|schema/i.test(e.message);
+  insert(row).then(
+    ({ error }) => {
+      if (!isSchema(error)) return;
+      // Base de dados ainda sem a coluna do país: regista sem ela; sem as colunas do tráfego, só a visita.
+      const { country: _c, ...noCountry } = row;
+      insert(noCountry).then(({ error: e2 }) => {
+        if (isSchema(e2) && event === "view")
+          void supabase.from("page_views").insert({ path: row.path, product_id: row.product_id, referrer: row.referrer }).then(() => {});
+      }, () => {});
+    },
+    () => {},
+  );
 }
 
 export function trackView(path: string, productId?: string) {
