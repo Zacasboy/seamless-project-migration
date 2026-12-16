@@ -14,10 +14,20 @@ export function useTraffic(days: Period) {
       const since = new Date(Date.now() - days * 864e5).toISOString();
       const [hits, products] = await Promise.all([
         (supabase.from("page_views") as any)
-          .select("session_id,event,path,product_id,channel,source,campaign,device,value,created_at")
+          .select("session_id,event,path,product_id,channel,source,campaign,device,country,value,created_at")
           .gte("created_at", since)
           .order("created_at")
-          .limit(50000),
+          .limit(50000)
+          .then(async (r: { error: { message: string } | null }) =>
+            // Base de dados ainda sem a coluna do país: lê o resto do tráfego na mesma.
+            r.error && /country/i.test(r.error.message)
+              ? (supabase.from("page_views") as any)
+                  .select("session_id,event,path,product_id,channel,source,campaign,device,value,created_at")
+                  .gte("created_at", since)
+                  .order("created_at")
+                  .limit(50000)
+              : r,
+          ),
         supabase.from("products").select("id,title,slug,image_url"),
       ]);
       if (hits.error)
@@ -31,6 +41,24 @@ export function useTraffic(days: Period) {
     },
     staleTime: 60_000,
   });
+}
+
+const regionNames = (() => {
+  try {
+    return new Intl.DisplayNames(["pt-PT"], { type: "region" });
+  } catch {
+    return null;
+  }
+})();
+
+/** Nome do país em português a partir do código ISO ("??" = desconhecido). */
+export function countryName(code: string) {
+  if (code === "??") return "Desconhecido";
+  try {
+    return regionNames?.of(code) ?? code;
+  } catch {
+    return code;
+  }
 }
 
 export const pct = (v: number) => `${(v * 100).toLocaleString("pt-PT", { maximumFractionDigits: 1 })}%`;
