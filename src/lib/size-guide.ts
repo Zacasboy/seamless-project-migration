@@ -99,6 +99,33 @@ const SIZE_TOKEN = /^(XXXS|XXS|XS|S|M|L|XL|XXL|XXXL|XXXXL|[2-8]XL)$/i;
 const NUM = /^\d+(?:[.,]\d+)?$/;
 const num = (s: string) => Number(s.replace(",", "."));
 
+/** Formato das descrições revistas: «Medidas (peito / comprimento): S – 98 / 66 cm M – 100 / 67 cm …». */
+function parseSlashes(text: string): SupplierChart | null {
+  const head = text.match(/medidas\s*\(([^)]+)\)\s*:/i);
+  if (!head) return null;
+  const columns = head[1]!.split("/").map((w) => measureName(w.trim()));
+  if (columns.length === 0 || columns.some((c) => !c)) return null;
+  const n = columns.length;
+  const value = String.raw`(\d+(?:[.,]\d+)?)`;
+  const row = new RegExp(
+    String.raw`^\s*(XXXS|XXS|XS|S|M|L|XL|XXL|XXXL|XXXXL|[2-8]XL|\d{2}(?:[.,]5)?)\s*[–—:-]\s*` +
+      Array(n)
+        .fill(value)
+        .join(String.raw`\s*/\s*`) +
+      String.raw`\s*(?:cm)?`,
+    "i",
+  );
+  const rows: SupplierChart["rows"] = [];
+  let tail = text.slice(head.index! + head[0].length);
+  for (let m = tail.match(row); m; m = tail.match(row)) {
+    rows.push({ size: normalizeSize(m[1]!), values: m.slice(2, 2 + n).map((v) => num(v!)) });
+    tail = tail.slice(m[0].length);
+  }
+  if (rows.length < 2 || rows.some((r) => r.values.some((v) => v === null || v < 5 || v > 220)))
+    return null;
+  return { columns: columns as string[], rows, metric: columns.map(() => true) };
+}
+
 /** Formato «Tamanho Busto (cm) Manga (cm) Comprimento (cm) S 98 25 66 M 100 25 67 …». */
 function parseRows(text: string): SupplierChart | null {
   const tokens = text.split(/\s+/).filter(Boolean);
@@ -217,7 +244,9 @@ function parseSeries(text: string): SupplierChart | null {
 export function supplierChart(p: ProductLike): SupplierChart | null {
   const text = (p.description ?? "").replace(/\s+/g, " ").trim();
   if (!text) return null;
-  return sizeKind(p) === "shoes" ? parseSeries(text) : (parseLabelled(text) ?? parseRows(text));
+  return sizeKind(p) === "shoes"
+    ? (parseSlashes(text) ?? parseSeries(text))
+    : (parseSlashes(text) ?? parseLabelled(text) ?? parseRows(text));
 }
 
 // ---------------------------------------------------------------- tabelas de referência

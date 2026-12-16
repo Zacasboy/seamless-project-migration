@@ -65,6 +65,23 @@ describe("tabela do fornecedor", () => {
     expect(c.metric).toEqual([false, false, true, true]);
     expect(c.rows[4]).toEqual({ size: "39", values: [38.5, 8, 9.5, 24.5] });
   });
+  it("formato das descrições revistas «Medidas (a / b): S – 98 / 66 cm»", () => {
+    const description =
+      "Polo de malha.\nMaterial: viscose\nMedidas (ombros / peito / comprimento / manga):\nM – 41 / 96 / 63 / 23 cm\nL – 42,5 / 100 / 65 / 23,5 cm\nXL – 44 / 104 / 67 / 24 cm\nReferência: 178 cm e 62 kg veste L.";
+    const c = supplierChart({ category: "Camisas", description })!;
+    expect(c.columns).toEqual(["Ombros", "Peito", "Comprimento", "Manga"]);
+    expect(c.rows).toEqual([
+      { size: "M", values: [41, 96, 63, 23] },
+      { size: "L", values: [42.5, 100, 65, 23.5] },
+      { size: "XL", values: [44, 104, 67, 24] },
+    ]);
+    const two = supplierChart({
+      ...top,
+      description:
+        "Medidas (peito / comprimento):\nS – 98 / 66 cm\nXXXL – 118 / 71 cm\nTamanhos asiáticos",
+    })!;
+    expect(two.rows.map((r) => r.size)).toEqual(["S", "3XL"]);
+  });
   it("sem tabela não inventa", () => {
     expect(supplierChart({ ...top, description: CJ })).toBeNull();
     expect(supplierChart({ ...top, description: "Cachecol 200x70 cm, 4 cores" })).toBeNull();
