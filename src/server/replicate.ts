@@ -166,16 +166,29 @@ export async function generateOutfitPhoto(
   return download(out);
 }
 
+/** Modelos de visão oficiais da Google na Replicate, do preferido para o de reserva. */
+export const DETECT_MODELS = ["google/gemini-3-flash", "google/gemini-2.5-flash"];
+const isGone = (e: unknown) => e instanceof Error && /respondeu (404|410)/.test(e.message);
+
 /**
- * Encontra cada peça do conjunto na fotografia gerada (Gemini 2.5 Flash, oficial na Replicate) e aponta
+ * Encontra cada peça do conjunto na fotografia gerada (Gemini Flash, oficial na Replicate) e aponta
  * o que lá aparece sem estar no conjunto. Devolve o texto da resposta (JSON), lido por parseDetection.
  */
 export async function detectOutfitPieces(photo: string, references: string[], items: OutfitItem[], catalog: OutfitItem[] = []) {
   const refs = references.slice(0, 8);
   const images = await Promise.all([photo, ...refs].map(toReplicateInput));
-  const out = await predictOutput(`${API}/models/google/gemini-2.5-flash/predictions`, {
-    input: { prompt: detectPrompt(items.slice(0, refs.length), catalog.slice(0, 60)), images, temperature: 0 },
-  });
+  const input = { prompt: detectPrompt(items.slice(0, refs.length), catalog.slice(0, 60)), images, temperature: 0 };
+  let out: unknown;
+  // A Replicate retira modelos antigos (410 Gone): tenta o mais recente e, se não existir, o seguinte.
+  for (const [i, model] of DETECT_MODELS.entries()) {
+    try {
+      out = await predictOutput(`${API}/models/${model}/predictions`, { input });
+      break;
+    } catch (e) {
+      if (i < DETECT_MODELS.length - 1 && isGone(e)) continue;
+      throw isGone(e) ? new Error("O modelo de deteção de peças deixou de estar disponível na Replicate.") : e;
+    }
+  }
   // Os modelos de texto da Replicate devolvem o texto aos bocados (lista de strings).
   const text = Array.isArray(out) ? out.map(String).join("") : typeof out === "string" ? out : "";
   if (!text.trim()) throw new Error("A deteção das peças não devolveu resposta.");

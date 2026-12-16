@@ -191,7 +191,7 @@ describe("BiRefNet na Replicate", () => {
     vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
     let input: Record<string, unknown> = {};
     vi.stubGlobal("fetch", async (u: string, init?: RequestInit) => {
-      if (u.includes("/models/google/gemini-2.5-flash/predictions")) {
+      if (u.includes("/models/google/gemini-3-flash/predictions")) {
         input = JSON.parse(init!.body as string).input;
         return json({ id: "g1", status: "succeeded", output: ['{"pieces":', '[{"id":"p1","found":true,"box":[1,2,3,4]}],"extras":[]}'] });
       }
@@ -208,5 +208,26 @@ describe("BiRefNet na Replicate", () => {
     expect(input["images"]).toEqual(["https://x.supabase.co/ia.png", "https://x.supabase.co/a.png"]);
     expect(String(input["prompt"])).toMatch(/p1: Casaco de Couro — reference image 2/);
     expect(String(input["prompt"])).toMatch(/c1: Malha de lã \(Camisolas\)/);
+  });
+
+  it("se o modelo de deteção foi retirado (410), passa para o de reserva", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (u: string) => {
+      asked.push(u);
+      if (u.includes("/models/google/gemini-3-flash/")) return json({ detail: "gone" }, 410);
+      if (u.includes("/models/google/gemini-2.5-flash/")) return json({ id: "g2", status: "succeeded", output: '{"pieces":[],"extras":[]}' });
+      return json({}, 404);
+    });
+    const { detectOutfitPieces } = await import("./replicate");
+    expect(await detectOutfitPieces("https://x.supabase.co/ia.png", ["https://x.supabase.co/a.png"], [{ title: "Casaco" }])).toContain("pieces");
+    expect(asked.filter((u) => u.includes("gemini"))).toHaveLength(2);
+  });
+
+  it("explica quando nenhum modelo de deteção existe", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
+    vi.stubGlobal("fetch", async () => json({ detail: "gone" }, 410));
+    const { detectOutfitPieces } = await import("./replicate");
+    await expect(detectOutfitPieces("https://x.supabase.co/ia.png", ["https://x.supabase.co/a.png"], [{ title: "Casaco" }])).rejects.toThrow(/deixou de estar disponível/);
   });
 });
