@@ -220,8 +220,26 @@ async function searchGeminiModels(): Promise<string[]> {
  */
 export async function detectOutfitPieces(photo: string, references: string[], items: OutfitItem[], catalog: OutfitItem[] = []) {
   const refs = references.slice(0, 8);
+  const prompt = detectPrompt(items.slice(0, refs.length), catalog.slice(0, 60));
+  // 1.º: Vercel AI Gateway (catálogo estável de modelos, autenticado pelo próprio projeto na Vercel).
+  let gatewayFail = "";
+  const { gatewayToken, gatewayVision, GATEWAY_VISION_MODELS } = await import("./ai-gateway");
+  const gt = await gatewayToken();
+  if (gt) {
+    for (const model of GATEWAY_VISION_MODELS) {
+      try {
+        return await gatewayVision(model, prompt, [photo, ...refs], gt);
+      } catch (e) {
+        gatewayFail = e instanceof Error ? e.message : String(e);
+        // Sem acesso ou sem crédito: os outros modelos do Gateway também falham.
+        const status = (e as { status?: number }).status ?? 0;
+        if (status === 401 || status === 402 || status === 403) break;
+      }
+    }
+  } else gatewayFail = "sem token do AI Gateway (AI_GATEWAY_API_KEY ou OIDC da Vercel)";
+  // 2.º: Replicate.
   const images = await Promise.all([photo, ...refs].map(toReplicateInput));
-  const input = { prompt: detectPrompt(items.slice(0, refs.length), catalog.slice(0, 60)), images, temperature: 0 };
+  const input = { prompt, images, temperature: 0 };
   const tried = new Set<string>();
   let last: unknown = null;
   let out: unknown;
@@ -247,7 +265,9 @@ export async function detectOutfitPieces(photo: string, references: string[], it
   }
   if (out === undefined) {
     const why = last instanceof Error ? ` (${last.message})` : "";
-    throw new Error(`Nenhum modelo Gemini de deteção está disponível na Replicate${why}. Tentados: ${[...tried].join(", ")}.`);
+    throw new Error(
+      `Nenhum modelo de deteção respondeu. AI Gateway da Vercel: ${gatewayFail}. Replicate${why}: tentados ${[...tried].join(", ")}.`,
+    );
   }
   // Os modelos de texto da Replicate devolvem o texto aos bocados (lista de strings).
   const text = Array.isArray(out) ? out.map(String).join("") : typeof out === "string" ? out : "";

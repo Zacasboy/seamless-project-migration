@@ -233,7 +233,7 @@ describe("BiRefNet na Replicate", () => {
     vi.stubGlobal("fetch", async () => json({ detail: "gone" }, 410));
     const { detectOutfitPieces } = await import("./replicate");
     await expect(detectOutfitPieces("https://x.supabase.co/ia.png", ["https://x.supabase.co/a.png"], [{ title: "Casaco" }])).rejects.toThrow(
-      /Nenhum modelo Gemini.*respondeu 410: gone/,
+      /Nenhum modelo de deteção respondeu.*sem token do AI Gateway.*respondeu 410: gone/,
     );
   });
 
@@ -266,5 +266,43 @@ describe("BiRefNet na Replicate", () => {
     expect(describeItem({ title: "Polo de poliéster com capuz" })).not.toMatch(/NO hood/);
     expect(describeItem({ title: "Camisola de lã" })).toMatch(/sweater.*wool.*NO hood/);
     expect(detectPrompt([{ title: "Polo de malha" }])).toMatch(/"same":true/);
+  });
+
+  it("usa primeiro o AI Gateway da Vercel, com as fotografias do fornecedor em data URI", async () => {
+    vi.stubEnv("AI_GATEWAY_API_KEY", "gw_test");
+    vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
+    let body: { model?: string; messages?: { content: { type: string; image_url?: { url: string } }[] }[] } = {};
+    let auth = "";
+    vi.stubGlobal("fetch", async (u: string, init?: RequestInit) => {
+      if (u === "https://ae01.alicdn.com/kf/a.jpg") return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/jpeg" } });
+      if (u === "https://ai-gateway.vercel.sh/v1/chat/completions") {
+        body = JSON.parse(init!.body as string);
+        auth = String((init!.headers as Record<string, string>)["Authorization"]);
+        return json({ choices: [{ message: { content: '{"pieces":[],"extras":[]}' } }] });
+      }
+      return json({}, 404);
+    });
+    const { detectOutfitPieces } = await import("./replicate");
+    expect(await detectOutfitPieces("https://x.supabase.co/ia.png", ["https://ae01.alicdn.com/kf/a.jpg"], [{ title: "Casaco" }])).toBe('{"pieces":[],"extras":[]}');
+    expect(auth).toBe("Bearer gw_test");
+    expect(body.model).toBe("google/gemini-3-flash");
+    const imgs = body.messages![0]!.content.filter((c) => c.type === "image_url").map((c) => c.image_url!.url);
+    expect(imgs[0]).toBe("https://x.supabase.co/ia.png");
+    expect(imgs[1]).toMatch(/^data:image\/jpeg;base64,/);
+  });
+
+  it("sem crédito no AI Gateway, passa logo para a Replicate", async () => {
+    vi.stubEnv("AI_GATEWAY_API_KEY", "gw_test");
+    vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (u: string) => {
+      asked.push(u);
+      if (u.includes("ai-gateway")) return json({ error: { message: "Insufficient credits" } }, 402);
+      if (u.includes("/models/google/gemini-3.5-flash/predictions")) return json({ id: "g", status: "succeeded", output: "{}" });
+      return json({}, 404);
+    });
+    const { detectOutfitPieces } = await import("./replicate");
+    expect(await detectOutfitPieces("https://x.supabase.co/ia.png", ["https://x.supabase.co/a.png"], [{ title: "Casaco" }])).toBe("{}");
+    expect(asked.filter((u) => u.includes("ai-gateway"))).toHaveLength(1);
   });
 });
