@@ -145,13 +145,15 @@ async function accessToken(): Promise<string> {
 
 // Limite de pedidos da AliExpress ("Api access frequency exceeds the limit"): os pedidos de negócio
 // vão em fila, espaçados, e um pedido recusado por excesso é repetido com espera crescente.
-const pacing = { gapMs: 1100, retryMs: [2000, 5000, 10_000] };
+// "DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT" (código 508): limite por produto na consulta de portes;
+// passa ao fim de alguns segundos, por isso as esperas começam em 4 s.
+const pacing = { gapMs: 1100, retryMs: [4000, 8000, 15_000] };
 let aeQueue: Promise<unknown> = Promise.resolve();
 let aeLast = 0;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const isRateLimit = (msg: string) =>
-  /frequen|exceeds?\s*the\s*limit|limit\s*exceeded|too\s*many|ApiCallLimit|respondeu 429/i.test(msg);
+  /frequen|exceeds?\s*the\s*limit|limit\s*exceeded|too\s*many|ApiCallLimit|RATE_LIMIT|respondeu 429/i.test(msg);
 
 function paced<T>(fn: () => Promise<T>): Promise<T> {
   const run = aeQueue.then(async () => {
@@ -331,7 +333,7 @@ export function aeShippingFee(o: AeDelivery): number | null {
 }
 
 const NO_DELIVERY =
-  /no\s*(delivery|shipping|logistic)|not\s*(deliver|ship)|unsaleable|cannot\s*be\s*shipped/i;
+  /no\s*(delivery|shipping|logistic)|not\s*(deliver|ship)|DELIVERY_NOT_AVAILABLE|unsaleable|cannot\s*be\s*shipped/i;
 
 export function mapAliExpressFreight(result: unknown): SupplierShipping | null {
   const r = (result ?? {}) as { delivery_options?: unknown; success?: boolean | string };
@@ -422,5 +424,5 @@ export const aliexpressAdapter: SupplierAdapter = {
 export function __resetAliExpressForTests(p?: Partial<typeof pacing>) {
   cached = null;
   aeLast = 0;
-  Object.assign(pacing, { gapMs: 1100, retryMs: [2000, 5000, 10_000] }, p);
+  Object.assign(pacing, { gapMs: 1100, retryMs: [4000, 8000, 15_000] }, p);
 }

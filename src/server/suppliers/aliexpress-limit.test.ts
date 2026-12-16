@@ -39,6 +39,7 @@ describe("AliExpress: limite de pedidos", () => {
   it("reconhece a mensagem de excesso de pedidos", () => {
     expect(isRateLimit("AliExpress: Api access frequency exceeds the limit")).toBe(true);
     expect(isRateLimit("A AliExpress respondeu 429")).toBe(true);
+    expect(isRateLimit("AliExpress: DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT")).toBe(true);
     expect(isRateLimit("AliExpress: Invalid access token")).toBe(false);
   });
 
@@ -77,6 +78,22 @@ describe("AliExpress: limite de pedidos", () => {
     expect((await aliexpressAdapter.fetchShipping!("1005006123456789", null))?.cost).toBe(1.99);
     expect(f).toHaveBeenCalledTimes(2);
     f.mockReset().mockResolvedValueOnce(reply(none));
+    expect(await aliexpressAdapter.fetchShipping!("1005006123456789", null)).toBeNull();
+  });
+
+  it("limite por produto (508) repete; DELIVERY_NOT_AVAILABLE_TO_YOUR_ADDRESS = sem envio", async () => {
+    const res = (result: unknown) => reply({ aliexpress_ds_freight_query_response: { result } });
+    const f = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        res({ success: false, code: 508, msg: "DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT" }),
+      )
+      .mockResolvedValueOnce(reply(freight));
+    expect((await aliexpressAdapter.fetchShipping!("1005006123456789", null))?.cost).toBe(1.99);
+    expect(f).toHaveBeenCalledTimes(2);
+    f.mockReset().mockResolvedValueOnce(
+      res({ success: false, msg: "DELIVERY_NOT_AVAILABLE_TO_YOUR_ADDRESS" }),
+    );
     expect(await aliexpressAdapter.fetchShipping!("1005006123456789", null)).toBeNull();
   });
 });
