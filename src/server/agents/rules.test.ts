@@ -80,6 +80,14 @@ describe("rotinas: funções", () => {
     expect(lines.some((l) => /^Silver Processing/.test(l))).toBe(false);
   });
 
+  it("tira os parâmetros do módulo de imagens da AliExpress e não parte campos compostos", () => {
+    const raw = "modname=imagens&amp;cols=1&amp;colspace=10&amp;rowspace=10&amp;alinhamento=centro\n\nMaterial: Poliéster\nTipo de padrão: Sólido\nEstilo de cor: Sólido";
+    const d = cleanDescription(raw);
+    expect(d).not.toMatch(/modname|colspace|rowspace|alinhamento=/);
+    expect(d.split("\n")).toEqual(["Material: Poliéster", "Tipo de padrão: Sólido", "Estilo de cor: Sólido"]);
+    expect(cleanDescription("modname=images&cols=1&colspace=10&rowspace=10&align=center Material: Polyester Color: Black")).toBe("Material: Polyester\nColor: Black");
+  });
+
   it("ordena tamanhos e uniformiza cores", () => {
     expect(normalizeSizes(AE.size_options)).toEqual(["39", "40", "41", "42", "43", "44", "45", "46", "47", "48"]);
     expect(normalizeSizes(["xl", "S", "m", "XXL", "s"])).toEqual(["S", "M", "XL", "XXL"]);
