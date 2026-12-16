@@ -28,6 +28,15 @@ export type SupplierProduct = {
   specs?: { name: string; value: string }[];
 };
 
+/** Envio do fornecedor para Portugal (1 unidade), a opção mais barata. */
+export type SupplierShipping = {
+  cost: number; // 0 = portes grátis
+  currency: string;
+  method: string | null; // transportadora/serviço, ex.: "CJPacket Ordinary"
+  daysMin: number | null;
+  daysMax: number | null;
+};
+
 export type StockResult = {
   externalId: string;
   variants: Pick<SupplierVariant, "id" | "sku" | "stock" | "available">[];
@@ -47,6 +56,11 @@ export interface SupplierAdapter {
   parseRef(input: string): string | null;
   fetchProduct(externalId: string): Promise<SupplierProduct>;
   fetchStock(externalIds: string[]): Promise<StockResult[]>;
+  /**
+   * Custo de envio para Portugal de 1 unidade (opção mais barata). null = o fornecedor não
+   * indica ou não envia para Portugal. Só alguns fornecedores têm esta consulta.
+   */
+  fetchShipping?(externalId: string, variantId: string | null): Promise<SupplierShipping | null>;
   /** Pedido leve para confirmar que as credenciais funcionam (pode devolver um detalhe, ex.: a loja). */
   ping(): Promise<void | string | undefined>;
 }
@@ -72,6 +86,23 @@ export const toNumber = (v: unknown): number | null => {
   const n = typeof v === "number" ? v : Number(String(v).replace(",", "."));
   return Number.isFinite(n) ? n : null;
 };
+
+/** Opção mais barata (portes grátis primeiro); em empate, a mais rápida. */
+export function cheapestShipping(options: SupplierShipping[]): SupplierShipping | null {
+  const ok = options.filter((o) => Number.isFinite(o.cost) && o.cost >= 0);
+  ok.sort((a, b) => a.cost - b.cost || (a.daysMax ?? 999) - (b.daysMax ?? 999));
+  return ok[0] ?? null;
+}
+
+/** "7-13", "7–13 dias", "10" → dias mínimo e máximo. */
+export function parseDays(v: unknown): { daysMin: number | null; daysMax: number | null } {
+  const nums =
+    String(v ?? "")
+      .match(/\d+/g)
+      ?.map(Number) ?? [];
+  if (!nums.length) return { daysMin: null, daysMax: null };
+  return { daysMin: Math.min(...nums), daysMax: Math.max(...nums) };
+}
 
 const SIZE =
   /^(xxs|xs|s|m|l|xl|xxl|xxxl|2xl|3xl|4xl|one size|única|unica|\d{2}(\.5)?|\d{2}-\d{2})$/i;
