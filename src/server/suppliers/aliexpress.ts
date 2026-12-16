@@ -143,7 +143,50 @@ async function accessToken(): Promise<string> {
 
 // ---------- Interfaces de negócio ----------
 
-async function businessCall(method: string, extra: Record<string, string>) {
+// Limite de pedidos da AliExpress ("Api access frequency exceeds the limit"): os pedidos de negócio
+// vão em fila, espaçados, e um pedido recusado por excesso é repetido com espera crescente.
+const pacing = { gapMs: 1100, retryMs: [2000, 5000, 10_000] };
+let aeQueue: Promise<unknown> = Promise.resolve();
+let aeLast = 0;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export const isRateLimit = (msg: string) =>
+  /frequen|exceeds?\s*the\s*limit|limit\s*exceeded|too\s*many|ApiCallLimit|respondeu 429/i.test(msg);
+
+function paced<T>(fn: () => Promise<T>): Promise<T> {
+  const run = aeQueue.then(async () => {
+    const wait = aeLast + pacing.gapMs - Date.now();
+    if (wait > 0) await sleep(wait);
+    try {
+      return await fn();
+    } finally {
+      aeLast = Date.now();
+    }
+  });
+  aeQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function businessCall(
+  method: string,
+  extra: Record<string, string>,
+  check?: (result: unknown) => void,
+) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const result = await paced(() => businessCallOnce(method, extra));
+      check?.(result);
+      return result;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      const backoff = pacing.retryMs[attempt];
+      if (!isRateLimit(msg) || backoff === undefined) throw e;
+      await sleep(backoff);
+    }
+  }
+}
+
+async function businessCallOnce(method: string, extra: Record<string, string>) {
   const params: Record<string, string> = { ...common(), method, access_token: await accessToken(), ...extra };
   params["sign"] = signAliExpress(appSecret(), params);
   const r = await post(`${GATEWAY}/sync`, params);
@@ -287,6 +330,9 @@ export function aeShippingFee(o: AeDelivery): number | null {
   return /[.,]/.test(raw) ? n : n / 100;
 }
 
+const NO_DELIVERY =
+  /no\s*(delivery|shipping|logistic)|not\s*(deliver|ship)|unsaleable|cannot\s*be\s*shipped/i;
+
 export function mapAliExpressFreight(result: unknown): SupplierShipping | null {
   const r = (result ?? {}) as { delivery_options?: unknown; success?: boolean | string };
   return cheapestShipping(
@@ -328,17 +374,28 @@ export const aliexpressAdapter: SupplierAdapter = {
   },
   fetchProduct: getProduct,
   async fetchShipping(id, skuId) {
-    const result = await businessCall("aliexpress.ds.freight.query", {
-      queryDeliveryReq: JSON.stringify({
-        quantity: 1,
-        shipToCountry: "PT",
-        productId: id,
-        ...(skuId && /^\d+$/.test(skuId) ? { selectedSkuId: skuId } : {}),
-        language: "pt_PT",
-        currency: "EUR",
-        locale: "pt_PT",
-      }),
-    });
+    const result = await businessCall(
+      "aliexpress.ds.freight.query",
+      {
+        queryDeliveryReq: JSON.stringify({
+          quantity: 1,
+          shipToCountry: "PT",
+          productId: id,
+          ...(skuId && /^\d+$/.test(skuId) ? { selectedSkuId: skuId } : {}),
+          language: "pt_PT",
+          currency: "EUR",
+          locale: "pt_PT",
+        }),
+      },
+      // Resposta "sem sucesso" (ex.: limite de pedidos) não é "sem envio para Portugal":
+      // falha (e repete se for limite) em vez de ficar gravada como sem portes.
+      (res) => {
+        const r = (res ?? {}) as { success?: boolean | string; msg?: string; code?: string | number };
+        if (String(r.success).toLowerCase() !== "false" || mapAliExpressFreight(res)) return;
+        const msg = String(r.msg ?? r.code ?? "consulta de portes recusada");
+        if (!NO_DELIVERY.test(msg)) throw new SupplierError(`AliExpress: ${msg}`, "aliexpress");
+      },
+    );
     return mapAliExpressFreight(result);
   },
   async fetchStock(ids) {
@@ -362,6 +419,8 @@ export const aliexpressAdapter: SupplierAdapter = {
 };
 
 /** Só para testes. */
-export function __resetAliExpressForTests() {
+export function __resetAliExpressForTests(p?: Partial<typeof pacing>) {
   cached = null;
+  aeLast = 0;
+  Object.assign(pacing, { gapMs: 1100, retryMs: [2000, 5000, 10_000] }, p);
 }
