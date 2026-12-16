@@ -262,7 +262,7 @@ describe("BiRefNet na Replicate", () => {
   it("o pedido de deteção descreve cada peça em inglês e pede para comparar a construção", async () => {
     const { detectPrompt, describeItem } = await import("./outfit-prompts");
     expect(describeItem({ title: "Polo de malha", kind: "Polos" })).toMatch(/polo collar.*NO hood/);
-    expect(describeItem({ title: "Polo de poliéster com capuz" })).toMatch(/has a hood/);
+    expect(describeItem({ title: "Polo de poliéster com capuz" })).toMatch(/hood only if the reference photo shows one/);
     expect(describeItem({ title: "Polo de poliéster com capuz" })).not.toMatch(/NO hood/);
     expect(describeItem({ title: "Camisola de lã" })).toMatch(/sweater.*wool.*NO hood/);
     expect(detectPrompt([{ title: "Polo de malha" }])).toMatch(/"same":true/);

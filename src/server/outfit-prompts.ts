@@ -68,7 +68,8 @@ export type OutfitGap = "cima" | "calcas" | "calcado";
 
 // Os nomes dos produtos estão em português: traduz o tipo e os detalhes de construção que a IA tem de respeitar.
 const HINTS: [RegExp, string][] = [
-  [/com capuz|hoodie|capuz/i, "has a hood"],
+  // Alguns nomes antigos dizem «com capuz» por engano: o capuz segue sempre a fotografia do produto.
+  [/com capuz|hoodie|capuz/i, "hood only if the reference photo shows one"],
   [/\bpolo\b/i, "polo shirt: soft polo collar and short button placket, NO hood"],
   [/camisa|shirt\b/i, "shirt: pointed shirt collar and full button front, NO hood"],
   [/t-?shirt|\btee\b/i, "t-shirt: crew neck, no collar, NO hood"],
@@ -117,7 +118,8 @@ function itemList(items: OutfitItem[]) {
   });
   return (
     `THE OUTFIT HAS EXACTLY ${items.length} PRODUCTS, one per supplied image, in this order:\n${lines.join("\n")}\n` +
-    `Every one of these ${items.length} products must be visible, and no other garment, shoe or accessory may appear.`
+    `Every one of these ${items.length} products must be visible, and no other garment, shoe or accessory may appear. ` +
+    "If a name disagrees with its image, the image is right."
   );
 }
 const clean = (t: string) => t.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -158,6 +160,7 @@ export function detectPrompt(items: OutfitItem[], catalog: OutfitItem[] = []) {
     "TASK 1. For every listed product, find where that exact product appears in image 1 and give a tight bounding box around the " +
       "visible part of the garment only (not the whole person). Use [ymin, xmin, ymax, xmax] normalised to 0-1000 relative to image 1. " +
       "Shoes and socks: one box around the pair. If a product is not visible, set found to false. " +
+      "The reference image is the truth; product names can be wrong. " +
       "Then compare it with its reference image and set same to false if the construction differs (hood, collar, neckline, sleeve " +
       "length, closure, pockets, pattern, logo, colour or type of garment), with a short English description of the difference in diff.",
     "TASK 2. List every other garment, shoe or accessory visible in image 1 that is NOT one of the listed products (for example a " +
