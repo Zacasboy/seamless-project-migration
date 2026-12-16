@@ -41,6 +41,42 @@ function specText(specs: { name: string; value: string }[] | undefined, existing
 const friendly = (e: unknown) =>
   e instanceof Error ? e.message : "Não foi possível falar com o fornecedor.";
 
+type Adapter = import("@/server/suppliers").SupplierAdapter;
+type Shipping = import("@/server/suppliers").SupplierShipping;
+
+/**
+ * Portes do fornecedor para Portugal (1 unidade). Nunca faz falhar a importação: sem consulta
+ * disponível ou com erro, devolve shipping null e a razão.
+ */
+async function lookupShipping(
+  adapter: Adapter,
+  externalId: string,
+  variantId: string | null,
+): Promise<{ shipping: Shipping | null; shippingNote: string | null }> {
+  if (!adapter.fetchShipping)
+    return { shipping: null, shippingNote: `${adapter.name} não indica portes por API.` };
+  try {
+    const shipping = await withTimeout(adapter.fetchShipping(externalId, variantId), 25_000, "A consulta de portes");
+    return {
+      shipping,
+      shippingNote: shipping ? null : "O fornecedor não indicou envio para Portugal.",
+    };
+  } catch (e) {
+    return { shipping: null, shippingNote: `Portes por consultar: ${friendly(e)}` };
+  }
+}
+
+const shippingColumns = (s: Shipping | null) => ({
+  shipping_cost: s ? Math.round(s.cost * 100) / 100 : null,
+  shipping_currency: s?.currency ?? null,
+  shipping_method: s?.method?.slice(0, 120) ?? null,
+  shipping_days_min: s?.daysMin ?? null,
+  shipping_days_max: s?.daysMax ?? null,
+  shipping_checked_at: new Date().toISOString(),
+});
+
+const missingShippingColumns = (msg: string | undefined) => /shipping_/i.test(msg ?? "");
+
 export const getSupplierStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -108,11 +144,14 @@ export const previewSupplierProduct = createServerFn({ method: "POST" })
       throw new Error(
         `${ref.adapter.name} ainda não está ligado: faltam ${ref.adapter.env.join(", ")} no servidor.`,
       );
+    let p;
     try {
-      return await withTimeout(ref.adapter.fetchProduct(ref.id), 40_000, "O fornecedor");
+      p = await withTimeout(ref.adapter.fetchProduct(ref.id), 40_000, "O fornecedor");
     } catch (e) {
       throw new Error(friendly(e));
     }
+    const first = p.variants.find((v) => v.available) ?? p.variants[0];
+    return { ...p, ...(await lookupShipping(ref.adapter, p.externalId, first?.id ?? null)) };
   });
 
 // Mensagem legível em vez do JSON de validação.
@@ -242,7 +281,8 @@ export const importSupplierProduct = createServerFn({ method: "POST" })
       ({ data: product, error } = await db.from("products").insert(row).select("id, slug").single());
     if (error || !product) throw new Error(`Não foi possível gravar o produto: ${error?.message}`);
 
-    const { error: linkError } = await db.from("product_supplier_links").insert({
+    const { shipping } = await lookupShipping(ref.adapter, p.externalId, variants.find((v) => v.available)?.id ?? variants[0]!.id);
+    const link = {
       product_id: product.id,
       supplier_id: supplier.id,
       external_product_id: p.externalId,
@@ -253,7 +293,13 @@ export const importSupplierProduct = createServerFn({ method: "POST" })
       supplier_currency: p.currency,
       availability_status: productStockStatus(variants),
       last_checked_at: new Date().toISOString(),
-    });
+    };
+    let { error: linkError } = await db
+      .from("product_supplier_links")
+      .insert({ ...link, ...shippingColumns(shipping) });
+    // Base de dados sem as colunas de portes (migration por aplicar): liga na mesma, sem portes.
+    if (linkError && missingShippingColumns(linkError.message))
+      ({ error: linkError } = await db.from("product_supplier_links").insert(link));
     if (linkError) {
       await db.from("products").delete().eq("id", product.id);
       throw new Error(`Não foi possível ligar o produto ao fornecedor: ${linkError.message}`);
@@ -368,7 +414,7 @@ export const getProductSupplier = createServerFn({ method: "GET" })
     await assertAdmin(context);
     const { data: link } = await context.supabase
       .from("product_supplier_links")
-      .select("external_product_id, supplier_product_url, last_checked_at, suppliers(name, provider_key)")
+      .select("*, suppliers(name, provider_key)")
       .eq("product_id", data.productId)
       .maybeSingle();
     if (!link) return null;
@@ -379,6 +425,19 @@ export const getProductSupplier = createServerFn({ method: "GET" })
       externalId: link.external_product_id,
       url: link.supplier_product_url,
       lastCheckedAt: link.last_checked_at,
+      supplierCost: link.supplier_cost,
+      supplierCurrency: link.supplier_currency,
+      shipping:
+        link.shipping_checked_at === undefined
+          ? undefined // coluna ainda não existe
+          : {
+              cost: link.shipping_cost,
+              currency: link.shipping_currency,
+              method: link.shipping_method,
+              daysMin: link.shipping_days_min,
+              daysMax: link.shipping_days_max,
+              checkedAt: link.shipping_checked_at,
+            },
     };
   });
 
@@ -406,6 +465,13 @@ export const refreshFromSupplier = createServerFn({ method: "POST" })
     } catch (e) {
       throw new Error(friendly(e));
     }
+    const first = p.variants.find((v) => v.available) ?? p.variants[0];
+    const ship = await lookupShipping(adapter, link.external_product_id, first?.id ?? null);
+    if (ship.shipping || !ship.shippingNote?.startsWith("Portes por consultar"))
+      await db
+        .from("product_supplier_links")
+        .update(shippingColumns(ship.shipping))
+        .eq("product_id", data.productId);
     const { data: prod } = await db.from("products").select("description").eq("id", data.productId).single();
     const current = (prod?.description ?? "").trim();
     const specs = specText(p.specs, current);
@@ -417,6 +483,9 @@ export const refreshFromSupplier = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
     }
     let summary = specs ? "Ficha do fornecedor acrescentada à descrição." : "A ficha do fornecedor já estava na descrição.";
+    summary += ship.shipping
+      ? ` Portes: ${ship.shipping.cost.toFixed(2)} ${ship.shipping.currency}.`
+      : ` ${ship.shippingNote}`;
     if (process.env["SUPABASE_SERVICE_ROLE_KEY"]?.trim()) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { runRules } = await import("@/server/agents/rules");
@@ -429,4 +498,62 @@ export const refreshFromSupplier = createServerFn({ method: "POST" })
       if (!("skipped" in r)) summary += ` Rotinas: ${r.summary}`;
     }
     return { images: p.images.slice(0, 30), title: p.title, summary };
+  });
+
+// Atualiza os portes (envio para Portugal) de todos os produtos importados por API, ou de um só.
+// Serve para preencher os produtos importados antes de a importação guardar portes.
+export const refreshSupplierShipping = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    z.object({ productId: z.string().uuid().optional(), onlyMissing: z.boolean().default(false) }).parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const db = context.supabase;
+    await assertAdmin(context);
+    let q = db
+      .from("product_supplier_links")
+      .select("*, suppliers(provider_key)")
+      .not("external_product_id", "is", null);
+    if (data.productId) q = q.eq("product_id", data.productId);
+    const { data: links, error } = await q;
+    if (error) throw new Error(error.message);
+    if ((links ?? []).length && links![0]!.shipping_checked_at === undefined)
+      throw new Error("Falta aplicar a atualização da base de dados 20261216010000_supplier_shipping.sql.");
+    const { ADAPTERS } = await import("@/server/suppliers");
+    const started = Date.now();
+    const out = { updated: 0, noShipping: 0, unsupported: 0, failed: 0, skipped: 0, errors: [] as string[] };
+    for (const l of links ?? []) {
+      if (data.onlyMissing && l.shipping_checked_at) continue;
+      // Margem para a função do servidor (máx. 300 s): o resto fica para a próxima vez.
+      if (Date.now() - started > 240_000) {
+        out.skipped++;
+        continue;
+      }
+      const key = (l.suppliers as unknown as { provider_key: string | null } | null)?.provider_key;
+      const adapter = key ? ADAPTERS[key as keyof typeof ADAPTERS] : undefined;
+      if (!adapter?.fetchShipping || !adapter.configured()) {
+        out.unsupported++;
+        continue;
+      }
+      const variants = Array.isArray(l.external_variants)
+        ? (l.external_variants as { id?: string; available?: boolean }[])
+        : [];
+      const v = variants.find((x) => x.available && x.id) ?? variants.find((x) => x.id);
+      const r = await lookupShipping(adapter, l.external_product_id!, v?.id ?? null);
+      if (!r.shipping && r.shippingNote?.startsWith("Portes por consultar")) {
+        out.failed++;
+        if (out.errors.length < 5) out.errors.push(r.shippingNote);
+        continue;
+      }
+      const { error: e2 } = await db
+        .from("product_supplier_links")
+        .update(shippingColumns(r.shipping))
+        .eq("id", l.id);
+      if (e2) {
+        out.failed++;
+        if (out.errors.length < 5) out.errors.push(e2.message);
+      } else if (r.shipping) out.updated++;
+      else out.noShipping++;
+    }
+    return out;
   });

@@ -5,8 +5,11 @@ import {
   SupplierError,
   getJson,
   httpsOnly,
+  cheapestShipping,
+  parseDays,
   splitVariantName,
   toNumber,
+  type SupplierShipping,
   type StockResult,
   type SupplierAdapter,
   type SupplierProduct,
@@ -67,12 +70,16 @@ async function requestToken(): Promise<string> {
   return token.value;
 }
 
-async function cj<T>(path: string): Promise<T> {
+async function cj<T>(path: string, body?: unknown): Promise<T> {
   const call = async () => {
     const tok = await accessToken(); // fora da fila (ver accessToken)
     return throttled(() =>
       getJson<CjResponse<T>>("cj", `${BASE}${path}`, {
-        headers: { "CJ-Access-Token": tok },
+        headers: {
+          "CJ-Access-Token": tok,
+          ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        },
+        ...(body !== undefined ? { method: "POST", body: JSON.stringify(body) } : {}),
       }),
     );
   };
@@ -152,6 +159,32 @@ export function mapCjProduct(p: CjProduct): SupplierProduct {
   };
 }
 
+type CjFreight = {
+  logisticName?: string;
+  logisticAging?: string;
+  logisticPrice?: number | string;
+  totalPostageFee?: number | string;
+};
+
+/** Opções de /logistic/freightCalculate → envio mais barato (USD). */
+export function mapCjFreight(options: CjFreight[] | null | undefined): SupplierShipping | null {
+  return cheapestShipping(
+    (options ?? []).flatMap((o) => {
+      const cost = toNumber(o.logisticPrice ?? o.totalPostageFee);
+      return cost === null
+        ? []
+        : [
+            {
+              cost,
+              currency: "USD",
+              method: o.logisticName?.trim() || null,
+              ...parseDays(o.logisticAging),
+            },
+          ];
+    }),
+  );
+}
+
 export const cjAdapter: SupplierAdapter = {
   key: "cj",
   name: "CJDropshipping",
@@ -177,6 +210,21 @@ export const cjAdapter: SupplierAdapter = {
     );
     if (!p?.pid) throw new SupplierError("Produto não encontrado na CJ", "cj", 404);
     return mapCjProduct(p);
+  },
+  async fetchShipping(pid, vid) {
+    // A consulta de portes pede uma variante; sem ela, usa a primeira do produto.
+    let variant = vid;
+    if (!variant) {
+      const p = await cj<CjProduct>(`/product/query?pid=${encodeURIComponent(pid)}`);
+      variant = p?.variants?.[0]?.vid ?? null;
+    }
+    if (!variant) return null;
+    const options = await cj<CjFreight[]>("/logistic/freightCalculate", {
+      startCountryCode: "CN",
+      endCountryCode: "PT",
+      products: [{ quantity: 1, vid: variant }],
+    });
+    return mapCjFreight(options);
   },
   async ping() {
     // Pedido leve com o token em cache; só pede um novo se não houver.
