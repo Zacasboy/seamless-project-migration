@@ -58,4 +58,25 @@ describe("AliExpress: limite de pedidos", () => {
       /frequency/,
     );
   });
+
+  it("resposta sem sucesso por limite repete; sem envio para PT devolve null", async () => {
+    const busy = {
+      aliexpress_ds_freight_query_response: {
+        result: { success: false, msg: "Api access frequency exceeds the limit" },
+      },
+    };
+    const none = {
+      aliexpress_ds_freight_query_response: {
+        result: { success: false, msg: "No delivery options available" },
+      },
+    };
+    const f = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(reply(busy))
+      .mockResolvedValueOnce(reply(freight));
+    expect((await aliexpressAdapter.fetchShipping!("1005006123456789", null))?.cost).toBe(1.99);
+    expect(f).toHaveBeenCalledTimes(2);
+    f.mockReset().mockResolvedValueOnce(reply(none));
+    expect(await aliexpressAdapter.fetchShipping!("1005006123456789", null)).toBeNull();
+  });
 });

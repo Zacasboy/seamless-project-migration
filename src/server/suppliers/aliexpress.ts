@@ -167,10 +167,16 @@ function paced<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-async function businessCall(method: string, extra: Record<string, string>) {
+async function businessCall(
+  method: string,
+  extra: Record<string, string>,
+  check?: (result: unknown) => void,
+) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await paced(() => businessCallOnce(method, extra));
+      const result = await paced(() => businessCallOnce(method, extra));
+      check?.(result);
+      return result;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       const backoff = pacing.retryMs[attempt];
@@ -324,6 +330,9 @@ export function aeShippingFee(o: AeDelivery): number | null {
   return /[.,]/.test(raw) ? n : n / 100;
 }
 
+const NO_DELIVERY =
+  /no\s*(delivery|shipping|logistic)|not\s*(deliver|ship)|unsaleable|cannot\s*be\s*shipped/i;
+
 export function mapAliExpressFreight(result: unknown): SupplierShipping | null {
   const r = (result ?? {}) as { delivery_options?: unknown; success?: boolean | string };
   return cheapestShipping(
@@ -365,17 +374,28 @@ export const aliexpressAdapter: SupplierAdapter = {
   },
   fetchProduct: getProduct,
   async fetchShipping(id, skuId) {
-    const result = await businessCall("aliexpress.ds.freight.query", {
-      queryDeliveryReq: JSON.stringify({
-        quantity: 1,
-        shipToCountry: "PT",
-        productId: id,
-        ...(skuId && /^\d+$/.test(skuId) ? { selectedSkuId: skuId } : {}),
-        language: "pt_PT",
-        currency: "EUR",
-        locale: "pt_PT",
-      }),
-    });
+    const result = await businessCall(
+      "aliexpress.ds.freight.query",
+      {
+        queryDeliveryReq: JSON.stringify({
+          quantity: 1,
+          shipToCountry: "PT",
+          productId: id,
+          ...(skuId && /^\d+$/.test(skuId) ? { selectedSkuId: skuId } : {}),
+          language: "pt_PT",
+          currency: "EUR",
+          locale: "pt_PT",
+        }),
+      },
+      // Resposta "sem sucesso" (ex.: limite de pedidos) não é "sem envio para Portugal":
+      // falha (e repete se for limite) em vez de ficar gravada como sem portes.
+      (res) => {
+        const r = (res ?? {}) as { success?: boolean | string; msg?: string; code?: string | number };
+        if (String(r.success).toLowerCase() !== "false" || mapAliExpressFreight(res)) return;
+        const msg = String(r.msg ?? r.code ?? "consulta de portes recusada");
+        if (!NO_DELIVERY.test(msg)) throw new SupplierError(`AliExpress: ${msg}`, "aliexpress");
+      },
+    );
     return mapAliExpressFreight(result);
   },
   async fetchStock(ids) {

@@ -523,7 +523,8 @@ export const refreshSupplierShipping = createServerFn({ method: "POST" })
     const started = Date.now();
     const out = { updated: 0, noShipping: 0, unsupported: 0, failed: 0, skipped: 0, errors: [] as string[] };
     for (const l of links ?? []) {
-      if (data.onlyMissing && l.shipping_checked_at) continue;
+      // "Os que faltam": ainda sem valor de portes (por consultar ou sem envio da última vez).
+      if (data.onlyMissing && l.shipping_cost !== null) continue;
       // Margem para a função do servidor (máx. 300 s): o resto fica para a próxima vez.
       if (Date.now() - started > 240_000) {
         out.skipped++;
