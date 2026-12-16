@@ -56,7 +56,7 @@ export function SupplierConnections() {
     onError: (e: Error) => toast.error(e.message),
   });
   const shipping = useMutation({
-    mutationFn: () => refreshSupplierShipping({ data: {} }),
+    mutationFn: (onlyMissing: boolean = false) => refreshSupplierShipping({ data: { onlyMissing } }),
     onSuccess: (r) => {
       const parts = [
         `${r.updated} com portes`,
@@ -64,8 +64,14 @@ export function SupplierConnections() {
         r.unsupported ? `${r.unsupported} sem consulta de portes (ex.: Printful)` : "",
         r.skipped ? `${r.skipped} por fazer (carregue de novo)` : "",
       ].filter(Boolean);
-      if (r.failed)
-        toast.warning(`Portes: ${parts.join(", ")}; ${r.failed} falharam. ${r.errors.join(" · ")}`);
+      if (r.failed || r.skipped)
+        toast.warning(
+          `Portes: ${parts.join(", ")}${r.failed ? `; ${r.failed} falharam. ${r.errors.join(" · ")}` : "."}`,
+          {
+            duration: 20_000,
+            action: { label: "Repetir os que faltam", onClick: () => shipping.mutate(true) },
+          },
+        );
       else toast.success(`Portes atualizados: ${parts.join(", ")}.`);
       void qc.invalidateQueries({ queryKey: ["admin"] });
     },
@@ -112,7 +118,7 @@ export function SupplierConnections() {
           </Button>
           <Button
             variant="outline"
-            onClick={() => shipping.mutate()}
+            onClick={() => shipping.mutate(false)}
             disabled={shipping.isPending}
             title="Consulta no fornecedor o envio para Portugal de cada produto importado"
           >

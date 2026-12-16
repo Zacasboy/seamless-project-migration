@@ -143,7 +143,44 @@ async function accessToken(): Promise<string> {
 
 // ---------- Interfaces de negócio ----------
 
+// Limite de pedidos da AliExpress ("Api access frequency exceeds the limit"): os pedidos de negócio
+// vão em fila, espaçados, e um pedido recusado por excesso é repetido com espera crescente.
+const pacing = { gapMs: 1100, retryMs: [2000, 5000, 10_000] };
+let aeQueue: Promise<unknown> = Promise.resolve();
+let aeLast = 0;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export const isRateLimit = (msg: string) =>
+  /frequen|exceeds?\s*the\s*limit|limit\s*exceeded|too\s*many|ApiCallLimit|respondeu 429/i.test(msg);
+
+function paced<T>(fn: () => Promise<T>): Promise<T> {
+  const run = aeQueue.then(async () => {
+    const wait = aeLast + pacing.gapMs - Date.now();
+    if (wait > 0) await sleep(wait);
+    try {
+      return await fn();
+    } finally {
+      aeLast = Date.now();
+    }
+  });
+  aeQueue = run.catch(() => undefined);
+  return run;
+}
+
 async function businessCall(method: string, extra: Record<string, string>) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await paced(() => businessCallOnce(method, extra));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      const backoff = pacing.retryMs[attempt];
+      if (!isRateLimit(msg) || backoff === undefined) throw e;
+      await sleep(backoff);
+    }
+  }
+}
+
+async function businessCallOnce(method: string, extra: Record<string, string>) {
   const params: Record<string, string> = { ...common(), method, access_token: await accessToken(), ...extra };
   params["sign"] = signAliExpress(appSecret(), params);
   const r = await post(`${GATEWAY}/sync`, params);
@@ -362,6 +399,8 @@ export const aliexpressAdapter: SupplierAdapter = {
 };
 
 /** Só para testes. */
-export function __resetAliExpressForTests() {
+export function __resetAliExpressForTests(p?: Partial<typeof pacing>) {
   cached = null;
+  aeLast = 0;
+  Object.assign(pacing, { gapMs: 1100, retryMs: [2000, 5000, 10_000] }, p);
 }
