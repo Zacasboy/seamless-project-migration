@@ -45,8 +45,10 @@ export const MODEL_PROMPT = [
   "Act as a professional luxury fashion photographer and menswear creative director. Using the supplied product images as strict references, " +
     "create ONE photorealistic full-body editorial photograph of an adult male model wearing exactly this outfit.",
   FIDELITY,
-  "ONLY THE SUPPLIED PRODUCTS. The model wears and carries only the supplied products plus plain, unobtrusive basics needed to " +
-    "complete the look (e.g. a plain undershirt or plain socks); no sunglasses, watches, jewellery, bags or other added accessories.",
+  "ONLY THE SUPPLIED PRODUCTS (critical). The model wears and carries only the supplied products and nothing else: no extra shirt, " +
+    "sweater, t-shirt or knitwear under a jacket, no belt, no extra shoes, no socks in a visible contrasting colour, no sunglasses, watches, " +
+    "jewellery, scarves, hats, bags or any other garment or accessory that is not in the supplied images. If a jacket or coat is the only " +
+    "upper-body product, the model wears it closed (zipped or buttoned) so that nothing is visible underneath.",
   "FIT. The model wears every product naturally: realistic fit, fabric tension, folds, drape and movement.",
   "MODEL AND POSE. Natural-looking, elegant, relaxed and confident: standing naturally, one hand casually in a pocket, relaxed shoulders, natural " +
     "weight distribution. No exaggerated poses, no mannequin look.",
@@ -58,10 +60,56 @@ export const MODEL_PROMPT = [
 ].join("\n\n");
 
 export type OutfitShot = "flatlay" | "modelo";
+export type OutfitItem = { title: string; kind?: string | undefined };
+export type OutfitGap = "cima" | "calcas" | "calcado";
 
-/** Pedido final: o modo escolhido mais a paleta do conjunto, se houver. */
-export function outfitPrompt(mode: OutfitShot, palette?: string) {
-  const base = mode === "modelo" ? MODEL_PROMPT : FLATLAY_PROMPT;
+/** Lista explícita das peças: a IA sabe quantas são e o que é cada imagem, e que não há mais nenhuma. */
+function itemList(items: OutfitItem[]) {
+  const lines = items.map((it, i) => `${i + 1}. Image ${i + 1}: ${clean(it.title)}${it.kind ? ` (${clean(it.kind)})` : ""}`);
+  return (
+    `THE OUTFIT HAS EXACTLY ${items.length} PRODUCTS, one per supplied image, in this order:\n${lines.join("\n")}\n` +
+    `Every one of these ${items.length} products must be visible, and no other garment, shoe or accessory may appear.`
+  );
+}
+const clean = (t: string) => t.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+
+// Partes do corpo sem produto: a IA não as inventa, o enquadramento esconde-as.
+const GAP_RULE: Record<OutfitGap, string> = {
+  calcado: "No footwear is supplied: frame the photograph from the head to mid-shin so that the feet are not visible. Do not invent shoes.",
+  calcas: "No trousers are supplied: frame the photograph from the head to the waist. Do not invent trousers.",
+  cima: "No upper-body garment is supplied: frame the photograph from the waist down. Do not invent a shirt, sweater or jacket.",
+};
+
+/** Pedido final: o modo escolhido, as peças do conjunto, o que falta (modelo vestido) e a paleta, se houver. */
+export function outfitPrompt(mode: OutfitShot, palette?: string, items: OutfitItem[] = [], gaps: OutfitGap[] = []) {
+  const parts = [mode === "modelo" ? MODEL_PROMPT : FLATLAY_PROMPT];
+  if (items.length) parts.push(itemList(items));
+  if (mode === "modelo" && gaps.length) parts.push(`FRAMING FOR MISSING PRODUCTS. ${gaps.map((g) => GAP_RULE[g]).join(" ")}`);
   const p = palette?.trim().slice(0, 120);
-  return p ? `${base}\n\nTHIS OUTFIT'S COLOUR DIRECTION: ${p}. Still never recolour a product.` : base;
+  if (p) parts.push(`THIS OUTFIT'S COLOUR DIRECTION: ${p}. Still never recolour a product.`);
+  return parts.join("\n\n");
+}
+
+/**
+ * Pedido ao Gemini para encontrar cada peça do conjunto na fotografia gerada (imagem 1) e apontar
+ * o que lá aparece a mais. As imagens 2… são as fotografias originais das peças, pela ordem da lista.
+ */
+export function detectPrompt(items: OutfitItem[], catalog: OutfitItem[] = []) {
+  const list = items.map((it, i) => `p${i + 1}: ${clean(it.title)}${it.kind ? ` (${clean(it.kind)})` : ""} — reference image ${i + 2}`).join("\n");
+  const cands = catalog.map((it, i) => `c${i + 1}: ${clean(it.title)}${it.kind ? ` (${clean(it.kind)})` : ""}`).join("\n");
+  return [
+    "You are a precise fashion product detector. Image 1 is a photograph of an outfit (a flat lay or a person wearing it). " +
+      "The other images are the original product photos of the outfit, in the order of this list:",
+    list,
+    "TASK 1. For every listed product, find where that exact product appears in image 1 and give a tight bounding box around the " +
+      "visible part of the garment only (not the whole person). Use [ymin, xmin, ymax, xmax] normalised to 0-1000 relative to image 1. " +
+      "Shoes: one box around both shoes. If a product is not visible, set found to false.",
+    "TASK 2. List every other garment, shoe or accessory visible in image 1 that is NOT one of the listed products (for example a " +
+      "sweater under a jacket, a belt, a watch, sunglasses, socks in a visible colour, a bag). Ignore skin, hair, the background and props " +
+      "that are not worn or carried. For each, give a short English label, its bounding box and, if it clearly matches one of these " +
+      "shop products, its id; otherwise null:",
+    cands || "(no shop products to match)",
+    'Answer with JSON only, no prose: {"pieces":[{"id":"p1","found":true,"box":[ymin,xmin,ymax,xmax]}],' +
+      '"extras":[{"label":"grey knit sweater","box":[ymin,xmin,ymax,xmax],"catalog":"c3"}]}',
+  ].join("\n\n");
 }

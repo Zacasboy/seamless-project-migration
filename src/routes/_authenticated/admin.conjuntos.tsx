@@ -25,9 +25,13 @@ import {
   type Layout,
   type Role,
   publishError,
+  GAP_LABEL,
+  gapCandidates,
+  lookGaps,
 } from "@/lib/outfits";
+import { imageToBoard, parseDetection, zoneOf, type Detection } from "@/lib/outfit-zones";
 import { cutoutFor, cutoutMap, draftCutoutFor, isStoredCutout, productOnlyPhotos, productPhotos } from "@/lib/photos";
-import { reshootOutfit, saveCutout } from "@/lib/cutouts.functions";
+import { locateOutfitPieces, reshootOutfit, saveCutout } from "@/lib/cutouts.functions";
 import { processProductPhoto } from "@/lib/cutout-flow";
 import { ALL_PALETTES, colorInPalette, paletteByName } from "@/lib/color-palettes";
 import { ColorDot, PaletteField, Swatches } from "@/components/admin/PalettePicker";
@@ -441,7 +445,8 @@ function Editor({
       const withRole = all.map((pc, i) => ({ pc, role: roleOf(productOf(pc.productId) ?? {}), aspect: sizes[i]!.width / Math.max(1, sizes[i]!.height) }));
       const ordered = sortByRole(withRole);
       const layouts = fitLayout(ordered);
-      const pieces = ordered.map((o, i) => ({ ...o.pc, layout: layouts[i]! }));
+      // A zona sobre a fotografia por IA não depende da composição: fica como está.
+      const pieces = ordered.map((o, i) => ({ ...o.pc, layout: { ...layouts[i]!, zone: o.pc.layout.zone } }));
       const outside = new Set(left.map((pc) => pc.key));
       const { renderOutfit } = await import("@/lib/outfit-render");
       const png = await renderOutfit(draft.background, pieces.filter((pc) => !outside.has(pc.key)));
@@ -480,16 +485,92 @@ function Editor({
     const fromCutout = Object.entries(cutoutMap(p)).find(([, e]) => e?.url === pc.image)?.[0];
     return fromCutout || productPhotos(p)[0] || "";
   };
+  /** Peças com fotografia que vão para a IA, pela ordem do conjunto (no máximo 8). */
+  const shotPieces = () => draft.pieces.filter((pc) => /^https:\/\//.test(originalPhoto(pc))).slice(0, 8);
+  const itemOf = (pc: Piece) => {
+    const p = productOf(pc.productId);
+    return { title: p?.title ?? "Produto", kind: p ? p.garment_type || ROLE_LABEL[roleOf(p)] : undefined };
+  };
+  /**
+   * Encontra cada peça na fotografia por IA (zonas clicáveis) e aponta o que lá aparece sem estar no conjunto.
+   * Corre sozinho depois de cada fotografia nova; o botão «Detetar peças» repete.
+   */
+  const [detecting, setDetecting] = useState(false);
+  const [check, setCheck] = useState<(Detection & { ignored: string[] }) | null>(null);
+  const detect = async (photo = draft.aiImage, base = draft.pieces) => {
+    const used = base.filter((pc) => /^https:\/\//.test(originalPhoto(pc))).slice(0, 8);
+    if (!photo || !used.length) return;
+    setDetecting(true);
+    try {
+      const candidates = live.filter((p) => !base.some((pc) => pc.productId === p.id)).slice(0, 60);
+      const [{ text }, size] = await Promise.all([
+        locateOutfitPieces({
+          data: {
+            photo,
+            references: used.map(originalPhoto),
+            items: used.map(itemOf),
+            catalog: candidates.map((p) => ({ title: p.title, kind: p.garment_type || ROLE_LABEL[roleOf(p)] })),
+          },
+        }),
+        import("@/lib/cutout").then(({ imageSize }) => imageSize(photo)).catch(() => ({ width: 4, height: 5 })),
+      ]);
+      const found = parseDetection(text, used.map((pc) => pc.key), candidates.map((p) => p.id));
+      const aspect = size.width / Math.max(1, size.height);
+      for (const k of Object.keys(found.zones)) found.zones[k] = imageToBoard(found.zones[k]!, aspect);
+      for (const x of found.extras) if (x.zone) x.zone = imageToBoard(x.zone, aspect);
+      let stale = false;
+      setDraft((d) => {
+        if (!d || d.aiImage !== photo) {
+          stale = true;
+          return d;
+        }
+        return {
+          ...d,
+          pieces: d.pieces.map((pc) => {
+            const z = found.zones[pc.key];
+            if (z) return { ...pc, layout: { ...pc.layout, zone: z } };
+            // Não encontrada: tira a zona automática antiga (a posta à mão fica).
+            const old = zoneOf(pc.layout);
+            return { ...pc, layout: { ...pc.layout, h: undefined, zone: old?.origem === "mao" ? old : undefined } };
+          }),
+        };
+      });
+      if (stale) return;
+      // Peças que nem foram enviadas (mais de 8 ou sem fotografia) também contam como por encontrar.
+      const missing = [...found.missing, ...base.filter((pc) => !used.includes(pc)).map((pc) => pc.key)];
+      setCheck({ ...found, missing, ignored: [] });
+      if (found.extras.length) toast.warning("A fotografia tem peças que não estão no conjunto. Veja a lista por baixo da fotografia.");
+      else if (missing.length) toast.warning("Há peças que não encontrei na fotografia. Veja a lista por baixo da fotografia.");
+      else toast.success("Zonas clicáveis colocadas sobre cada peça.");
+    } catch (e) {
+      toast.error(e instanceof Error ? `Não foi possível detetar as peças: ${e.message}` : "Não foi possível detetar as peças.");
+    } finally {
+      setDetecting(false);
+    }
+  };
+
   const reshoot = async (mode: "flatlay" | "modelo") => {
-    const references = draft.pieces.map(originalPhoto).filter((u) => /^https:\/\//.test(u)).slice(0, 8);
-    if (references.length < 2) {
+    const used = shotPieces();
+    if (used.length < 2) {
       toast.error("São precisas pelo menos 2 peças com fotografia.");
       return;
     }
+    if (used.length < draft.pieces.length)
+      toast.warning("Só entram as peças com fotografia (no máximo 8). As outras não vão aparecer na fotografia.");
     const sig = piecesSig(draft.pieces);
     setShooting(mode);
+    setCheck(null);
+    let photo = "";
     try {
-      const { url } = await reshootOutfit({ data: { references, mode, palette: draft.palette || undefined } });
+      const { url } = await reshootOutfit({
+        data: {
+          references: used.map(originalPhoto),
+          mode,
+          palette: draft.palette || undefined,
+          items: used.map(itemOf),
+          gaps: mode === "modelo" ? gaps : [],
+        },
+      });
       // Se as peças mudaram entretanto, esta fotografia já não lhes corresponde.
       let stale = false;
       setDraft((d) => {
@@ -497,19 +578,26 @@ function Editor({
           stale = true;
           return d;
         }
-        return { ...d, aiImage: url, aiStatus: "pendente" };
+        // Fotografia nova: as zonas antigas deixam de valer.
+        return { ...d, aiImage: url, aiStatus: "pendente", pieces: d.pieces.map((pc) => ({ ...pc, layout: { ...pc.layout, h: undefined, zone: undefined } })) };
       });
       if (stale) toast.warning("As peças mudaram entretanto. Crie a fotografia de novo.");
-      else toast.success("Fotografia criada. Verifique as peças e ajuste os contornos antes de aprovar.");
+      else photo = url;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível criar a fotografia.");
     } finally {
       setShooting("");
     }
+    if (photo) await detect(photo, draft.pieces);
   };
   const [regions, setRegions] = useState(true);
   const live = catalog.filter((p) => p.published);
   const productOf = (id: string) => catalog.find((p) => p.id === id);
+  // Modelo vestido: partes do corpo sem produto no conjunto (a IA não as inventa).
+  const gaps = lookGaps(draft.pieces.map((pc) => roleOf(productOf(pc.productId) ?? {})));
+  // Sobre a fotografia por IA: peças ainda sem zona clicável e peças a mais por resolver.
+  const unplaced = draft.aiImage ? draft.pieces.filter((pc) => !zoneOf(pc.layout)) : [];
+  const extras = (check?.extras ?? []).filter((x) => !check?.ignored.includes(x.label));
   const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
   const setPiece = (key: string, patch: Partial<Piece>) =>
     set({ pieces: draft.pieces.map((p) => (p.key === key ? { ...p, ...patch } : p)) });
@@ -518,7 +606,7 @@ function Editor({
     const withRole = pieces.map((p) => ({ ...p, role: roleOf(productOf(p.productId) ?? {}) }));
     const ordered = sortByRole(withRole);
     const layouts = autoLayout(ordered);
-    return ordered.map(({ role: _r, ...p }, i) => ({ ...p, layout: { ...layouts[i]!, cutout: p.layout.cutout } }));
+    return ordered.map(({ role: _r, ...p }, i) => ({ ...p, layout: { ...layouts[i]!, cutout: p.layout.cutout, zone: p.layout.zone } }));
   };
   const add = (p: Product) => {
     const piece: Piece = {
@@ -532,6 +620,21 @@ function Editor({
     const next = relayout([...draft.pieces, piece]);
     set({ pieces: next });
     setSelected(piece.key);
+  };
+  /** Peça que a IA pôs na fotografia e que existe na loja: entra no conjunto, já com a zona onde foi vista. */
+  const addExtra = (p: Product, x: Detection["extras"][number]) => {
+    const piece: Piece = {
+      key: newKey(),
+      productId: p.id,
+      color: p.color_options?.[0] ?? "",
+      size: "",
+      image: cutoutFor(p) ?? productPhotos(p)[0] ?? "",
+      layout: { x: 10, y: 10, w: 40, r: 0, z: 1, cutout: !!cutoutFor(p), zone: x.zone ?? { x: 35, y: 35, w: 30, h: 30, origem: "mao" } },
+    };
+    set({ pieces: relayout([...draft.pieces, piece]) });
+    setSelected(piece.key);
+    setCheck((c) => c && { ...c, ignored: [...c.ignored, x.label] });
+    toast.success(`«${p.title}» acrescentado ao conjunto. Confirme que é mesmo esta peça e ajuste a zona se for preciso.`);
   };
 
   const pieces: BoardPiece[] = draft.pieces.flatMap((pc) => {
@@ -676,8 +779,28 @@ function Editor({
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
                 A IA recebe as fotografias originais dos produtos (mesmo com pessoa ou cabide) e cria uma fotografia nova em 4:5, como um
-                estilista (cerca de 4 cêntimos). Pode alterar detalhes: só aprove se as peças forem iguais aos produtos.
+                estilista (cerca de 4 cêntimos). Só entram as peças do conjunto: a IA não pode acrescentar nenhuma. Depois, as zonas
+                clicáveis são colocadas sozinhas sobre cada peça (mais cerca de 1 cêntimo).
               </p>
+              {gaps.length > 0 && draft.pieces.length >= 2 && (
+                <div className="mt-2 border border-dashed p-2 text-xs">
+                  <p>
+                    Para o modelo vestido, o conjunto não tem {gaps.map((g) => GAP_LABEL[g]).join(" nem ")}. A IA não inventa peças: a fotografia
+                    fica enquadrada sem essa parte do corpo. Se quiser, acrescente um produto da loja:
+                  </p>
+                  <ul className="mt-1 flex flex-wrap gap-1">
+                    {gaps.flatMap((g) =>
+                      gapCandidates(g, live, draft.pieces.map((pc) => pc.productId), paletteByName(draft.palette)).map((p) => (
+                        <li key={p.id}>
+                          <Button type="button" size="sm" variant="outline" onClick={() => add(p)}>
+                            + {p.title}
+                          </Button>
+                        </li>
+                      )),
+                    )}
+                  </ul>
+                </div>
+              )}
               {draft.aiImage && (
                 <div className="mt-3">
                   <div className="mx-auto max-w-[420px]">
@@ -708,8 +831,72 @@ function Editor({
                     <li>Os contornos tracejados estão em cima da peça certa?</li>
                     <li>Não apareceu nem desapareceu nenhuma peça?</li>
                   </ul>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Button type="button" size="sm" variant="outline" disabled={detecting || !!shooting} onClick={() => detect()}>
+                      {detecting ? "A procurar as peças na fotografia…" : "Detetar peças na fotografia"}
+                    </Button>
+                  </div>
+                  {unplaced.length > 0 && (
+                    <div className="mt-2 border border-amber-500/60 p-2 text-xs" role="status">
+                      <p className="font-medium">Sem zona clicável (não encontradas na fotografia):</p>
+                      <ul className="mt-1 space-y-1">
+                        {unplaced.map((pc) => (
+                          <li key={pc.key} className="flex flex-wrap items-center gap-2">
+                            <span>{productOf(pc.productId)?.title ?? "Produto"}</span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setPiece(pc.key, { layout: { ...pc.layout, zone: { x: 35, y: 35, w: 30, h: 30, origem: "mao" } } });
+                                setSelected(pc.key);
+                              }}
+                            >
+                              Pôr a zona à mão
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-1 text-muted-foreground">Se a peça não aparece mesmo na fotografia, crie a fotografia de novo.</p>
+                    </div>
+                  )}
+                  {extras.length > 0 && (
+                    <div className="mt-2 border border-destructive/60 p-2 text-xs" role="alert">
+                      <p className="font-medium">A fotografia mostra peças que não estão no conjunto:</p>
+                      <ul className="mt-1 space-y-1">
+                        {extras.map((x) => {
+                          const p = x.productId ? live.find((l) => l.id === x.productId) : undefined;
+                          return (
+                            <li key={x.label} className="flex flex-wrap items-center gap-2">
+                              <span>{x.label}</span>
+                              {p ? (
+                                <Button type="button" size="sm" variant="outline" onClick={() => addExtra(p, x)}>
+                                  Acrescentar «{p.title}» ao conjunto
+                                </Button>
+                              ) : (
+                                <span className="text-muted-foreground">não há produto da loja igual</span>
+                              )}
+                              <Button type="button" size="sm" variant="ghost" onClick={() => setCheck((c) => c && { ...c, ignored: [...c.ignored, x.label] })}>
+                                Não é uma peça (ignorar)
+                              </Button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <p className="mt-1 text-muted-foreground">
+                        Uma peça que não se vende não pode ficar na fotografia: crie a fotografia de novo, ou acrescente o produto da loja
+                        correspondente (fica identificado e clicável).
+                      </p>
+                    </div>
+                  )}
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <Button type="button" size="sm" disabled={draft.aiStatus === "aprovado"} onClick={() => set({ aiStatus: "aprovado" })}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={draft.aiStatus === "aprovado" || unplaced.length > 0 || extras.length > 0 || detecting}
+                      title={unplaced.length || extras.length ? "Resolva primeiro as peças sem zona e as peças a mais" : undefined}
+                      onClick={() => set({ aiStatus: "aprovado" })}
+                    >
                       Aprovar fotografia
                     </Button>
                     <Button type="button" size="sm" variant="outline" disabled={draft.aiStatus === "rejeitado"} onClick={() => set({ aiStatus: "rejeitado" })}>

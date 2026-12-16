@@ -151,3 +151,22 @@ describe("publishError", () => {
     expect(publishError("outra coisa")).toBe("outra coisa");
   });
 });
+
+import { gapCandidates, lookGaps } from "./outfits";
+
+describe("modelo vestido: o que falta ao conjunto", () => {
+  it("aponta as partes do corpo sem produto", () => {
+    expect(lookGaps(["camada", "calcas"])).toEqual(["calcado"]);
+    expect(lookGaps(["cima", "calcas", "calcado"])).toEqual([]);
+    expect(lookGaps(["acessorio", "calcado"])).toEqual(["cima", "calcas"]);
+  });
+  it("sugere só produtos publicados da loja com esse papel e que ainda não estão no conjunto", () => {
+    const cat = [
+      { id: "a", title: "Sapatilhas de couro", category: "Calçado", published: true },
+      { id: "b", title: "Mocassins", category: "Calçado", published: false },
+      { id: "c", title: "Polo de algodão", category: "Polos", published: true },
+      { id: "d", title: "Botas", category: "Calçado", published: true },
+    ];
+    expect(gapCandidates("calcado", cat, ["d"]).map((p) => p.id)).toEqual(["a"]);
+  });
+});
