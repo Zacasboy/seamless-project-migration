@@ -44,7 +44,19 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
   }
   if (r.status === 401) throw new Error("A Replicate recusou a chave REPLICATE_API_TOKEN.");
   if (r.status === 402) throw new Error("Sem saldo na Replicate: adicione crédito em replicate.com/account/billing.");
-  if (!r.ok) throw new Error(`A Replicate respondeu ${r.status}.`);
+  if (!r.ok) {
+    // O motivo dado pela Replicate ajuda a perceber o erro (modelo retirado, campo inválido…).
+    const body = (await r.text().catch(() => "")) as string;
+    let detail = "";
+    try {
+      const j = JSON.parse(body) as { detail?: unknown; title?: unknown };
+      detail = String(j.detail ?? j.title ?? "");
+    } catch {
+      detail = body;
+    }
+    detail = detail.replace(/\s+/g, " ").trim().slice(0, 160);
+    throw new Error(`A Replicate respondeu ${r.status}${detail ? `: ${detail}` : "."}`);
+  }
   return (await r.json()) as T;
 }
 
@@ -166,28 +178,76 @@ export async function generateOutfitPhoto(
   return download(out);
 }
 
-/** Modelos de visão oficiais da Google na Replicate, do preferido para o de reserva. */
-export const DETECT_MODELS = ["google/gemini-3-flash", "google/gemini-2.5-flash"];
-const isGone = (e: unknown) => e instanceof Error && /respondeu (404|410)/.test(e.message);
+/**
+ * Modelos de visão oficiais da Google na Replicate, do preferido para o de reserva. A Replicate retira
+ * modelos antigos sem aviso (404/410): se nenhum destes existir, procura o Gemini Flash mais recente.
+ */
+export const DETECT_MODELS = ["google/gemini-3.5-flash", "google/gemini-3-flash", "google/gemini-2.5-flash"];
+let detectModel: string | null = null;
+const isGone = (e: unknown) => e instanceof Error && /respondeu (404|410)\b/.test(e.message);
+// Modelo que existe mas não aceita estes campos: passa ao seguinte.
+const isRefused = (e: unknown) => e instanceof Error && /respondeu (400|422)\b/.test(e.message);
+
+/** Versão do nome (gemini-3.5-flash → 3.5); "lite" e variantes de imagem ficam para o fim ou de fora. */
+export function geminiRank(name: string) {
+  const m = /^google\/gemini-(\d+(?:\.\d+)?)-flash(-lite)?$/.exec(name);
+  if (!m) return -1;
+  return Number(m[1]) - (m[2] ? 100 : 0);
+}
+
+/** Pesquisa na Replicate os modelos Gemini Flash da Google, do mais recente para o mais antigo. */
+async function searchGeminiModels(): Promise<string[]> {
+  try {
+    const r = await call<{ models?: unknown[]; results?: unknown[] }>(`${API}/search?query=${encodeURIComponent("google gemini flash")}&limit=50`, {
+      headers: headers(),
+    });
+    const names = (r.models ?? r.results ?? [])
+      .map((x) => {
+        const m = ((x as { model?: unknown }).model ?? x) as { owner?: unknown; name?: unknown };
+        return `${String(m.owner ?? "")}/${String(m.name ?? "")}`;
+      })
+      .filter((n) => geminiRank(n) !== -1);
+    return [...new Set(names)].sort((a, b) => geminiRank(b) - geminiRank(a));
+  } catch {
+    return [];
+  }
+}
 
 /**
- * Encontra cada peça do conjunto na fotografia gerada (Gemini Flash, oficial na Replicate) e aponta
- * o que lá aparece sem estar no conjunto. Devolve o texto da resposta (JSON), lido por parseDetection.
+ * Encontra cada peça do conjunto na fotografia gerada (Gemini Flash, oficial na Replicate), verifica se
+ * cada uma é fiel ao produto e aponta o que lá aparece sem estar no conjunto. Devolve o texto (JSON),
+ * lido por parseDetection.
  */
 export async function detectOutfitPieces(photo: string, references: string[], items: OutfitItem[], catalog: OutfitItem[] = []) {
   const refs = references.slice(0, 8);
   const images = await Promise.all([photo, ...refs].map(toReplicateInput));
   const input = { prompt: detectPrompt(items.slice(0, refs.length), catalog.slice(0, 60)), images, temperature: 0 };
+  const tried = new Set<string>();
+  let last: unknown = null;
   let out: unknown;
-  // A Replicate retira modelos antigos (410 Gone): tenta o mais recente e, se não existir, o seguinte.
-  for (const [i, model] of DETECT_MODELS.entries()) {
+  let searched = false;
+  let queue = [...new Set([...(detectModel ? [detectModel] : []), ...DETECT_MODELS])];
+  while (out === undefined) {
+    const model = queue.shift();
+    if (!model) {
+      if (searched) break;
+      searched = true;
+      queue = (await searchGeminiModels()).filter((m) => !tried.has(m));
+      continue;
+    }
+    tried.add(model);
     try {
       out = await predictOutput(`${API}/models/${model}/predictions`, { input });
-      break;
+      detectModel = model;
     } catch (e) {
-      if (i < DETECT_MODELS.length - 1 && isGone(e)) continue;
-      throw isGone(e) ? new Error("O modelo de deteção de peças deixou de estar disponível na Replicate.") : e;
+      if (!isGone(e) && !isRefused(e)) throw e;
+      last = e;
+      if (detectModel === model) detectModel = null;
     }
+  }
+  if (out === undefined) {
+    const why = last instanceof Error ? ` (${last.message})` : "";
+    throw new Error(`Nenhum modelo Gemini de deteção está disponível na Replicate${why}. Tentados: ${[...tried].join(", ")}.`);
   }
   // Os modelos de texto da Replicate devolvem o texto aos bocados (lista de strings).
   const text = Array.isArray(out) ? out.map(String).join("") : typeof out === "string" ? out : "";
