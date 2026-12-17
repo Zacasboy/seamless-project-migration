@@ -305,4 +305,21 @@ describe("BiRefNet na Replicate", () => {
     expect(await detectOutfitPieces("https://x.supabase.co/ia.png", ["https://x.supabase.co/a.png"], [{ title: "Casaco" }])).toBe("{}");
     expect(asked.filter((u) => u.includes("ai-gateway"))).toHaveLength(1);
   });
+
+  it("no plano grátis do AI Gateway, passa aos modelos incluídos nele (flash-lite)", async () => {
+    vi.stubEnv("AI_GATEWAY_API_KEY", "gw_test");
+    const models: string[] = [];
+    vi.stubGlobal("fetch", async (u: string, init?: RequestInit) => {
+      if (u.includes("ai-gateway")) {
+        const m = JSON.parse(init!.body as string).model as string;
+        models.push(m);
+        if (!m.endsWith("flash-lite")) return json({ error: { message: "Free tier users do not have access to this model." } }, 403);
+        return json({ choices: [{ message: { content: '{"pieces":[]}' } }] });
+      }
+      return json({}, 404);
+    });
+    const { detectOutfitPieces } = await import("./replicate");
+    expect(await detectOutfitPieces("https://x.supabase.co/ia.png", ["https://x.supabase.co/a.png"], [{ title: "Casaco" }])).toBe('{"pieces":[]}');
+    expect(models).toEqual(["google/gemini-3-flash", "google/gemini-3.5-flash", "google/gemini-2.5-flash", "google/gemini-2.5-flash-lite"]);
+  });
 });
