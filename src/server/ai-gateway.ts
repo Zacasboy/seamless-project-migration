@@ -5,7 +5,17 @@ import { readLimited, safeFetch } from "./safe-fetch";
 const URL_CHAT = "https://ai-gateway.vercel.sh/v1/chat/completions";
 
 /** Modelos de visão da Google no AI Gateway, do preferido para o de reserva. */
-export const GATEWAY_VISION_MODELS = ["google/gemini-3-flash", "google/gemini-3.5-flash", "google/gemini-2.5-flash"];
+export const GATEWAY_VISION_MODELS = [
+  "google/gemini-3-flash",
+  "google/gemini-3.5-flash",
+  "google/gemini-2.5-flash",
+  // Disponíveis no plano grátis do AI Gateway (sem crédito comprado).
+  "google/gemini-2.5-flash-lite",
+  "google/gemini-3.1-flash-lite",
+];
+
+/** 403 só deste modelo (ex.: «Free tier users do not have access to this model»): vale a pena tentar o seguinte. */
+export const modelOnlyRefusal = (message: string) => /access to this model|not available on (the )?free|model.*not (allowed|available)/i.test(message);
 
 export async function gatewayToken(): Promise<string | null> {
   const key = process.env["AI_GATEWAY_API_KEY"]?.trim();
