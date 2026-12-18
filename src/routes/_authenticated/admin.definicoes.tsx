@@ -170,15 +170,16 @@ function ThemePanel() {
         </div>
       </div>
       {saved.data && !saved.data.ready && (
-        <p
-          role="status"
-          className="mt-4 notice-warn px-4 py-3 text-sm"
-        >
+        <p role="status" className="mt-4 notice-warn px-4 py-3 text-sm">
           Para guardar o tema falta aplicar a atualização da base de dados
           supabase/migrations/20261116031500_store_settings.sql. Até lá a loja usa a Ficha técnica.
         </p>
       )}
-      <div role="radiogroup" aria-label="Tema da loja" className="mt-5 grid gap-4 md:grid-cols-3">
+      <div
+        role="radiogroup"
+        aria-label="Tema da loja"
+        className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4"
+      >
         {STORE_THEMES.map((t) => {
           const on = current === t.id;
           return (
@@ -220,6 +221,22 @@ function ThemePanel() {
           );
         })}
       </div>
+      <p className="mt-4 text-sm text-muted-foreground">
+        Pré-visualizar sem mudar a loja para os visitantes:{" "}
+        {STORE_THEMES.map((t, i) => (
+          <span key={t.id}>
+            {i > 0 && " · "}
+            <a
+              href={`/?tema=${t.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-4"
+            >
+              {t.name}
+            </a>
+          </span>
+        ))}
+      </p>
     </Panel>
   );
 }

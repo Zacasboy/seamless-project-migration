@@ -52,7 +52,12 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
       >
         Saltar para o conteúdo
       </a>
-      <header className="sticky top-0 z-30 border-b bg-card">
+      {/* Faixa de serviço: só aparece no tema editorial (ver .announce em styles.css). */}
+      <p className="announce bg-foreground px-4 py-1.5 text-center text-[10px] uppercase tracking-[0.12em] text-background">
+        Envio para Portugal e União Europeia
+        <span className="hidden sm:inline"> · Devolução em 14 dias</span>
+      </p>
+      <header className="site-header sticky top-0 z-30 border-b bg-card">
         <div className="mx-auto grid h-16 max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 md:px-10">
           <div>
             <button

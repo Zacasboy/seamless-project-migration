@@ -11,7 +11,6 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { trackView } from "@/lib/track";
-import { useQuery } from "@tanstack/react-query";
 
 import appCss from "../styles.css?url";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,7 +19,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { CookieBanner } from "@/components/CookieBanner";
 import { trackAnalyticsPage } from "@/lib/consent";
 import { SITE } from "@/lib/site";
-import { DEFAULT_THEME, storeThemeQuery } from "@/lib/theme";
+import { DEFAULT_THEME, storeThemeQuery, useStoreTheme } from "@/lib/theme";
 
 function NotFoundComponent() {
   return (
@@ -114,7 +113,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;500&family=Hanken+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=EB+Garamond:wght@400;500&family=Hanken+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Inter:wght@400;500;700&display=swap",
       },
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
@@ -134,9 +133,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 // Aplica o tema escolhido no painel a todas as páginas da loja.
 function StoreTheme({ children }: { children: ReactNode }) {
-  const { data } = useQuery(storeThemeQuery);
+  const theme = useStoreTheme();
   return (
-    <div data-theme={data ?? DEFAULT_THEME} className="store-theme min-h-screen">
+    <div data-theme={theme} className="store-theme min-h-screen">
       {children}
     </div>
   );
