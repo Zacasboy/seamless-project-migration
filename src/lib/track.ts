@@ -1,10 +1,12 @@
 import { supabase } from "@/integrations/supabase/client";
 import { attribute, deviceOf, type Attribution } from "@/lib/attribution";
 import { getVisitorCountry } from "@/lib/geo.functions";
+import { shouldSkipTracking } from "@/lib/track-filter";
 
 // Medição própria da loja, sem cookies nem dados pessoais: a visita tem um identificador aleatório
 // que só existe em memória enquanto a página está aberta (não fica guardado no dispositivo).
 // Por isso conta todos os visitantes, ao contrário do Google Analytics (só com consentimento).
+// Não conta a equipa (navegadores que já entraram no painel) nem robôs e navegadores automáticos.
 
 export type TrackEvent = "view" | "cart" | "checkout" | "order";
 
@@ -36,6 +38,7 @@ function current() {
 export function track(event: TrackEvent, data: { path?: string; productId?: string | null; value?: number } = {}) {
   if (typeof window === "undefined") return;
   try {
+    if (shouldSkipTracking()) return;
     const s = current();
     const landing = !s.landed && event === "view";
     if (landing) s.landed = true;

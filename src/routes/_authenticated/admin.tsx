@@ -6,6 +6,7 @@ import { useChecks } from "@/lib/admin-data";
 import { useCallback, useEffect, type ReactNode } from "react";
 import { MfaGate, readMfa } from "@/components/admin/MfaGate";
 import { useIdleLogout } from "@/lib/idle";
+import { markTeamBrowser } from "@/lib/track-filter";
 import { GlassMobileNav, GlassSidebar, useSidebarState } from "@/components/admin/glass/GlassSidebar";
 import { GlassSkeleton, PageTransition } from "@/components/admin/glass/Glass";
 import type { NavItem } from "@/components/admin/glass/nav";
@@ -30,6 +31,8 @@ function useAccess() {
         _user_id: u.user.id,
         _role: "admin",
       });
+      // Quem entra como administrador deixa de contar no Tráfego, neste navegador.
+      if (admin) markTeamBrowser();
       return { admin: !!admin, email: u.user.email ?? "", mfa: admin ? await readMfa() : null };
     },
   });
