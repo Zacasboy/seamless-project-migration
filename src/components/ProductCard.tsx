@@ -16,11 +16,16 @@ export function ProductCard({ p, eager }: { p: Product; eager?: boolean }) {
     const el = track.current;
     if (!el) return;
     const next = (n + photos.length) % photos.length;
-    el.scrollTo({ left: next * el.clientWidth, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    el.scrollTo({
+      left: next * el.clientWidth,
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
   };
   const sizes = p.size_options ?? [];
   const colors = p.color_options ?? [];
-  const detail = [p.garment_type, colors.length > 1 ? `${colors.length} cores` : colors[0]].filter(Boolean).join(" · ");
+  const detail = [p.garment_type, colors.length > 1 ? `${colors.length} cores` : colors[0]]
+    .filter(Boolean)
+    .join(" · ");
   const label = `${p.title}, ${euro(Number(p.price))}`;
 
   return (
@@ -35,7 +40,12 @@ export function ProductCard({ p, eager }: { p: Product; eager?: boolean }) {
           className="no-scrollbar flex aspect-[4/5] snap-x snap-mandatory overflow-x-auto overscroll-x-contain"
         >
           {photos.length === 0 ? (
-            <Link to="/produto/$slug" params={{ slug: p.slug }} className="block h-full w-full shrink-0" aria-label={label}>
+            <Link
+              to="/produto/$slug"
+              params={{ slug: p.slug }}
+              className="block h-full w-full shrink-0"
+              aria-label={label}
+            >
               <ProductImage product={p} className="h-full w-full" />
             </Link>
           ) : (
@@ -84,7 +94,11 @@ export function ProductCard({ p, eager }: { p: Product; eager?: boolean }) {
         )}
       </div>
       {photos.length > 1 && (
-        <div className="mt-2 flex justify-center gap-1.5" role="group" aria-label={`Fotografias de ${p.title}`}>
+        <div
+          className="mt-2 flex justify-center gap-1.5"
+          role="group"
+          aria-label={`Fotografias de ${p.title}`}
+        >
           {photos.slice(0, 8).map(({ src }, k) => (
             <button
               key={src}
@@ -95,20 +109,23 @@ export function ProductCard({ p, eager }: { p: Product; eager?: boolean }) {
               className="grid h-4 w-4 place-items-center"
             >
               <span
-                className={`block h-1.5 rounded-full transition-all duration-300 ${k === index ? "w-4 bg-foreground" : "w-1.5 bg-foreground/30"}`}
+                data-on={k === index}
+                className={`pcard-dot block h-1.5 rounded-full transition-all duration-300 ${k === index ? "w-4 bg-foreground" : "w-1.5 bg-foreground/30"}`}
               />
             </button>
           ))}
         </div>
       )}
       <Link to="/produto/$slug" params={{ slug: p.slug }} tabIndex={-1} className="mt-2 block">
-        <h3 className="font-sans text-[13px] font-medium uppercase leading-snug tracking-[0.08em] [text-wrap:pretty]">
+        <h3 className="pcard-title font-sans text-[13px] font-medium uppercase leading-snug tracking-[0.08em] [text-wrap:pretty]">
           {p.title}
         </h3>
-        <p className="num mt-1 text-sm">{euro(Number(p.price))}</p>
+        <p className="pcard-price num mt-1 text-sm">{euro(Number(p.price))}</p>
         {/* Linha de detalhe; ao passar o rato, os tamanhos (sem mudar a altura do cartão). */}
         <div className="relative mt-1 h-5 overflow-hidden text-xs text-muted-foreground">
-          <p className={`spec absolute inset-0 truncate transition-all duration-300 ${sizes.length ? "group-hover:-translate-y-full group-hover:opacity-0" : ""}`}>
+          <p
+            className={`spec absolute inset-0 truncate transition-all duration-300 ${sizes.length ? "group-hover:-translate-y-full group-hover:opacity-0" : ""}`}
+          >
             {detail || p.category}
           </p>
           {sizes.length > 0 && (

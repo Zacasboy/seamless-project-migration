@@ -214,6 +214,74 @@
   --logo-weight: 400;
 }
 
+
+/*
+ * editorial: papel branco e tinta preta. Fotografia a toda a largura, títulos de campanha
+ * condensados (Barlow Condensed), resto da interface em Inter fina e compacta.
+ * Sem sombras nem gradientes; separação por linhas finas. Cantos a 0, 4px só em botões e campos.
+ */
+[data-theme="editorial"] {
+  --radius: 0.25rem;
+
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --primary: #000000;
+  --primary-foreground: #ffffff;
+  --secondary: #f0efe7;
+  --secondary-foreground: #000000;
+  --muted: #f0efe7;
+  --muted-foreground: #4a4a4a;
+  --accent: #f0efe7;
+  --accent-foreground: #000000;
+  --brand-accent: #000000;
+  --brand-accent-foreground: #ffffff;
+  --gold: #000000;
+  --border: #e5e7eb;
+  --input: #333333;
+  --ring: #000000;
+
+  --plate: #f4f4f2;
+  --plate-label: #333333;
+  --pcard-bg: transparent;
+  --pcard-line: transparent;
+  --pcard-align: left;
+  --footer-bg: #ffffff;
+  --footer-fg: #000000;
+  --footer-muted: #4a4a4a;
+  --footer-line: #000000;
+
+  --theme-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --theme-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --theme-mono: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --campaign-font: "Barlow Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
+  --display-weight: 400;
+  --display-tracking: 0.01em;
+  --nav-font: var(--theme-sans);
+  --nav-transform: uppercase;
+  --nav-tracking: 0.06em;
+  --nav-size: 0.75rem;
+  --nav-weight: 500;
+  --spec-font: var(--theme-sans);
+  --spec-transform: none;
+  --spec-size: 0.75rem;
+  --spec-color: #4a4a4a;
+  --logo-font: var(--theme-sans);
+  --logo-weight: 700;
+
+  --chart-1: #000000;
+  --chart-2: #677284;
+  --chart-3: #cccccc;
+  --chart-4: #2f3440;
+  --chart-5: #dfccbe;
+
+  font-feature-settings: "cv11" on, "ss01" on;
+  letter-spacing: 0.01em;
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
@@ -338,6 +406,62 @@
   .site-footer .rule {
     border-color: var(--footer-line);
   }
+}
+
+
+/* Peças que só existem ou só mudam no tema editorial */
+.announce {
+  display: none;
+}
+[data-theme="editorial"] .announce {
+  display: block;
+}
+[data-theme="editorial"] .site-header {
+  border-bottom-color: #000000;
+}
+[data-theme="editorial"] .site-header nav {
+  border-top: 0;
+}
+[data-theme="editorial"] .logo {
+  letter-spacing: 0.32em;
+}
+[data-theme="editorial"] .pcard-title {
+  font-size: 12px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0.025em;
+}
+[data-theme="editorial"] .pcard-price {
+  font-size: 12px;
+  margin-top: 2px;
+}
+/* Paginação em barras finas em vez de pontos */
+[data-theme="editorial"] .pcard-dot {
+  height: 2px;
+  width: 1rem;
+  border-radius: 0;
+  background: #cccccc;
+}
+[data-theme="editorial"] .pcard-dot[data-on="true"] {
+  width: 1.75rem;
+  background: #000000;
+}
+[data-theme="editorial"] .section-title {
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+@media (min-width: 768px) {
+  [data-theme="editorial"] .section-title {
+    font-size: 1.875rem;
+    font-weight: 400;
+  }
+}
+@utility campaign-title {
+  font-family: var(--campaign-font, var(--theme-display));
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 0.88;
+  letter-spacing: 0.015em;
 }
 
 /* Faixas deslizantes (fotografias dos produtos): sem barra de deslocamento visível. */

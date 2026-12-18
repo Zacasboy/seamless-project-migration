@@ -6,6 +6,9 @@ import { listProducts, type Product } from "@/lib/products.functions";
 import { ProductImage } from "@/components/ProductImage";
 import { seo } from "@/lib/site";
 import { euro } from "@/lib/cart";
+import { useStoreTheme } from "@/lib/theme";
+import { storePhotos } from "@/lib/photos";
+import { ArrowRight } from "lucide-react";
 
 export const productsQuery = queryOptions({
   queryKey: ["products"],
@@ -23,7 +26,9 @@ export const Route = createFileRoute("/")({
     await Promise.all([
       context.queryClient.ensureQueryData(productsQuery),
       // Sem conjuntos (ou erro a lê-los), a página inicial mostra a secção antiga.
-      context.queryClient.ensureQueryData(outfitsQuery).catch(() => context.queryClient.setQueryData(outfitsQuery.queryKey, [])),
+      context.queryClient
+        .ensureQueryData(outfitsQuery)
+        .catch(() => context.queryClient.setQueryData(outfitsQuery.queryKey, [])),
     ]);
   },
   component: Home,
@@ -57,13 +62,18 @@ function Home() {
     .filter(({ cat }) => byCat(cat).length > 0)
     .sort((a, b) => Number(a.cat === "Coordenados") - Number(b.cat === "Coordenados"))
     .slice(0, 6);
+  const theme = useStoreTheme();
   return (
     <StoreLayout>
-      <Banner />
+      {theme === "editorial" ? (
+        <EditorialHero products={latest.length ? latest : data} />
+      ) : (
+        <Banner />
+      )}
 
       <section className="mx-auto max-w-[1440px] px-4 pt-14 md:px-10 md:pt-20">
         <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-foreground pb-3">
-          <h2 className="text-2xl md:text-3xl">Comprar por categoria</h2>
+          <h2 className="section-title text-2xl md:text-3xl">Comprar por categoria</h2>
           <p className="num text-xs text-muted-foreground">{data.length} artigos em catálogo</p>
         </div>
         <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6">
@@ -109,7 +119,7 @@ function Home() {
       {boards.length > 0 ? (
         <section className="mx-auto max-w-[1440px] px-4 pt-14 md:px-10 md:pt-20">
           <div className="flex items-baseline justify-between gap-4 border-b border-foreground pb-3">
-            <h2 className="text-2xl md:text-3xl">Conjuntos completos</h2>
+            <h2 className="section-title text-2xl md:text-3xl">Conjuntos completos</h2>
             <Link to="/conjuntos" className="text-sm underline-offset-4 hover:underline">
               Ver todos
             </Link>
@@ -117,7 +127,13 @@ function Home() {
           <div className="mt-6 grid gap-6 md:grid-cols-3">
             {boards.map((b) => (
               <div key={b.id}>
-                <OutfitBoard title={b.title} background={b.background} pieces={b.pieces} photo={approvedOutfitPhoto(b)} hotspots={!!approvedOutfitPhoto(b)} />
+                <OutfitBoard
+                  title={b.title}
+                  background={b.background}
+                  pieces={b.pieces}
+                  photo={approvedOutfitPhoto(b)}
+                  hotspots={!!approvedOutfitPhoto(b)}
+                />
                 <Link to="/conjuntos" hash={b.slug} className="mt-3 block text-lg hover:underline">
                   {b.title}
                 </Link>
@@ -206,6 +222,85 @@ function Banner() {
   );
 }
 
+// Campanha do tema editorial: fotografia a toda a largura, título condensado em baixo à esquerda.
+// Sem VITE_CAMPAIGN_IMAGE_URL, usa duas fotografias (com fundo) dos artigos mais recentes lado a lado.
+function EditorialHero({ products }: { products: Product[] }) {
+  const img = CAMPAIGN_IMAGE?.startsWith("https://") ? CAMPAIGN_IMAGE : "";
+  const pairs = img
+    ? []
+    : products
+        .map((p) => ({ p, photo: storePhotos(p).find((x) => !x.cutout) ?? storePhotos(p)[0] }))
+        .filter((x) => x.photo)
+        .slice(0, 2);
+  return (
+    <section
+      aria-labelledby="banner-titulo"
+      className="relative isolate overflow-hidden bg-[#2f3440] text-white"
+    >
+      <div className="relative min-h-[min(78svh,640px)] md:min-h-[min(82vh,760px)]">
+        {img ? (
+          <img
+            src={img}
+            alt="Campanha Pallessiani outono 2026"
+            fetchPriority="high"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : (
+          <div className={`absolute inset-0 grid ${pairs.length > 1 ? "grid-cols-2" : ""} gap-px`}>
+            {pairs.map(({ p, photo }, k) => (
+              <div
+                key={p.id}
+                className={`relative overflow-hidden ${photo!.cutout ? "bg-[#f0efe7]" : ""} ${k === 1 ? "hidden sm:block" : ""} ${pairs.length > 1 && k === 0 ? "col-span-2 sm:col-span-1" : ""}`}
+              >
+                <img
+                  src={photo!.src}
+                  alt=""
+                  fetchPriority={k === 0 ? "high" : "auto"}
+                  className={`absolute inset-0 h-full w-full ${photo!.cutout ? "object-contain p-[12%]" : "object-cover"}`}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+        {/* Escurece só a parte de baixo, onde fica o texto. */}
+        <div
+          aria-hidden
+          className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/60 via-black/20 to-transparent"
+        />
+        <div className="absolute inset-x-0 bottom-0 mx-auto max-w-[1440px] px-5 pb-10 md:px-10 md:pb-14">
+          <p className="text-[11px] uppercase tracking-[0.14em] opacity-85">Coleção outono 2026</p>
+          <h1
+            id="banner-titulo"
+            className="campaign-title mt-3 max-w-[12ch] text-[clamp(3.25rem,9vw,7rem)] text-white"
+          >
+            Feito para durar
+          </h1>
+          <p className="mt-4 max-w-[44ch] text-[15px] leading-relaxed opacity-90 md:text-lg">
+            Calçado, malhas e acessórios em pele, camurça e malha, com envio para Portugal e para a
+            União Europeia.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-4">
+            <Link
+              to="/loja"
+              className="inline-flex h-11 items-center rounded-[4px] border border-white bg-white px-6 text-xs font-medium uppercase tracking-[0.08em] text-black hover:bg-white/90"
+            >
+              Ver a coleção
+            </Link>
+            <Link
+              to="/loja"
+              search={{ categoria: "Calçado" }}
+              className="group inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.08em] text-white"
+            >
+              Ver calçado
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Section({
   title,
   items,
@@ -219,7 +314,7 @@ function Section({
   return (
     <section className="mx-auto max-w-[1440px] px-4 pt-20 md:px-10">
       <div className="mb-6 flex flex-wrap items-baseline justify-between gap-4 border-b border-foreground pb-3">
-        <h2 className="text-2xl md:text-3xl">{title}</h2>
+        <h2 className="section-title text-2xl md:text-3xl">{title}</h2>
         <Link
           to="/loja"
           search={link}
