@@ -104,22 +104,19 @@ function Overview() {
       </section>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard index={0} label="Vendas, 30 dias" value={euro(k.revenue30)} note="Encomendas não canceladas" />
+        <KpiCard label="Vendas, 30 dias" value={euro(k.revenue30)} note="Encomendas não canceladas" />
         <KpiCard
-          index={1}
           label="Encomendas, 30 dias"
           value={String(k.orders30)}
           note={`${k.pending} por confirmar`}
           to="/admin/encomendas"
         />
         <KpiCard
-          index={2}
           label="Valor médio"
           value={k.orders30 ? euro(k.avg30) : "sem dados"}
           note="Por encomenda"
         />
         <KpiCard
-          index={3}
           label="Visitas, 7 dias"
           value={String(k.views7)}
           note="Registadas pela loja"

@@ -21,16 +21,13 @@ export function KpiCard({
   note,
   to,
   tone,
-  index = 0,
 }: {
   label: string;
   value: string;
   note?: ReactNode;
   to?: string;
   tone?: "success" | "destructive" | "muted";
-  index?: number;
 }) {
-  const reduce = useReducedMotion();
   const body = (
     <>
       <span
@@ -52,20 +49,14 @@ export function KpiCard({
     </>
   );
   const cls = cn(surface({ depth: "glass", motion: "tilt" }), "relative block overflow-hidden");
-  return (
-    <motion.div
-      initial={reduce ? false : { opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, delay: index * 0.05, ease: [0.2, 0.8, 0.2, 1] }}
-    >
-      {to ? (
-        <Link to={to} className={cls}>
-          {body}
-        </Link>
-      ) : (
-        <div className={cls}>{body}</div>
-      )}
-    </motion.div>
+  // Sem animação de entrada própria: a página já entra com PageTransition, e uma
+  // segunda animação nos cartões dava a sensação de carregar duas vezes.
+  return to ? (
+    <Link to={to} className={cls}>
+      {body}
+    </Link>
+  ) : (
+    <div className={cls}>{body}</div>
   );
 }
 

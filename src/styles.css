@@ -368,7 +368,7 @@
   /* Superfícies: neutros quentes, quase pretos */
   --background: #0c0b0a;
   --foreground: #efeae4;
-  --card: rgb(255 255 255 / 0.045);
+  --card: rgb(255 255 255 / 0.06);
   --card-foreground: #efeae4;
   --popover: rgb(26 23 21 / 0.82);
   --popover-foreground: #efeae4;
@@ -424,9 +424,9 @@
   --sidebar-ring: #d9b39c;
 
   /* Tokens do vidro */
-  --glass-bg: rgb(255 255 255 / 0.05);
+  --glass-bg: rgb(255 255 255 / 0.07);
   --glass-bg-strong: rgb(28 25 23 / 0.72);
-  --glass-line: rgb(255 255 255 / 0.1);
+  --glass-line: rgb(255 255 255 / 0.12);
   --glass-highlight: rgb(255 255 255 / 0.14);
   --glass-blur: 18px;
   --glass-blur-strong: 28px;
@@ -452,10 +452,11 @@
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(60rem 40rem at 8% -10%, rgb(122 46 52 / 0.32), transparent 60%),
-    radial-gradient(50rem 36rem at 100% 110%, rgb(217 179 156 / 0.14), transparent 60%),
-    radial-gradient(40rem 30rem at 70% 20%, rgb(110 120 150 / 0.08), transparent 65%),
-    linear-gradient(180deg, #0f0d0c 0%, #0b0a09 100%);
+    radial-gradient(64rem 44rem at 6% -8%, rgb(140 48 58 / 0.5), transparent 62%),
+    radial-gradient(56rem 40rem at 102% 108%, rgb(217 179 156 / 0.24), transparent 62%),
+    radial-gradient(46rem 34rem at 72% 18%, rgb(74 96 128 / 0.22), transparent 66%),
+    radial-gradient(36rem 28rem at 30% 85%, rgb(96 52 86 / 0.2), transparent 70%),
+    linear-gradient(180deg, #110e0d 0%, #0a0908 100%);
 }
 
 @layer components {
@@ -503,7 +504,7 @@
       border-color 0.45s var(--ease-spatial);
   }
   .spatial-tilt:hover {
-    transform: perspective(900px) rotateX(3deg) translateY(-4px);
+    transform: perspective(900px) rotateX(3deg) translateY(-5px);
     box-shadow: var(--glass-shadow-lift);
     border-color: var(--glass-highlight);
   }

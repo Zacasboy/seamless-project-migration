@@ -122,7 +122,11 @@ function Shell({ email, onSignOut, onIdle }: { email: string; onSignOut: () => v
   const pending = snap.data?.orders.filter((o) => o.status === "pending").length ?? 0;
   const badge = (b?: NavItem["badge"]) => (b === "checks" ? failed : b === "orders" ? pending : 0);
   const { collapsed, toggle } = useSidebarState();
-  const path = useRouterState({ select: (st) => st.location.pathname });
+  // A animação de entrada segue a página que o <Outlet> mostra (state.matches), não o
+  // destino pendente (location): com location.pathname a página antiga voltava a montar
+  // e a animar antes de a nova aparecer, e cada mudança de secção parecia carregar duas
+  // vezes. Com matches, a chave muda no mesmo render que o Outlet: uma montagem só.
+  const path = useRouterState({ select: (st) => st.matches.at(-1)?.pathname ?? "" });
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
