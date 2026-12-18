@@ -2,6 +2,17 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { AdminHeader, Panel } from "@/components/admin/AdminHeader";
 import { HBars } from "@/components/admin/Charts";
+import { KpiCard, GlassSkeleton } from "@/components/admin/glass/Glass";
+import {
+  FunnelChart,
+  MeterList,
+  RingGauge,
+  SegmentedTabs,
+  SignalDot,
+  StatStrip,
+  TechLabel,
+} from "@/components/admin/glass/Tech";
+import { Activity, Gauge, MousePointerClick, TrendingUp, Users } from "lucide-react";
 import { StatusPill } from "@/components/StatusPill";
 import { OpportunitiesSection } from "@/components/admin/Opportunities";
 import { euro } from "@/lib/cart";
@@ -49,6 +60,24 @@ const TABS = [
   ["oportunidades", "Oportunidades"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
+const TAB_GROUPS: { group: string; keys: Tab[] }[] = [
+  { group: "Visão", keys: ["decisao", "oportunidades"] },
+  {
+    group: "Estratégico",
+    keys: [
+      "mercado",
+      "tendencias",
+      "contexto",
+      "pestel",
+      "swot",
+      "bcg",
+      "concorrencia",
+      "estrategico",
+    ],
+  },
+  { group: "Operacional", keys: ["segmentacao", "comportamento", "operacional"] },
+];
+const TAB_LABEL = Object.fromEntries(TABS) as Record<Tab, string>;
 
 const pc = (v: number | null | undefined) =>
   v == null || !Number.isFinite(v)
@@ -79,8 +108,13 @@ const Srcs = ({ list }: { list: readonly SourceKey[] }) =>
 
 function Decide({ children }: { children: ReactNode }) {
   return (
-    <div className="border-l-2 border-[var(--brand-accent)] bg-muted px-4 py-3 text-sm">
-      <b>Decisão:</b> {children}
+    <div className="glass relative flex flex-col gap-1 overflow-hidden rounded-[var(--radius)] py-3.5 pl-5 pr-4 text-sm">
+      <span
+        aria-hidden
+        className="absolute inset-y-3 left-0 w-[3px] rounded-r-full bg-brand shadow-[0_0_14px_var(--brand-accent)]"
+      />
+      <TechLabel className="text-brand">Decisão</TechLabel>
+      <p className="first-letter:uppercase">{children}</p>
     </div>
   );
 }
@@ -120,11 +154,7 @@ function Range({
 }
 
 const Big = ({ v, l, children }: { v: ReactNode; l: string; children?: ReactNode }) => (
-  <Panel className="flex flex-col gap-1">
-    <b className="num font-display text-2xl">{v}</b>
-    <span className="text-sm">{l}</span>
-    {children}
-  </Panel>
+  <KpiCard label={l} value={String(v)} note={children} />
 );
 
 function Page() {
@@ -152,19 +182,65 @@ function Page() {
         title="Business Intelligence"
         intro="Análises de marketing estratégico e operacional da Pallessiani, cada uma com uma decisão. Os números da loja vêm das encomendas, produtos, visitas e canais; o contexto de mercado tem fonte."
       />
-      <nav aria-label="Análises" className="flex flex-wrap gap-1.5">
-        {TABS.map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => go(k)}
-            aria-pressed={tab === k}
-            className={`rounded-sm border px-3 py-1.5 text-sm ${tab === k ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+      {d && beh && seg && camp ? (
+        <StatStrip
+          items={[
+            {
+              icon: Activity,
+              value: beh.sessions.toLocaleString("pt-PT"),
+              label: "Sessões, 60 dias",
+            },
+            {
+              icon: MousePointerClick,
+              value: pc(beh.sessions ? beh.funnel[4]!.v / beh.sessions : null),
+              label: "Conversão da loja",
+              tone:
+                beh.sessions < 100
+                  ? "none"
+                  : beh.funnel[4]!.v / beh.sessions >= 0.01
+                    ? "pass"
+                    : "fail",
+            },
+            {
+              icon: Users,
+              value: seg.customers.toLocaleString("pt-PT"),
+              label: `Clientes · ${seg.consent} com consentimento`,
+            },
+            {
+              icon: TrendingUp,
+              value:
+                camp.roas == null
+                  ? "—"
+                  : `${camp.roas.toLocaleString("pt-PT", { maximumFractionDigits: 1 })}×`,
+              label: `Retorno dos anúncios · ${camp.linked} contas`,
+              tone: camp.roas == null ? "none" : camp.roas >= 3 ? "pass" : "warn",
+            },
+            {
+              icon: Gauge,
+              value: `${s.bcgCut ?? 10}%`,
+              label: "Corte de quota da BCG",
+            },
+          ]}
+        />
+      ) : (
+        q.isLoading && (
+          <div className="flex flex-wrap gap-2" aria-hidden>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <GlassSkeleton key={i} className="h-[58px] w-[170px] rounded-2xl" />
+            ))}
+          </div>
+        )
+      )}
+      <SegmentedTabs
+        id="bi-tabs"
+        label="Análises"
+        value={tab}
+        onChange={go}
+        groups={TAB_GROUPS.map((g) => ({
+          group: g.group,
+          items: g.keys.map((k) => [k, TAB_LABEL[k]] as const),
+        }))}
+      />
       {where === "error" && (
         <p role="alert" className="text-sm text-destructive">
           Não foi possível ler as ponderações guardadas. As alterações ficam neste navegador até a
@@ -189,7 +265,17 @@ function Page() {
           de dados bi_settings.
         </p>
       )}
-      {q.isLoading && <p className="text-muted-foreground">A carregar dados da loja…</p>}
+      {q.isLoading && (
+        <div
+          className="grid gap-4 md:grid-cols-3"
+          aria-busy="true"
+          aria-label="A carregar dados da loja"
+        >
+          <GlassSkeleton className="h-40 md:col-span-2" />
+          <GlassSkeleton className="h-40" />
+          <GlassSkeleton className="h-56 md:col-span-3" />
+        </div>
+      )}
       {q.isError && (
         <p role="alert" className="text-destructive">
           {(q.error as Error).message}
@@ -297,92 +383,140 @@ function Decisao({
         : "Nenhuma conta de anúncios ligada; liga em Canais e anúncios para medir custo por venda.",
     },
   ];
+  const coverage = [
+    ["Matriz BCG (portefólio de categorias)", "bcg", enough],
+    ["Análise SWOT", "swot", true],
+    ["Matriz TOWS", "swot", true],
+    ["PESTEL", "pestel", true],
+    ["Tendências", "tendencias", true],
+    ["Campanhas", "operacional", camp.linked > 0],
+    ["Segmentação", "segmentacao", seg.customers > 0],
+    ["Comportamento", "comportamento", beh.sessions >= 100],
+    ["Concorrência", "concorrencia", true],
+    ["Mercado", "mercado", true],
+    ["Marketing estratégico", "estrategico", true],
+    ["Marketing operacional", "operacional", camp.linked > 0],
+    ["Componente etária", "contexto", true],
+    ["Componente política", "contexto", true],
+  ] as [string, Tab, boolean][];
+  const ready = coverage.filter(([, , ok]) => ok).length;
+  const STATUS: Record<Tone, string> = {
+    pass: "Agir",
+    fail: "Urgente",
+    warn: "Atenção",
+    info: "Orientação",
+    none: "Faltam dados",
+  };
+  const counts = ins.reduce<Record<Tone, number>>(
+    (m, i) => ({ ...m, [i.tone]: (m[i.tone] ?? 0) + 1 }),
+    { pass: 0, fail: 0, warn: 0, info: 0, none: 0 },
+  );
   return (
     <div className="flex flex-col gap-6">
-      <Panel>
-        <h2 className="text-2xl">Insights de decisão</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Uma decisão por análise, recalculada com os dados da loja e as tuas ponderações.
-        </p>
-        <div className="mt-4 divide-y">
-          {ins.map((i) => (
-            <div
-              key={i.a}
-              className="grid gap-2 py-3 sm:grid-cols-[180px_auto_minmax(0,1fr)] sm:items-start"
-            >
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <Panel className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <TechLabel>Sinais · {ins.length} análises</TechLabel>
+              <h2 className="mt-1 text-2xl">Insights de decisão</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Uma decisão por análise, recalculada com os dados da loja e as tuas ponderações.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(["fail", "warn", "pass", "info", "none"] as Tone[])
+                .filter((t) => counts[t])
+                .map((t) => (
+                  <span
+                    key={t}
+                    className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs"
+                  >
+                    <SignalDot tone={t} />
+                    <span className="num">{counts[t]}</span> {STATUS[t]}
+                  </span>
+                ))}
+            </div>
+          </div>
+          <div className="grid gap-2.5 md:grid-cols-2">
+            {ins.map((i) => (
               <button
+                key={i.a}
                 type="button"
                 onClick={() => go(i.tab)}
-                className="text-left font-semibold underline-offset-4 hover:underline"
+                className="spatial-lift group flex flex-col gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5 text-left"
               >
-                {i.a}
+                <span className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-medium">
+                    <SignalDot tone={i.tone} />
+                    {i.a}
+                  </span>
+                  <StatusPill tone={i.tone}>{STATUS[i.tone]}</StatusPill>
+                </span>
+                <span className="text-sm text-muted-foreground group-hover:text-foreground">
+                  {i.t}
+                </span>
               </button>
-              <StatusPill tone={i.tone}>
-                {
-                  {
-                    pass: "Agir",
-                    fail: "Urgente",
-                    warn: "Atenção",
-                    info: "Orientação",
-                    none: "Faltam dados",
-                  }[i.tone]
-                }
-              </StatusPill>
-              <p className="text-sm">{i.t}</p>
-            </div>
-          ))}
-        </div>
-      </Panel>
+            ))}
+          </div>
+        </Panel>
+        <Panel className="flex flex-col items-center gap-4 text-center">
+          <TechLabel>Cobertura das análises</TechLabel>
+          <RingGauge
+            value={ready / coverage.length}
+            size={132}
+            label={`${ready} de ${coverage.length} análises prontas`}
+            tone={ready === coverage.length ? "pass" : "info"}
+            center={
+              <span>
+                <b className="num block text-3xl leading-none">{ready}</b>
+                <span className="num text-xs text-muted-foreground">de {coverage.length}</span>
+              </span>
+            }
+          />
+          <ul className="w-full divide-y divide-white/[0.06] text-left text-sm">
+            {coverage.map(([l, t, ok]) => (
+              <li key={l}>
+                <button
+                  type="button"
+                  onClick={() => go(t)}
+                  className="flex w-full items-center justify-between gap-3 py-1.5 hover:text-brand"
+                  title={ok ? "Pronta" : "Precisa de mais dados"}
+                >
+                  <span className="truncate">{l}</span>
+                  <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                    <SignalDot tone={ok ? "pass" : "warn"} />
+                    {ok ? "Pronta" : "Mais dados"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
       <Panel>
-        <h2 className="text-2xl">Três prioridades estratégicas</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Vêm da matriz TOWS e mudam com os pesos da SWOT.
-        </p>
-        <div className="mt-3 grid gap-4 md:grid-cols-3">
-          {tows.map((t) => (
-            <div key={t.id}>
-              <div className="flex items-center gap-2">
+        <TechLabel>Matriz TOWS · pesos da SWOT</TechLabel>
+        <h2 className="mt-1 text-2xl">Três prioridades estratégicas</h2>
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          {tows.map((t, i) => (
+            <div
+              key={t.id}
+              className="spatial-tilt relative flex flex-col gap-2 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.03] p-4"
+            >
+              <span
+                aria-hidden
+                className="num pointer-events-none absolute -right-1 -top-3 font-display text-6xl text-white/[0.05]"
+              >
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <div className="flex items-center justify-between gap-2">
                 <StatusPill tone="info">{t.q}</StatusPill>
-                <span className="num text-xs text-muted-foreground">Prioridade {t.score}</span>
+                <TechLabel>Prioridade {t.score}</TechLabel>
               </div>
-              <b className="mt-1 block">{t.t}</b>
-              <p className="text-sm">{t.d}</p>
-            </div>
-          ))}
-        </div>
-      </Panel>
-      <Panel>
-        <h2 className="text-2xl">Cobertura das análises</h2>
-        <div className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-          {(
-            [
-              ["Matriz BCG (portefólio de categorias)", "bcg", enough],
-              ["Análise SWOT", "swot", true],
-              ["Matriz TOWS", "swot", true],
-              ["PESTEL", "pestel", true],
-              ["Tendências", "tendencias", true],
-              ["Campanhas", "operacional", camp.linked > 0],
-              ["Segmentação", "segmentacao", seg.customers > 0],
-              ["Comportamento", "comportamento", beh.sessions >= 100],
-              ["Concorrência", "concorrencia", true],
-              ["Mercado", "mercado", true],
-              ["Marketing estratégico", "estrategico", true],
-              ["Marketing operacional", "operacional", camp.linked > 0],
-              ["Componente etária", "contexto", true],
-              ["Componente política", "contexto", true],
-            ] as [string, Tab, boolean][]
-          ).map(([l, t, ok]) => (
-            <div key={l} className="flex items-center justify-between gap-3 border-b py-1.5">
-              <button
-                type="button"
-                onClick={() => go(t)}
-                className="text-left underline-offset-4 hover:underline"
-              >
-                {l}
-              </button>
-              <StatusPill tone={ok ? "pass" : "warn"}>
-                {ok ? "Pronta" : "Precisa de mais dados"}
-              </StatusPill>
+              <div className="h-1 overflow-hidden rounded-full bg-white/[0.06]">
+                <div className="h-full rounded-full bg-brand" style={{ width: `${t.score}%` }} />
+              </div>
+              <b className="block">{t.t}</b>
+              <p className="text-sm text-muted-foreground">{t.d}</p>
             </div>
           ))}
         </div>
@@ -1003,32 +1137,35 @@ function Comportamento({ beh }: { beh: Beh }) {
           : "ainda sem visitas registadas nos últimos 60 dias."}
       </Decide>
       <Panel>
-        <h2 className="text-xl">Funil de compra, 60 dias</h2>
-        <div className="mt-3">
-          <HBars items={steps.map((x) => ({ label: x.label, value: x.v }))} />
+        <TechLabel>Funil · 60 dias</TechLabel>
+        <h2 className="mt-1 text-xl">Funil de compra</h2>
+        <div className="mt-4">
+          <FunnelChart steps={steps} />
         </div>
       </Panel>
       <div className="grid gap-4 md:grid-cols-2">
         <Panel>
-          <h2 className="text-xl">Sessões por dispositivo</h2>
-          <div className="mt-3">
-            <HBars
+          <TechLabel>Dispositivo</TechLabel>
+          <h2 className="mt-1 text-xl">Sessões por dispositivo</h2>
+          <div className="mt-4">
+            <MeterList
               items={beh.devices.map((x) => ({
                 label: x.k,
                 value: x.n,
-                text: `${x.n} · ${pc(x.rate)} compram`,
+                note: `${pc(x.rate)} compram`,
               }))}
             />
           </div>
         </Panel>
         <Panel>
-          <h2 className="text-xl">Sessões por canal</h2>
-          <div className="mt-3">
-            <HBars
+          <TechLabel>Origem</TechLabel>
+          <h2 className="mt-1 text-xl">Sessões por canal</h2>
+          <div className="mt-4">
+            <MeterList
               items={beh.channels.map((x) => ({
                 label: label(x.k),
                 value: x.n,
-                text: `${x.n} · ${pc(x.rate)} compram`,
+                note: `${pc(x.rate)} compram`,
               }))}
             />
           </div>
@@ -1106,8 +1243,8 @@ function Estrategico({ s }: { s: BiSettings }) {
   ];
   return (
     <div className="flex flex-col gap-6">
-      <Panel className="bg-foreground text-background">
-        <p className="text-xs uppercase tracking-[0.2em] opacity-70">Posicionamento</p>
+      <Panel className="relative overflow-hidden bg-gradient-to-br from-[var(--brand-accent)]/15 via-transparent to-transparent">
+        <TechLabel className="text-brand">Posicionamento</TechLabel>
         <p className="mt-2 font-display text-2xl">
           Para quem tem {span} anos e quer vestir bem sem pensar muito, a Pallessiani escolhe
           conjuntos clássicos completos, prontos a comprar de uma vez.

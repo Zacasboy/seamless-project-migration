@@ -764,3 +764,22 @@
 .admin-glass .rounded-sm.bg-card {
   border-radius: var(--radius);
 }
+
+/* Tabelas técnicas do painel (BI, campanhas): cabeçalho monoespaçado, linhas finas. */
+.admin-glass table thead {
+  background: rgb(255 255 255 / 0.03);
+}
+.admin-glass table thead th {
+  font-family: var(--theme-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.admin-glass table tbody tr {
+  transition: background-color 0.2s;
+}
+.admin-glass table tbody tr:hover {
+  background: rgb(255 255 255 / 0.035);
+}
