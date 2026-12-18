@@ -1,4 +1,5 @@
 import { MfaDevices } from "@/components/admin/MfaDevices";
+import { UnusedImagesPanel } from "@/components/admin/UnusedImagesPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -73,6 +74,7 @@ function Page() {
       <AdminHeader title="Definições" intro="Aspeto da loja e estado da configuração." />
       <ThemePanel />
       <MfaDevices />
+      <UnusedImagesPanel />
       <Panel className="p-0">
         <ul className="divide-y">
           {rows.map((r) => (

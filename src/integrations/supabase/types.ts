@@ -364,6 +364,10 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       has_role: { Args: { _user_id: string; _role: AppRole }; Returns: boolean };
+      unused_storage_objects: {
+        Args: { p_bucket: string; p_min_age?: string };
+        Returns: { name: string; size: number; created_at: string }[];
+      };
       owner_exists: { Args: never; Returns: boolean };
       place_order: {
         Args: { _items: Json; _shipping: Json; _notes?: string | null };
