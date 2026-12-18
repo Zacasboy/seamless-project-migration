@@ -115,7 +115,7 @@ function Readiness({ ready }: { ready: Overview["ready"] }) {
   if (ready.apiKey && ready.serviceRole) return null;
   const missing = [!ready.apiKey && "ANTHROPIC_API_KEY", !ready.serviceRole && "SUPABASE_SERVICE_ROLE_KEY"].filter(Boolean);
   return (
-    <div role="status" className="rounded-sm border border-[#E9D3AE] bg-[#FBF1E1] px-4 py-3 text-sm text-[#5A3A08]">
+    <div role="status" className="rounded-sm notice-warn px-4 py-3 text-sm">
       <b>Os agentes de IA estão à espera.</b> Falta definir na Vercel (Production, Sensitive): {missing.join(" e ")}. Depois faça
       redeploy. As rotinas automáticas não precisam da chave da Anthropic.
     </div>

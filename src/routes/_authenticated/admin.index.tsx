@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AdminHeader, Panel } from "@/components/admin/AdminHeader";
+import { GlassSkeleton, KpiCard } from "@/components/admin/glass/Glass";
 import { HBars, LineChart } from "@/components/admin/Charts";
 import { StatusPill } from "@/components/StatusPill";
 import { computeKpis, useChecks, type CheckState } from "@/lib/admin-data";
@@ -16,11 +17,11 @@ function Overview() {
   if (snap.isLoading)
     return (
       <div className="space-y-4" aria-busy="true" aria-label="A carregar a visão geral">
-        <div className="h-10 w-72 animate-pulse bg-muted" />
-        <div className="h-64 animate-pulse bg-muted" />
+        <GlassSkeleton className="h-10 w-72" />
+        <GlassSkeleton className="h-64" />
         <div className="grid gap-4 sm:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-24 animate-pulse bg-muted" />
+            <GlassSkeleton key={i} className="h-28" />
           ))}
         </div>
       </div>
@@ -44,7 +45,7 @@ function Overview() {
         intro="Cada verificação compara os dados da loja com um limiar. O que falha aparece primeiro."
       />
 
-      <section className="overflow-hidden rounded border bg-card">
+      <section className="glass-panel overflow-hidden rounded-[var(--radius)] border bg-card">
         <div className="grid grid-cols-3 border-b md:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(90px,0.45fr))]">
           <div className="col-span-3 border-b p-5 md:col-span-1 md:border-b-0">
             <h2 className="text-2xl">Verificação de hoje</h2>
@@ -103,19 +104,22 @@ function Overview() {
       </section>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi label="Vendas, 30 dias" value={euro(k.revenue30)} note="Encomendas não canceladas" />
-        <Kpi
+        <KpiCard index={0} label="Vendas, 30 dias" value={euro(k.revenue30)} note="Encomendas não canceladas" />
+        <KpiCard
+          index={1}
           label="Encomendas, 30 dias"
           value={String(k.orders30)}
           note={`${k.pending} por confirmar`}
           to="/admin/encomendas"
         />
-        <Kpi
+        <KpiCard
+          index={2}
           label="Valor médio"
           value={k.orders30 ? euro(k.avg30) : "sem dados"}
           note="Por encomenda"
         />
-        <Kpi
+        <KpiCard
+          index={3}
           label="Visitas, 7 dias"
           value={String(k.views7)}
           note="Registadas pela loja"
@@ -159,32 +163,5 @@ function Overview() {
         </Panel>
       </div>
     </>
-  );
-}
-
-function Kpi({
-  label,
-  value,
-  note,
-  to,
-}: {
-  label: string;
-  value: string;
-  note: string;
-  to?: string;
-}) {
-  const body = (
-    <>
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="num mt-1 font-display text-3xl">{value}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{note}</p>
-    </>
-  );
-  return to ? (
-    <Link to={to} className="rounded border bg-card p-5 hover:border-primary">
-      {body}
-    </Link>
-  ) : (
-    <div className="rounded border bg-card p-5">{body}</div>
   );
 }

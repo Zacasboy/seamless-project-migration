@@ -122,7 +122,7 @@ function Page() {
                           {i > 0 && <span className="ml-2 text-muted-foreground">{pct(prev ? x.n / prev : 0)} do passo anterior</span>}
                         </span>
                       </div>
-                      <div className="mt-1 h-2 bg-[#e8e4de]">
+                      <div className="mt-1 h-2 bg-muted">
                         <div className="h-full" style={{ width: `${f[0]!.n ? (x.n / f[0]!.n) * 100 : 0}%`, background: FUNNEL_COLORS[i] }} />
                       </div>
                     </li>
