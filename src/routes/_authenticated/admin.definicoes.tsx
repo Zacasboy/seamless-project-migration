@@ -172,7 +172,7 @@ function ThemePanel() {
       {saved.data && !saved.data.ready && (
         <p
           role="status"
-          className="mt-4 border border-[#E9D3AE] bg-[#FBF1E1] px-4 py-3 text-sm text-[#5A3A08]"
+          className="mt-4 notice-warn px-4 py-3 text-sm"
         >
           Para guardar o tema falta aplicar a atualização da base de dados
           supabase/migrations/20261116031500_store_settings.sql. Até lá a loja usa a Ficha técnica.
