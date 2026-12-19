@@ -500,6 +500,15 @@ export const refreshFromSupplier = createServerFn({ method: "POST" })
     return { images: p.images.slice(0, 30), title: p.title, summary };
   });
 
+// Botão «Sincronizar Meta Ads» em Canais e anúncios.
+export const syncMetaAdsNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { syncMetaAds } = await import("@/server/meta-ads");
+    return syncMetaAds(context.supabase);
+  });
+
 // Atualiza os portes (envio para Portugal) de todos os produtos importados por API, ou de um só.
 // Serve para preencher os produtos importados antes de a importação guardar portes.
 export const refreshSupplierShipping = createServerFn({ method: "POST" })
