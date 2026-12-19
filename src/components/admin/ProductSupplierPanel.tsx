@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { safeHref } from "@/lib/utils";
 import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -26,6 +27,7 @@ export function ProductSupplierPanel({ row, setRow }: { row: Row; setRow: (r: Ro
       setImages(r.images);
       toast.success(r.summary);
       void qc.invalidateQueries({ queryKey: ["admin", "products"] });
+      void qc.invalidateQueries({ queryKey: ["admin", "product-supplier", id] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -54,7 +56,7 @@ export function ProductSupplierPanel({ row, setRow }: { row: Row; setRow: (r: Ro
         <div className="flex gap-2">
           {s.url && (
             <Button asChild size="sm" variant="outline">
-              <a href={s.url} target="_blank" rel="noopener noreferrer">
+              <a href={safeHref(s.url)} target="_blank" rel="noopener noreferrer">
                 Abrir no fornecedor <ExternalLink className="ml-1 h-3.5 w-3.5" />
               </a>
             </Button>
@@ -64,9 +66,27 @@ export function ProductSupplierPanel({ row, setRow }: { row: Row; setRow: (r: Ro
           </Button>
         </div>
       </div>
+      {s.shipping !== undefined && (
+        <p className="num text-xs">
+          <span className="text-muted-foreground">Envio para Portugal: </span>
+          {!s.shipping.checkedAt
+            ? "por consultar («Recarregar do fornecedor» ou «Atualizar portes» em Importar)"
+            : s.shipping.cost === null
+              ? "o fornecedor não indicou envio para Portugal"
+              : `${s.shipping.cost === 0 ? "grátis" : `${Number(s.shipping.cost).toFixed(2)} ${s.shipping.currency ?? ""}`}${
+                  s.shipping.method ? ` · ${s.shipping.method}` : ""
+                }${s.shipping.daysMax ? ` · até ${s.shipping.daysMax} dias` : ""}`}
+          {s.supplierCost !== null && s.shipping.cost !== null && s.shipping.currency === s.supplierCurrency && (
+            <span className="text-muted-foreground">
+              {" "}
+              · custo com portes {(Number(s.supplierCost) + Number(s.shipping.cost)).toFixed(2)} {s.supplierCurrency}
+            </span>
+          )}
+        </p>
+      )}
       {s.url && (
         <p className="break-all text-xs">
-          <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+          <a href={safeHref(s.url)} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
             {s.url}
           </a>
         </p>

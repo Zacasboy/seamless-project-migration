@@ -8,6 +8,7 @@ import {
   allPages,
   byChannel,
   campaigns,
+  countries,
   daily,
   devices,
   exitPages,
@@ -17,7 +18,7 @@ import {
   summarize,
   topProducts,
 } from "@/lib/traffic";
-import { num, pct, PERIODS, useTraffic, type Period } from "@/lib/traffic-data";
+import { countryName, num, pct, PERIODS, useTraffic, type Period } from "@/lib/traffic-data";
 
 export const Route = createFileRoute("/_authenticated/admin/trafego")({ component: Page });
 
@@ -121,7 +122,7 @@ function Page() {
                           {i > 0 && <span className="ml-2 text-muted-foreground">{pct(prev ? x.n / prev : 0)} do passo anterior</span>}
                         </span>
                       </div>
-                      <div className="mt-1 h-2 bg-[#e8e4de]">
+                      <div className="mt-1 h-2 bg-muted">
                         <div className="h-full" style={{ width: `${f[0]!.n ? (x.n / f[0]!.n) * 100 : 0}%`, background: FUNNEL_COLORS[i] }} />
                       </div>
                     </li>
@@ -192,6 +193,12 @@ function Page() {
               </ol>
             </Panel>
             <List title="Dispositivos" rows={devices(s).map(([d, n]) => [DEVICE_LABEL[d] ?? d, n] as [string, number])} total={s.length} />
+            <List
+              title="Países"
+              hint="De onde vêm as visitas (só o país, sem cidade nem distrito)."
+              rows={countries(s).map(([c, n]) => [countryName(c), n] as [string, number])}
+              total={s.length}
+            />
           </div>
 
           <Panel>

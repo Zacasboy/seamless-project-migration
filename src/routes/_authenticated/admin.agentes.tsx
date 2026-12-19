@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { safeHref } from "@/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -114,7 +115,7 @@ function Readiness({ ready }: { ready: Overview["ready"] }) {
   if (ready.apiKey && ready.serviceRole) return null;
   const missing = [!ready.apiKey && "ANTHROPIC_API_KEY", !ready.serviceRole && "SUPABASE_SERVICE_ROLE_KEY"].filter(Boolean);
   return (
-    <div role="status" className="rounded-sm border border-[#E9D3AE] bg-[#FBF1E1] px-4 py-3 text-sm text-[#5A3A08]">
+    <div role="status" className="rounded-sm notice-warn px-4 py-3 text-sm">
       <b>Os agentes de IA estão à espera.</b> Falta definir na Vercel (Production, Sensitive): {missing.join(" e ")}. Depois faça
       redeploy. As rotinas automáticas não precisam da chave da Anthropic.
     </div>
@@ -505,7 +506,7 @@ function RunDetail({ id, onClose }: { id: string; onClose: () => void }) {
               <ul className="mt-2 space-y-1">
                 {sources.map((s) => (
                   <li key={s.url}>
-                    <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-4 break-words">
+                    <a href={safeHref(s.url)} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-4 break-words">
                       {s.title}
                     </a>
                   </li>

@@ -78,6 +78,8 @@ export function cleanTitle(raw: string) {
 
 const SUPPLIER_JUNK = [
   /\b[\w ]{0,20}mod=ckeditor\b/gi, // restos do editor da AliExpress
+  /\bmodname=\S*/gi, // parâmetros do módulo de imagens da AliExpress (modname=images&cols=1&colspace=10…), também traduzidos
+  /\b(?:cols|colspace|rowspace|align|alinhamento)=\S*/gi,
   /\bdata-[\w-]+=("[^"]*"|\S+)/gi,
   /https?:\/\/\S+/gi,
   /\bwww\.\S+/gi,
@@ -104,7 +106,11 @@ export function cleanDescription(raw: string) {
   d = d.replace(/[ \t]{2,}/g, " ");
   // Ficha técnica colada num parágrafo ("Material: X Color: Y Size: Z") → uma linha por campo conhecido.
   const keys = d.match(SPEC_KEY) ?? [];
-  if (keys.length >= 2) d = d.replace(SPEC_KEY, (m) => `\n${m.trimStart()}`);
+  // Só quebra antes do campo quando é o início do nome: "Tipo de padrão:" fica inteiro (não parte em "Tipo de" + "padrão:").
+  if (keys.length >= 2)
+    d = d.replace(SPEC_KEY, (m, offset: number, all: string) =>
+      /\b(?:de|do|da|dos|das|of|del|the)\s*$/i.test(all.slice(Math.max(0, offset - 8), offset)) ? m : `\n${m.trimStart()}`,
+    );
   return d
     .split("\n")
     .map((l) => l.replace(/^[\s,;:.\-–—]+/, "").trim())

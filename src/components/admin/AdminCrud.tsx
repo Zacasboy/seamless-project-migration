@@ -529,7 +529,7 @@ function GalleryInput({
                 className={`aspect-square w-full bg-muted object-cover ${i === 0 ? "outline outline-2 outline-[var(--brand-accent)]" : ""}`}
               />
               {i === 0 && (
-                <span className="absolute left-1 top-1 bg-[var(--brand-accent)] px-1 text-[10px] text-white">Principal</span>
+                <span className="absolute left-1 top-1 bg-brand px-1 text-[10px] text-brand-foreground">Principal</span>
               )}
               {!readOnly && (
                 <div className="mt-1 flex flex-col gap-0.5 text-[11px]">

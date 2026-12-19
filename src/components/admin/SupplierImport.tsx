@@ -11,6 +11,7 @@ import {
   getSupplierStatus,
   importSupplierProduct,
   previewSupplierProduct,
+  refreshSupplierShipping,
   startAliExpressAuth,
   syncSuppliersNow,
   testSupplierConnection,
@@ -54,6 +55,28 @@ export function SupplierConnections() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
+  const shipping = useMutation({
+    mutationFn: (onlyMissing: boolean = false) => refreshSupplierShipping({ data: { onlyMissing } }),
+    onSuccess: (r) => {
+      const parts = [
+        `${r.updated} com portes`,
+        r.noShipping ? `${r.noShipping} sem envio para Portugal` : "",
+        r.unsupported ? `${r.unsupported} sem consulta de portes (ex.: Printful)` : "",
+        r.skipped ? `${r.skipped} por fazer (carregue de novo)` : "",
+      ].filter(Boolean);
+      if (r.failed || r.skipped)
+        toast.warning(
+          `Portes: ${parts.join(", ")}${r.failed ? `; ${r.failed} falharam. ${r.errors.join(" · ")}` : "."}`,
+          {
+            duration: 20_000,
+            action: { label: "Repetir os que faltam", onClick: () => shipping.mutate(true) },
+          },
+        );
+      else toast.success(`Portes atualizados: ${parts.join(", ")}.`);
+      void qc.invalidateQueries({ queryKey: ["admin"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const connectAe = useMutation({
     mutationFn: () => startAliExpressAuth(),
     onSuccess: ({ url }) => window.location.assign(url),
@@ -89,9 +112,19 @@ export function SupplierConnections() {
             encomenda e sincronizado periodicamente. As chaves ficam só no servidor.
           </p>
         </div>
-        <Button variant="outline" onClick={() => sync.mutate()} disabled={sync.isPending}>
-          {sync.isPending ? "A sincronizar…" : "Sincronizar stock agora"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => sync.mutate()} disabled={sync.isPending}>
+            {sync.isPending ? "A sincronizar…" : "Sincronizar stock agora"}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => shipping.mutate(false)}
+            disabled={shipping.isPending}
+            title="Consulta no fornecedor o envio para Portugal de cada produto importado"
+          >
+            {shipping.isPending ? "A consultar portes…" : "Atualizar portes"}
+          </Button>
+        </div>
       </div>
       {status.isError ? (
         <p role="alert" className="p-5 text-sm text-destructive">
@@ -231,7 +264,12 @@ export function SupplierLinkImport() {
   const foreign = preview && preview.currency !== "EUR";
   const costs = preview?.variants.map((v) => v.cost).filter((c): c is number => c !== null) ?? [];
   const costEur = costs.length ? Math.max(...costs) * form.fxRate : null;
-  const margin = costEur && form.price ? ((form.price - costEur) / form.price) * 100 : null;
+  // Portes para Portugal em EUR: na moeda do fornecedor usa o mesmo câmbio do produto.
+  const ship = preview?.shipping ?? null;
+  const shipEur =
+    !ship ? null : ship.currency === "EUR" ? ship.cost : ship.currency === preview?.currency ? ship.cost * form.fxRate : null;
+  const totalCost = costEur !== null ? costEur + (shipEur ?? 0) : null;
+  const margin = totalCost && form.price ? ((form.price - totalCost) / form.price) * 100 : null;
   const canSave =
     !!preview &&
     form.title.trim().length >= 2 &&
@@ -362,10 +400,10 @@ export function SupplierLinkImport() {
                   onChange={(e) => setForm({ ...form, price: Number(e.target.value) || 0 })}
                   className="num mt-1 h-10 w-full border bg-card px-3 text-sm"
                 />
-                {costEur !== null && form.fxRate > 0 && (
+                {totalCost !== null && form.fxRate > 0 && (
                   <button
                     type="button"
-                    onClick={() => setForm({ ...form, price: withMarkup(costEur, form.markup) })}
+                    onClick={() => setForm({ ...form, price: withMarkup(totalCost, form.markup) })}
                     className="mt-1 text-xs underline underline-offset-4"
                   >
                     Calcular com margem de {form.markup} %
@@ -373,8 +411,13 @@ export function SupplierLinkImport() {
                 )}
                 <p className="num mt-1 text-xs text-muted-foreground">
                   {costEur !== null && form.fxRate
-                    ? `Custo ${euro(costEur)}${margin !== null ? ` · margem ${margin.toFixed(0)} %` : ""}`
+                    ? `Custo ${euro(costEur)}${shipEur !== null ? ` + portes ${euro(shipEur)} = ${euro(costEur + shipEur)}` : ""}${margin !== null ? ` · margem ${margin.toFixed(0)} %` : ""}`
                     : "Sem custo indicado pelo fornecedor"}
+                </p>
+                <p className="num mt-1 text-xs text-muted-foreground">
+                  {ship
+                    ? `Envio para Portugal: ${ship.cost === 0 ? "grátis" : shipEur !== null && form.fxRate ? euro(shipEur) : `${ship.cost.toFixed(2)} ${ship.currency}`}${ship.method ? ` · ${ship.method}` : ""}${ship.daysMax ? ` · ${ship.daysMin && ship.daysMin !== ship.daysMax ? `${ship.daysMin}–` : ""}${ship.daysMax} dias` : ""}`
+                    : (preview.shippingNote ?? "Portes não indicados pelo fornecedor.")}
                 </p>
               </div>
             </div>
@@ -431,7 +474,7 @@ function ImagePicker({
               className={`aspect-square w-full bg-muted object-cover ${i === 0 ? "outline outline-2 outline-[var(--brand-accent)]" : ""}`}
             />
             {i === 0 && (
-              <span className="absolute left-1 top-1 bg-[var(--brand-accent)] px-1.5 py-0.5 text-[11px] text-white">Principal</span>
+              <span className="absolute left-1 top-1 bg-brand px-1.5 py-0.5 text-[11px] text-brand-foreground">Principal</span>
             )}
             <div className="absolute inset-x-1 bottom-1 flex gap-1">
               {i > 0 && (

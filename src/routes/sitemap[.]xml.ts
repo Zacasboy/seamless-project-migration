@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { publicClient } from "@/lib/products.functions";
 import { SITE } from "@/lib/site";
 
-const STATIC = ["/", "/loja", "/contacto", "/termos", "/privacidade"];
+const STATIC = ["/", "/loja", "/conjuntos", "/contacto", "/termos", "/privacidade"];
 import { CATEGORY_NAMES } from "@/lib/taxonomy";
 
 const CATS = CATEGORY_NAMES;
@@ -20,12 +20,15 @@ export const Route = createFileRoute("/sitemap.xml")({
         const base = SITE.url || new URL(request.url).origin;
         const { data } = await publicClient()
           .from("products")
-          .select("slug,created_at")
+          .select("slug,created_at,category")
           .eq("published", true)
           .limit(5000);
         const urls = [
           ...STATIC.map((p) => ({ loc: base + p })),
-          ...CATS.map((c) => ({ loc: `${base}/loja?categoria=${encodeURIComponent(c)}` })),
+          // Só categorias com artigos publicados (as vazias davam páginas sem conteúdo).
+          ...CATS.filter((c) => (data ?? []).some((p) => p.category === c)).map((c) => ({
+            loc: `${base}/loja?categoria=${encodeURIComponent(c)}`,
+          })),
           ...(data ?? []).map((p) => ({
             loc: `${base}/produto/${encodeURIComponent(p.slug)}`,
             lastmod: p.created_at.slice(0, 10),

@@ -27,6 +27,8 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-gold: var(--gold);
+  --color-brand: var(--brand-accent);
+  --color-brand-foreground: var(--brand-accent-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-sidebar-muted: var(--sidebar-muted);
@@ -82,6 +84,7 @@
   --warning: #8a5a12;
   --destructive: #a12a2a;
   --destructive-foreground: #ffffff;
+  --brand-accent-foreground: #ffffff;
   --border: #d9d9d6;
   --input: #c4c4c0;
   --ring: #5b1f24;
@@ -112,6 +115,18 @@
   --spec-color: var(--muted-foreground);
   --logo-font: var(--theme-sans);
   --logo-weight: 600;
+
+  --pill-pass-bg: #e3ede5;
+  --pill-pass-fg: #2f5a3d;
+  --pill-fail-bg: #f4e1df;
+  --pill-fail-fg: #8e2626;
+  --pill-warn-bg: #f3e7d2;
+  --pill-warn-fg: #7a4f0e;
+  --pill-none-bg: #ece6e1;
+  --pill-none-fg: #5e524c;
+  --notice-bg: #fbf1e1;
+  --notice-fg: #5a3a08;
+  --notice-line: #e9d3ae;
 
   --chart-1: #5b1f24;
   --chart-2: #8c8f91;
@@ -197,6 +212,74 @@
   --spec-color: var(--brand-accent);
   --logo-font: var(--theme-display);
   --logo-weight: 400;
+}
+
+
+/*
+ * editorial: papel branco e tinta preta. Fotografia a toda a largura, títulos de campanha
+ * condensados (Barlow Condensed), resto da interface em Inter fina e compacta.
+ * Sem sombras nem gradientes; separação por linhas finas. Cantos a 0, 4px só em botões e campos.
+ */
+[data-theme="editorial"] {
+  --radius: 0.25rem;
+
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --primary: #000000;
+  --primary-foreground: #ffffff;
+  --secondary: #f0efe7;
+  --secondary-foreground: #000000;
+  --muted: #f0efe7;
+  --muted-foreground: #4a4a4a;
+  --accent: #f0efe7;
+  --accent-foreground: #000000;
+  --brand-accent: #000000;
+  --brand-accent-foreground: #ffffff;
+  --gold: #000000;
+  --border: #e5e7eb;
+  --input: #333333;
+  --ring: #000000;
+
+  --plate: #f4f4f2;
+  --plate-label: #333333;
+  --pcard-bg: transparent;
+  --pcard-line: transparent;
+  --pcard-align: left;
+  --footer-bg: #ffffff;
+  --footer-fg: #000000;
+  --footer-muted: #4a4a4a;
+  --footer-line: #000000;
+
+  --theme-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --theme-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --theme-mono: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --campaign-font: "Barlow Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
+  --display-weight: 400;
+  --display-tracking: 0.01em;
+  --nav-font: var(--theme-sans);
+  --nav-transform: uppercase;
+  --nav-tracking: 0.06em;
+  --nav-size: 0.75rem;
+  --nav-weight: 500;
+  --spec-font: var(--theme-sans);
+  --spec-transform: none;
+  --spec-size: 0.75rem;
+  --spec-color: #4a4a4a;
+  --logo-font: var(--theme-sans);
+  --logo-weight: 700;
+
+  --chart-1: #000000;
+  --chart-2: #677284;
+  --chart-3: #cccccc;
+  --chart-4: #2f3440;
+  --chart-5: #dfccbe;
+
+  font-feature-settings: "cv11" on, "ss01" on;
+  letter-spacing: 0.01em;
 }
 
 @layer base {
@@ -325,10 +408,359 @@
   }
 }
 
+
+/* Peças que só existem ou só mudam no tema editorial */
+.announce {
+  display: none;
+}
+[data-theme="editorial"] .announce {
+  display: block;
+}
+[data-theme="editorial"] .site-header {
+  border-bottom-color: #000000;
+}
+[data-theme="editorial"] .site-header nav {
+  border-top: 0;
+}
+[data-theme="editorial"] .logo {
+  letter-spacing: 0.32em;
+}
+[data-theme="editorial"] .pcard-title {
+  font-size: 12px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0.025em;
+}
+[data-theme="editorial"] .pcard-price {
+  font-size: 12px;
+  margin-top: 2px;
+}
+/* Paginação em barras finas em vez de pontos */
+[data-theme="editorial"] .pcard-dot {
+  height: 2px;
+  width: 1rem;
+  border-radius: 0;
+  background: #cccccc;
+}
+[data-theme="editorial"] .pcard-dot[data-on="true"] {
+  width: 1.75rem;
+  background: #000000;
+}
+[data-theme="editorial"] .section-title {
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+@media (min-width: 768px) {
+  [data-theme="editorial"] .section-title {
+    font-size: 1.875rem;
+    font-weight: 400;
+  }
+}
+@utility campaign-title {
+  font-family: var(--campaign-font, var(--theme-display));
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 0.88;
+  letter-spacing: 0.015em;
+}
+
 /* Faixas deslizantes (fotografias dos produtos): sem barra de deslocamento visível. */
 .no-scrollbar {
   scrollbar-width: none;
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* ==========================================================================
+ * Painel — sistema de design "vidro" (Glassmorphism + Spatial UI)
+ *
+ * Ativo só dentro do painel: a classe .admin-glass fica no invólucro do painel
+ * e, enquanto o painel está aberto, também em <html>, para que diálogos,
+ * menus e avisos (que abrem fora da árvore, em portais) recebam o mesmo tema.
+ * A loja não é afetada.
+ *
+ * Regra de desempenho: desfocagem (backdrop-filter) só nas camadas que flutuam
+ * — barra lateral, menus, diálogos, avisos, cartões de indicadores. Os painéis
+ * de conteúdo são translúcidos sem desfocagem, porque o fundo é um gradiente
+ * suave e desfocá-lo não muda nada além de custar GPU.
+ * ========================================================================== */
+.admin-glass {
+  color-scheme: dark;
+  --radius: 0.875rem;
+
+  /* Superfícies: neutros quentes, quase pretos */
+  --background: #0c0b0a;
+  --foreground: #efeae4;
+  --card: rgb(255 255 255 / 0.06);
+  --card-foreground: #efeae4;
+  --popover: rgb(26 23 21 / 0.82);
+  --popover-foreground: #efeae4;
+  --primary: #efeae4;
+  --primary-foreground: #141210;
+  --secondary: rgb(255 255 255 / 0.07);
+  --secondary-foreground: #efeae4;
+  --muted: rgb(255 255 255 / 0.07);
+  --muted-foreground: #a89f96;
+  --accent: rgb(255 255 255 / 0.08);
+  --accent-foreground: #efeae4;
+  /* Acento champanhe-rosé: legível sobre o escuro, com texto escuro por cima */
+  --brand-accent: #d9b39c;
+  --brand-accent-foreground: #1a1310;
+  --gold: var(--brand-accent);
+  --success: #86cfa0;
+  --warning: #e6b872;
+  --destructive: #f2877c;
+  --destructive-foreground: #1a0d0b;
+  --border: rgb(255 255 255 / 0.09);
+  --input: rgb(255 255 255 / 0.16);
+  --ring: #d9b39c;
+
+  --plate: rgb(255 255 255 / 0.06);
+  --plate-label: #c9c0b7;
+
+  --pill-pass-bg: rgb(134 207 160 / 0.14);
+  --pill-pass-fg: #9fdcb5;
+  --pill-fail-bg: rgb(242 135 124 / 0.15);
+  --pill-fail-fg: #f6a299;
+  --pill-warn-bg: rgb(230 184 114 / 0.15);
+  --pill-warn-fg: #eec68a;
+  --pill-none-bg: rgb(255 255 255 / 0.07);
+  --pill-none-fg: #b9b0a7;
+  --notice-bg: rgb(230 184 114 / 0.1);
+  --notice-fg: #f0d3a4;
+  --notice-line: rgb(230 184 114 / 0.28);
+
+  --chart-1: #d9b39c;
+  --chart-2: #8fb3c9;
+  --chart-3: #86cfa0;
+  --chart-4: #b49be0;
+  --chart-5: #efeae4;
+
+  --sidebar: rgb(22 20 18 / 0.62);
+  --sidebar-foreground: #efeae4;
+  --sidebar-muted: #8f877f;
+  --sidebar-primary: rgb(255 255 255 / 0.1);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(255 255 255 / 0.06);
+  --sidebar-accent-foreground: #efeae4;
+  --sidebar-border: rgb(255 255 255 / 0.1);
+  --sidebar-ring: #d9b39c;
+
+  /* Tokens do vidro */
+  --glass-bg: rgb(255 255 255 / 0.07);
+  --glass-bg-strong: rgb(28 25 23 / 0.72);
+  --glass-line: rgb(255 255 255 / 0.12);
+  --glass-highlight: rgb(255 255 255 / 0.14);
+  --glass-blur: 18px;
+  --glass-blur-strong: 28px;
+  --glass-shadow: 0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 10px 30px -12px rgb(0 0 0 / 0.55);
+  --glass-shadow-lift: 0 1px 0 0 rgb(255 255 255 / 0.08) inset,
+    0 24px 48px -18px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(217 179 156 / 0.18);
+  --glass-shadow-float: 0 1px 0 0 rgb(255 255 255 / 0.08) inset,
+    0 30px 60px -20px rgb(0 0 0 / 0.75);
+  --ease-spatial: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --theme-display: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --display-weight: 500;
+  --display-tracking: -0.02em;
+
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* Luz ambiente: dois focos suaves fixos atrás de todo o painel. */
+.admin-ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(64rem 44rem at 6% -8%, rgb(140 48 58 / 0.5), transparent 62%),
+    radial-gradient(56rem 40rem at 102% 108%, rgb(217 179 156 / 0.24), transparent 62%),
+    radial-gradient(46rem 34rem at 72% 18%, rgb(74 96 128 / 0.22), transparent 66%),
+    radial-gradient(36rem 28rem at 30% 85%, rgb(96 52 86 / 0.2), transparent 70%),
+    linear-gradient(180deg, #110e0d 0%, #0a0908 100%);
+}
+
+@layer components {
+  /* Vidro de base: superfícies flutuantes com desfocagem */
+  .glass {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-line);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  }
+  /* Vidro denso: menus, diálogos e barra lateral (mais opaco para ler bem) */
+  .glass-strong {
+    background: var(--glass-bg-strong);
+    border: 1px solid var(--glass-line);
+    box-shadow: var(--glass-shadow-float);
+    backdrop-filter: blur(var(--glass-blur-strong)) saturate(150%);
+    -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(150%);
+  }
+  /* Painel de conteúdo: translúcido, sem desfocagem */
+  .glass-panel {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-line);
+    box-shadow: var(--glass-shadow);
+  }
+  /* Elevação ao passar o rato (Spatial UI) */
+  .spatial-lift {
+    transition:
+      transform 0.35s var(--ease-spatial),
+      box-shadow 0.35s var(--ease-spatial),
+      border-color 0.35s var(--ease-spatial);
+    will-change: transform;
+  }
+  .spatial-lift:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--glass-shadow-lift);
+    border-color: var(--glass-highlight);
+  }
+  /* Ligeira inclinação 3D, controlada (só em cartões pequenos) */
+  .spatial-tilt {
+    transform-style: preserve-3d;
+    transition:
+      transform 0.45s var(--ease-spatial),
+      box-shadow 0.45s var(--ease-spatial),
+      border-color 0.45s var(--ease-spatial);
+  }
+  .spatial-tilt:hover {
+    transform: perspective(900px) rotateX(3deg) translateY(-5px);
+    box-shadow: var(--glass-shadow-lift);
+    border-color: var(--glass-highlight);
+  }
+  /* Esqueleto de carregamento com brilho a passar */
+  .skeleton-glass {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: rgb(255 255 255 / 0.05);
+  }
+  .skeleton-glass::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.07), transparent);
+    animation: glass-shimmer 1.6s infinite;
+  }
+  .notice-warn {
+    background: var(--notice-bg);
+    color: var(--notice-fg);
+    border: 1px solid var(--notice-line);
+  }
+}
+
+@keyframes glass-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Componentes existentes dentro do painel recebem a linguagem do vidro sem
+ * mudar cada página: cartões com bg-card ficam com cantos e sombra suaves;
+ * cartões que são ligações ganham elevação. */
+.admin-glass .bg-card {
+  box-shadow: var(--glass-shadow);
+}
+.admin-glass a.bg-card {
+  transition:
+    transform 0.35s var(--ease-spatial),
+    box-shadow 0.35s var(--ease-spatial),
+    border-color 0.35s var(--ease-spatial);
+}
+.admin-glass a.bg-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--glass-shadow-lift);
+}
+/* Menus, listas, popovers e tooltips (Radix, em portal) */
+.admin-glass .bg-popover {
+  background: var(--glass-bg-strong);
+  border-color: var(--glass-line);
+  box-shadow: var(--glass-shadow-float);
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(150%);
+}
+/* Diálogos e gavetas: o conteúdo usa bg-background; a camada por trás escurece e desfoca */
+.admin-glass [role="dialog"].bg-background,
+.admin-glass [role="alertdialog"].bg-background,
+.admin-glass [role="alertdialog"].bg-card {
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-line);
+  border-radius: calc(var(--radius) + 6px);
+  box-shadow: var(--glass-shadow-float);
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(150%);
+}
+.admin-glass .bg-black\/80 {
+  background: rgb(6 5 4 / 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+/* Avisos flutuantes (sonner) */
+.admin-glass [data-sonner-toast] {
+  background: var(--glass-bg-strong) !important;
+  color: var(--foreground) !important;
+  border: 1px solid var(--glass-line) !important;
+  border-radius: calc(var(--radius) + 2px) !important;
+  box-shadow: var(--glass-shadow-float) !important;
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(150%);
+}
+/* Campos de formulário legíveis sobre o vidro */
+.admin-glass input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+.admin-glass select,
+.admin-glass textarea {
+  background-color: rgb(255 255 255 / 0.04);
+  border-radius: calc(var(--radius) - 4px);
+}
+.admin-glass select option {
+  background: #1a1715;
+  color: var(--foreground);
+}
+.admin-glass ::selection {
+  background: rgb(217 179 156 / 0.3);
+  color: #fff;
+}
+.admin-glass ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.admin-glass ::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.1);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Sem suporte de backdrop-filter: superfícies mais opacas para manter a leitura */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .admin-glass {
+    --glass-bg: rgb(30 27 25 / 0.92);
+    --glass-bg-strong: rgb(30 27 25 / 0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spatial-lift:hover,
+  .spatial-tilt:hover,
+  .admin-glass a.bg-card:hover {
+    transform: none;
+  }
+  .skeleton-glass::after {
+    animation: none;
+  }
+}
+
+/* Cantos: no painel, as caixas existentes ficam com o raio do sistema de vidro. */
+.admin-glass .rounded {
+  border-radius: calc(var(--radius) - 4px);
+}
+.admin-glass .border.bg-card,
+.admin-glass .rounded.bg-card,
+.admin-glass .rounded-sm.bg-card {
+  border-radius: var(--radius);
 }

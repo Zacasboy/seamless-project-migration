@@ -80,6 +80,14 @@ describe("rotinas: funções", () => {
     expect(lines.some((l) => /^Silver Processing/.test(l))).toBe(false);
   });
 
+  it("tira os parâmetros do módulo de imagens da AliExpress e não parte campos compostos", () => {
+    const raw = "modname=imagens&amp;cols=1&amp;colspace=10&amp;rowspace=10&amp;alinhamento=centro\n\nMaterial: Poliéster\nTipo de padrão: Sólido\nEstilo de cor: Sólido";
+    const d = cleanDescription(raw);
+    expect(d).not.toMatch(/modname|colspace|rowspace|alinhamento=/);
+    expect(d.split("\n")).toEqual(["Material: Poliéster", "Tipo de padrão: Sólido", "Estilo de cor: Sólido"]);
+    expect(cleanDescription("modname=images&cols=1&colspace=10&rowspace=10&align=center Material: Polyester Color: Black")).toBe("Material: Polyester\nColor: Black");
+  });
+
   it("ordena tamanhos e uniformiza cores", () => {
     expect(normalizeSizes(AE.size_options)).toEqual(["39", "40", "41", "42", "43", "44", "45", "46", "47", "48"]);
     expect(normalizeSizes(["xl", "S", "m", "XXL", "s"])).toEqual(["S", "M", "XL", "XXL"]);
@@ -256,5 +264,47 @@ describe("casos reais da loja (17/11)", () => {
     expect(normalizeColors(["coffee B", "coffee E", "black A"], "en")).toEqual(["Coffee", "Black"]);
     expect(normalizeColors(["Kd503", "Kd504"], "pt")).toEqual(["Kd503", "Kd504"]); // só códigos: mantém
     expect(toEuropeanPortuguese("Suéter com Zíper")).toBe("Camisola com Fecho");
+  });
+});
+
+describe("revisão de 16/12: capuz, conjuntos, meias e óculos", () => {
+  const row = {
+    ...AE,
+    size_options: [] as string[],
+    color_options: [] as string[],
+    meta_title: null as string | null,
+    meta_description: null as string | null,
+    image_alt: null as string | null,
+    gender: "homem",
+  };
+
+  it("«Com capuz: Não» na ficha não acrescenta «com capuz» ao nome", () => {
+    const r = planProduct(
+      { ...row, title: "Suéter masculino de gola redonda", garment_type: null, category: null, description: "Material: Poliéster\nGola: Gola redonda\nCom capuz: Não\nTipo de Item: Pulôveres" },
+      cfg,
+    );
+    expect(r.patch["title"]).toBe("Camisola de poliéster");
+  });
+
+  it("um capuz verdadeiro continua a aparecer no nome", () => {
+    const r = planProduct(
+      { ...row, title: "Men's hooded sweater", garment_type: null, category: null, description: "Material: Polyester" },
+      cfg,
+    );
+    expect(r.patch["title"]).toMatch(/hooded/i);
+  });
+
+  it("um conjunto de camisa e calças é Coordenados, não Calças", () => {
+    const r = planProduct(
+      { ...row, title: "Conjunto de camisa e calças de poliéster", garment_type: "Camisas", category: "Camisas", description: "Material: poliéster" },
+      cfg,
+    );
+    expect(r.patch["category"]).toBe("Coordenados");
+  });
+
+  it("meias e óculos de sol têm subcategoria própria em Acessórios", () => {
+    expect(inferType("Meias desportivas de poliéster")).toEqual({ type: "Meias", category: "Acessórios" });
+    expect(inferType("Óculos de sol quadrados")).toEqual({ type: "Óculos de sol", category: "Acessórios" });
+    expect(inferType("Men's sports socks")).toEqual({ type: "Meias", category: "Acessórios" });
   });
 });

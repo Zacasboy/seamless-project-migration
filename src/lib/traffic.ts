@@ -10,6 +10,7 @@ export type Hit = {
   source: string | null;
   campaign: string | null;
   device: string | null;
+  country?: string | null;
   value: number | string | null;
   created_at: string;
 };
@@ -20,6 +21,8 @@ export type Session = {
   source: string;
   campaign: string | null;
   device: string;
+  /** Código ISO do país (ex.: PT) ou null quando não se sabe. */
+  country: string | null;
   start: string;
   pages: string[];
   products: string[];
@@ -55,6 +58,7 @@ export function toSessions(hits: Hit[]): Session[] {
       source: first.source ?? "(direto)",
       campaign: first.campaign ?? null,
       device: first.device ?? "desconhecido",
+      country: list.find((h) => h.country)?.country ?? null,
       start: first.created_at,
       pages,
       products: [...new Set(views.map((v) => v.product_id).filter((x): x is string => !!x))],
@@ -135,6 +139,8 @@ export const landingPages = (s: Session[]) => top(s.map((x) => x.pages[0]).filte
 export const exitPages = (s: Session[]) => top(s.map((x) => x.pages.at(-1)).filter((x): x is string => !!x));
 export const allPages = (s: Session[]) => top(s.flatMap((x) => x.pages));
 export const devices = (s: Session[]) => top(s.map((x) => x.device), 5);
+/** Países das visitas (código ISO; "??" quando não se sabe). */
+export const countries = (s: Session[], n = 10) => top(s.map((x) => x.country ?? "??"), n);
 /** Percursos mais comuns (primeiras 3 páginas da visita). */
 export const paths = (s: Session[]) => top(s.filter((x) => x.pages.length > 1).map((x) => x.pages.slice(0, 3).join(" → ")), 8);
 

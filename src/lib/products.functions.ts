@@ -27,14 +27,21 @@ export function publicClient() {
   });
 }
 
+/**
+ * Colunas que a loja pública pode ler. O custo e o fornecedor ficam de fora:
+ * a base de dados não os mostra a visitantes (migration 20261215020000_hide_product_cost).
+ */
+export const PUBLIC_PRODUCT_COLUMNS =
+  "id,slug,title,description,price,category,gender,image_key,image_url,meta_title,meta_description,published,created_at,sku,garment_type,size_options,color_options,image_alt,stock_status,currency,is_demo,gallery,photo_cutouts";
+
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const { data, error } = await publicClient()
     .from("products")
-    .select("*")
+    .select(PUBLIC_PRODUCT_COLUMNS)
     .eq("published", true)
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
-  return data;
+  return data as unknown as Product[];
 });
 
 export const getProduct = createServerFn({ method: "GET" })
@@ -42,10 +49,10 @@ export const getProduct = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { data: row, error } = await publicClient()
       .from("products")
-      .select("*")
+      .select(PUBLIC_PRODUCT_COLUMNS)
       .eq("slug", data.slug)
       .eq("published", true)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    return row;
+    return row as unknown as Product | null;
   });

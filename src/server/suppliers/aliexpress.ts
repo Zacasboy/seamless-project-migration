@@ -5,8 +5,10 @@
 import { createHmac } from "node:crypto";
 import {
   SupplierError,
+  cheapestShipping,
   httpsOnly,
   toNumber,
+  type SupplierShipping,
   type StockResult,
   type SupplierAdapter,
   type SupplierProduct,
@@ -141,7 +143,52 @@ async function accessToken(): Promise<string> {
 
 // ---------- Interfaces de negócio ----------
 
-async function businessCall(method: string, extra: Record<string, string>) {
+// Limite de pedidos da AliExpress ("Api access frequency exceeds the limit"): os pedidos de negócio
+// vão em fila, espaçados, e um pedido recusado por excesso é repetido com espera crescente.
+// "DELIVERY_RATE_LIMIT_FOR_SINGLE_PRODUCT" (código 508): limite por produto na consulta de portes;
+// passa ao fim de alguns segundos, por isso as esperas começam em 4 s.
+const pacing = { gapMs: 1100, retryMs: [4000, 8000, 15_000] };
+let aeQueue: Promise<unknown> = Promise.resolve();
+let aeLast = 0;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export const isRateLimit = (msg: string) =>
+  /frequen|exceeds?\s*the\s*limit|limit\s*exceeded|too\s*many|ApiCallLimit|RATE_LIMIT|respondeu 429/i.test(msg);
+
+function paced<T>(fn: () => Promise<T>): Promise<T> {
+  const run = aeQueue.then(async () => {
+    const wait = aeLast + pacing.gapMs - Date.now();
+    if (wait > 0) await sleep(wait);
+    try {
+      return await fn();
+    } finally {
+      aeLast = Date.now();
+    }
+  });
+  aeQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function businessCall(
+  method: string,
+  extra: Record<string, string>,
+  check?: (result: unknown) => void,
+) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const result = await paced(() => businessCallOnce(method, extra));
+      check?.(result);
+      return result;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      const backoff = pacing.retryMs[attempt];
+      if (!isRateLimit(msg) || backoff === undefined) throw e;
+      await sleep(backoff);
+    }
+  }
+}
+
+async function businessCallOnce(method: string, extra: Record<string, string>) {
   const params: Record<string, string> = { ...common(), method, access_token: await accessToken(), ...extra };
   params["sign"] = signAliExpress(appSecret(), params);
   const r = await post(`${GATEWAY}/sync`, params);
@@ -243,6 +290,70 @@ async function getProduct(id: string) {
   return mapAliExpressProduct(id, result);
 }
 
+type AeDelivery = {
+  code?: string;
+  company?: string;
+  free_shipping?: boolean | string;
+  shipping_fee_cent?: string | number;
+  shipping_fee_format?: string;
+  shipping_fee_currency?: string;
+  min_delivery_days?: number | string;
+  max_delivery_days?: number | string;
+};
+
+/** "€ 1,99", "US $1.99", "1.234,50 €" → 1.99 / 1234.5. */
+export function parseMoneyText(v: unknown): number | null {
+  const m = String(v ?? "").match(/\d[\d.,\s]*/);
+  if (!m) return null;
+  let t = m[0].replace(/\s/g, "").replace(/[.,]$/, "");
+  const lastSep = Math.max(t.lastIndexOf(","), t.lastIndexOf("."));
+  if (lastSep >= 0 && t.length - lastSep - 1 <= 2) {
+    // último separador com 1-2 casas = decimal
+    t = t.slice(0, lastSep).replace(/[.,]/g, "") + "." + t.slice(lastSep + 1);
+  } else t = t.replace(/[.,]/g, "");
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Valor dos portes de uma opção de aliexpress.ds.freight.query. A documentação diz que
+ * shipping_fee_cent está em cêntimos, mas o exemplo oficial traz "1.99" com "$1.99".
+ * Por isso: o texto formatado manda; sem ele, um valor com casas decimais está em unidades
+ * e um inteiro em cêntimos.
+ */
+export function aeShippingFee(o: AeDelivery): number | null {
+  const free = String(o.free_shipping ?? "").toLowerCase() === "true";
+  if (free) return 0;
+  const fromText = parseMoneyText(o.shipping_fee_format);
+  if (fromText !== null) return fromText;
+  const raw = String(o.shipping_fee_cent ?? "").trim();
+  const n = toNumber(raw);
+  if (n === null) return null;
+  return /[.,]/.test(raw) ? n : n / 100;
+}
+
+const NO_DELIVERY =
+  /no\s*(delivery|shipping|logistic)|not\s*(deliver|ship)|DELIVERY_NOT_AVAILABLE|unsaleable|cannot\s*be\s*shipped/i;
+
+export function mapAliExpressFreight(result: unknown): SupplierShipping | null {
+  const r = (result ?? {}) as { delivery_options?: unknown; success?: boolean | string };
+  return cheapestShipping(
+    list<AeDelivery>(r.delivery_options).flatMap((o) => {
+      const cost = aeShippingFee(o);
+      if (cost === null) return [];
+      return [
+        {
+          cost,
+          currency: o.shipping_fee_currency?.trim() || "EUR",
+          method: (o.company ?? o.code ?? "").trim() || null,
+          daysMin: toNumber(o.min_delivery_days),
+          daysMax: toNumber(o.max_delivery_days),
+        },
+      ];
+    }),
+  );
+}
+
 // "All SKU Unsaleable": nenhuma variante se vende para Portugal (produto retirado ou sem envio).
 export const isGone = (e: unknown, msg: string) =>
   (e instanceof SupplierError && e.status === 404) || /unsaleable|not\s*found|não encontrado|offline|off.?shelf|delisted|not exist/i.test(msg);
@@ -264,6 +375,31 @@ export const aliexpressAdapter: SupplierAdapter = {
     }
   },
   fetchProduct: getProduct,
+  async fetchShipping(id, skuId) {
+    const result = await businessCall(
+      "aliexpress.ds.freight.query",
+      {
+        queryDeliveryReq: JSON.stringify({
+          quantity: 1,
+          shipToCountry: "PT",
+          productId: id,
+          ...(skuId && /^\d+$/.test(skuId) ? { selectedSkuId: skuId } : {}),
+          language: "pt_PT",
+          currency: "EUR",
+          locale: "pt_PT",
+        }),
+      },
+      // Resposta "sem sucesso" (ex.: limite de pedidos) não é "sem envio para Portugal":
+      // falha (e repete se for limite) em vez de ficar gravada como sem portes.
+      (res) => {
+        const r = (res ?? {}) as { success?: boolean | string; msg?: string; code?: string | number };
+        if (String(r.success).toLowerCase() !== "false" || mapAliExpressFreight(res)) return;
+        const msg = String(r.msg ?? r.code ?? "consulta de portes recusada");
+        if (!NO_DELIVERY.test(msg)) throw new SupplierError(`AliExpress: ${msg}`, "aliexpress");
+      },
+    );
+    return mapAliExpressFreight(result);
+  },
   async fetchStock(ids) {
     const out: StockResult[] = [];
     for (const id of ids) {
@@ -285,6 +421,8 @@ export const aliexpressAdapter: SupplierAdapter = {
 };
 
 /** Só para testes. */
-export function __resetAliExpressForTests() {
+export function __resetAliExpressForTests(p?: Partial<typeof pacing>) {
   cached = null;
+  aeLast = 0;
+  Object.assign(pacing, { gapMs: 1100, retryMs: [4000, 8000, 15_000] }, p);
 }

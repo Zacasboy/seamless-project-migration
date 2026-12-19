@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireAdmin } from "@/lib/admin-guard";
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readLimited, safeFetch, safeUrl } from "@/server/safe-fetch";
 
 // Recortes (fotografias sem fundo) para os quadros dos conjuntos.
 // O recorte é feito no navegador do administrador; aqui só se lê a fotografia original
@@ -21,34 +22,19 @@ async function assertAdmin(ctx: Parameters<typeof requireAdmin>[0]) {
 }
 
 // Só endereços https públicos (sem IPs nem nomes internos).
-function safeUrl(raw: string): URL {
-  const u = new URL(raw);
-  const host = u.hostname.toLowerCase();
-  if (
-    u.protocol !== "https:" ||
-    !host.includes(".") ||
-    /^[\d.]+$/.test(host) ||
-    host.includes(":") ||
-    /(^|\.)(localhost|local|internal)$/.test(host)
-  )
-    throw new Error("Endereço de fotografia inválido.");
-  return u;
-}
 
 export const fetchPhotoForCutout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ url: z.string().url().max(2000) }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const res = await fetch(safeUrl(data.url), {
-      redirect: "follow",
+    const res = await safeFetch(data.url, {
       signal: AbortSignal.timeout(20_000),
       headers: { Accept: "image/avif,image/webp,image/png,image/jpeg,image/*" },
     });
     const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim();
     if (!res.ok || !type.startsWith("image/")) throw new Error("Não foi possível ler a fotografia.");
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.byteLength > MAX_SOURCE) throw new Error("Fotografia demasiado grande (máx. 8 MB).");
+    const buf = Buffer.from(await readLimited(res, MAX_SOURCE, "Fotografia demasiado grande (máx. 8 MB)."));
     return { dataUrl: `data:${type};base64,${buf.toString("base64")}` };
   });
 
@@ -161,26 +147,30 @@ export const replicateCutout = createServerFn({ method: "POST" })
     return { url, doubtful };
   });
 
+const ITEM = z.object({ title: z.string().min(1).max(120), kind: z.string().max(60).optional() });
+
 /**
- * Opção híbrida dos conjuntos: a composição feita no painel (recortes reais, posições certas) é
- * "fotografada" como flat-lay por IA. O resultado fica por verificar: só vai para a loja depois de
- * comparado lado a lado e aprovado.
+ * Fotografia do conjunto por IA, a partir das fotografias originais dos produtos (flat lay ou modelo vestido).
+ * O resultado fica por verificar: só vai para a loja depois de comparado e aprovado à mão.
  */
 export const reshootOutfit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
     z
       .object({
-        composite: z.string().regex(/^https:\/\/\S+$/).max(2000),
-        references: z.array(z.string().regex(/^https:\/\/\S+$/).max(2000)).max(7),
+        references: z.array(z.string().regex(/^https:\/\/\S+$/).max(2000)).min(1).max(8),
+        mode: z.enum(["flatlay", "modelo"]).default("flatlay"),
+        palette: z.string().max(200).optional(),
+        items: z.array(ITEM).max(8).optional(),
+        gaps: z.array(z.enum(["cima", "calcas", "calcado"])).max(3).optional(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    for (const u of [data.composite, ...data.references]) safeUrl(u);
-    const { reshootFlatLay } = await import("@/server/replicate");
-    const { bytes, type } = await reshootFlatLay(data.composite, data.references);
+    for (const u of data.references) safeUrl(u);
+    const { generateOutfitPhoto } = await import("@/server/replicate");
+    const { bytes, type } = await generateOutfitPhoto(data.references, data.mode, data.palette, data.items, data.gaps);
     const ext = type === "image/jpeg" ? "jpg" : type === "image/webp" ? "webp" : "png";
     if (bytes.byteLength > MAX_CUTOUT) throw new Error("A imagem gerada é demasiado grande.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -195,4 +185,29 @@ export const reshootOutfit = createServerFn({ method: "POST" })
           : "Não foi possível guardar a imagem gerada.",
       );
     return { url: supabaseAdmin.storage.from(CUTOUT_BUCKET).getPublicUrl(path).data.publicUrl };
+  });
+
+/**
+ * Deteta onde está cada peça do conjunto na fotografia por IA (zonas clicáveis) e o que lá aparece sem
+ * estar no conjunto. A fotografia tem de ser uma das nossas (armazenamento do Supabase).
+ */
+export const locateOutfitPieces = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    z
+      .object({
+        photo: z.string().regex(/^https:\/\/\S+$/).max(2000),
+        references: z.array(z.string().regex(/^https:\/\/\S+$/).max(2000)).min(1).max(8),
+        items: z.array(ITEM).min(1).max(8),
+        catalog: z.array(ITEM).max(60).default([]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    if (!/(^|\.)supabase\.co$/i.test(new URL(data.photo).hostname)) throw new Error("A fotografia tem de estar guardada na loja.");
+    for (const u of [data.photo, ...data.references]) safeUrl(u);
+    if (data.items.length !== data.references.length) throw new Error("Cada peça precisa da sua fotografia.");
+    const { detectOutfitPieces } = await import("@/server/replicate");
+    return { text: await detectOutfitPieces(data.photo, data.references, data.items, data.catalog) };
   });

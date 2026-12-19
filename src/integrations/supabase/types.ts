@@ -305,6 +305,13 @@ export type ProductSupplierLinkRow = {
   external_product_id: string | null;
   external_variants: Json;
   last_error: string | null;
+  /** Portes do fornecedor para Portugal (1 unidade, opção mais barata), na moeda shipping_currency. */
+  shipping_cost: number | null;
+  shipping_currency: string | null;
+  shipping_method: string | null;
+  shipping_days_min: number | null;
+  shipping_days_max: number | null;
+  shipping_checked_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -357,6 +364,10 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       has_role: { Args: { _user_id: string; _role: AppRole }; Returns: boolean };
+      unused_storage_objects: {
+        Args: { p_bucket: string; p_min_age?: string };
+        Returns: { name: string; size: number; created_at: string }[];
+      };
       owner_exists: { Args: never; Returns: boolean };
       place_order: {
         Args: { _items: Json; _shipping: Json; _notes?: string | null };

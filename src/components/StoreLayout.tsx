@@ -37,9 +37,12 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
   const SHOP = products
     ? ALL_SHOP.filter((s) => products.some((p) => p.category === s.categoria)).map((s) => ({
         ...s,
-        subs: s.subs.filter((sub) => products.some((p) => p.category === s.categoria && p.garment_type === sub)),
+        subs: s.subs.filter((sub) =>
+          products.some((p) => p.category === s.categoria && p.garment_type === sub),
+        ),
       }))
-    : ALL_SHOP;
+    : // Ainda sem produtos (ex.: página 404, que não os pré-carrega): não mostrar categorias vazias.
+      [];
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -49,7 +52,12 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
       >
         Saltar para o conteúdo
       </a>
-      <header className="sticky top-0 z-30 border-b bg-card">
+      {/* Faixa de serviço: só aparece no tema editorial (ver .announce em styles.css). */}
+      <p className="announce bg-foreground px-4 py-1.5 text-center text-[10px] uppercase tracking-[0.12em] text-background">
+        Envio para Portugal e União Europeia
+        <span className="hidden sm:inline"> · Devolução em 14 dias</span>
+      </p>
+      <header className="site-header sticky top-0 z-30 border-b bg-card">
         <div className="mx-auto grid h-16 max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 md:px-10">
           <div>
             <button
@@ -61,7 +69,11 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
               <Menu className="h-5 w-5" />
             </button>
           </div>
-          <Link to="/" className="logo text-base md:text-lg" aria-label="Pallessiani, página inicial">
+          <Link
+            to="/"
+            className="logo text-base md:text-lg"
+            aria-label="Pallessiani, página inicial"
+          >
             Pallessiani
           </Link>
           <div className="flex items-center justify-end gap-6">
@@ -118,7 +130,10 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
               </li>
             ))}
             <li>
-              <Link to="/conjuntos" className="nav-link block py-3 hover:text-[var(--brand-accent)]">
+              <Link
+                to="/conjuntos"
+                className="nav-link block py-3 hover:text-[var(--brand-accent)]"
+              >
                 Conjuntos
               </Link>
             </li>
@@ -176,7 +191,11 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
                 )}
               </div>
             ))}
-            <Link to="/conjuntos" onClick={() => setOpen(false)} className="block py-1 font-display text-2xl">
+            <Link
+              to="/conjuntos"
+              onClick={() => setOpen(false)}
+              className="block py-1 font-display text-2xl"
+            >
               Conjuntos
             </Link>
             <hr className="my-4" />

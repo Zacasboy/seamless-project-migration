@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { safeHref } from "@/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -137,7 +138,7 @@ export function ChannelsSection() {
                 <div className="mt-auto flex flex-wrap gap-x-4 gap-y-2 border-t pt-3 text-sm">
                   {c.website && (
                     <a
-                      href={c.website}
+                      href={safeHref(c.website)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="underline underline-offset-4"
@@ -147,7 +148,7 @@ export function ChannelsSection() {
                   )}
                   {c.docsUrl && (
                     <a
-                      href={c.docsUrl}
+                      href={safeHref(c.docsUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="underline underline-offset-4"

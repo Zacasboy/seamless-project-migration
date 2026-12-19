@@ -1,4 +1,5 @@
 import { MfaDevices } from "@/components/admin/MfaDevices";
+import { UnusedImagesPanel } from "@/components/admin/UnusedImagesPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -73,6 +74,7 @@ function Page() {
       <AdminHeader title="Definições" intro="Aspeto da loja e estado da configuração." />
       <ThemePanel />
       <MfaDevices />
+      <UnusedImagesPanel />
       <Panel className="p-0">
         <ul className="divide-y">
           {rows.map((r) => (
@@ -170,15 +172,16 @@ function ThemePanel() {
         </div>
       </div>
       {saved.data && !saved.data.ready && (
-        <p
-          role="status"
-          className="mt-4 border border-[#E9D3AE] bg-[#FBF1E1] px-4 py-3 text-sm text-[#5A3A08]"
-        >
+        <p role="status" className="mt-4 notice-warn px-4 py-3 text-sm">
           Para guardar o tema falta aplicar a atualização da base de dados
           supabase/migrations/20261116031500_store_settings.sql. Até lá a loja usa a Ficha técnica.
         </p>
       )}
-      <div role="radiogroup" aria-label="Tema da loja" className="mt-5 grid gap-4 md:grid-cols-3">
+      <div
+        role="radiogroup"
+        aria-label="Tema da loja"
+        className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4"
+      >
         {STORE_THEMES.map((t) => {
           const on = current === t.id;
           return (
@@ -220,6 +223,22 @@ function ThemePanel() {
           );
         })}
       </div>
+      <p className="mt-4 text-sm text-muted-foreground">
+        Pré-visualizar sem mudar a loja para os visitantes:{" "}
+        {STORE_THEMES.map((t, i) => (
+          <span key={t.id}>
+            {i > 0 && " · "}
+            <a
+              href={`/?tema=${t.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-4"
+            >
+              {t.name}
+            </a>
+          </span>
+        ))}
+      </p>
     </Panel>
   );
 }

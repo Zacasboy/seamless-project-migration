@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoLayout, boardPieces, familyOf, roleOf, suggestOutfits } from "./outfits";
+import { autoLayout, boardPieces, familyOf, publishError, roleOf, suggestOutfits } from "./outfits";
 
 const P = (o: Record<string, unknown>) => ({
   slug: String(o["id"]),
@@ -141,5 +141,32 @@ describe("roleOf pelo nome", () => {
     expect(roleOf({ title: "Cinto de couro fivela quadrada", category: "Conjuntos" })).toBe("acessorio");
     expect(roleOf({ title: "Camisola de lã", category: "Conjuntos" })).toBe("cima");
     expect(roleOf({ title: "Sapatos Mocassin", category: "Calçado" })).toBe("calcado");
+  });
+});
+
+describe("publishError", () => {
+  it("traduz as validações da base de dados ao publicar", () => {
+    expect(publishError("Outfit requires 2 to 12 products")).toMatch(/2 a 12 peças/);
+    expect(publishError("Unpublished product or invalid variant")).toMatch(/não estão publicadas/);
+    expect(publishError("outra coisa")).toBe("outra coisa");
+  });
+});
+
+import { gapCandidates, lookGaps } from "./outfits";
+
+describe("modelo vestido: o que falta ao conjunto", () => {
+  it("aponta as partes do corpo sem produto", () => {
+    expect(lookGaps(["camada", "calcas"])).toEqual(["calcado"]);
+    expect(lookGaps(["cima", "calcas", "calcado"])).toEqual([]);
+    expect(lookGaps(["acessorio", "calcado"])).toEqual(["cima", "calcas"]);
+  });
+  it("sugere só produtos publicados da loja com esse papel e que ainda não estão no conjunto", () => {
+    const cat = [
+      { id: "a", title: "Sapatilhas de couro", category: "Calçado", published: true },
+      { id: "b", title: "Mocassins", category: "Calçado", published: false },
+      { id: "c", title: "Polo de algodão", category: "Polos", published: true },
+      { id: "d", title: "Botas", category: "Calçado", published: true },
+    ];
+    expect(gapCandidates("calcado", cat, ["d"]).map((p) => p.id)).toEqual(["a"]);
   });
 });

@@ -4,6 +4,8 @@
 
 import { cutoutFor } from "@/lib/photos";
 import { findType } from "@/lib/taxonomy";
+import type { Zone } from "./outfit-zones";
+import { ALL_PALETTES, NEUTRALS, familyOf, isLook, type Family, type Palette } from "./color-palettes";
 
 export type Role = "cima" | "camada" | "calcas" | "calcado" | "acessorio" | "mala";
 
@@ -11,9 +13,12 @@ export type Layout = {
   x: number; // % da largura do quadro (canto superior esquerdo)
   y: number; // % da altura
   w: number; // % da largura
+  h?: number | undefined; // % da altura: só para a zona clicável sobre a fotografia por IA (ajustada à mão)
   r: number; // rotação em graus
   z: number;
   cutout?: boolean | undefined; // fotografia sem fundo (PNG): ganha sombra suave
+  /** Zona clicável da peça sobre a fotografia por IA (independente da posição na composição). */
+  zone?: Zone | undefined;
 };
 
 export const BACKGROUNDS = {
@@ -162,55 +167,9 @@ export const sortByRole = <T extends { role: Role }>(items: T[]) =>
   [...items].sort((a, b) => ORDER.indexOf(a.role) - ORDER.indexOf(b.role));
 
 // ---------- Cores e combinações ----------
+// Famílias de cor e paletas vivem em color-palettes.ts (também usadas no editor de conjuntos).
 
-export type Family =
-  | "preto"
-  | "branco"
-  | "creme"
-  | "bege"
-  | "camel"
-  | "castanho"
-  | "chocolate"
-  | "cinzento"
-  | "azul-marinho"
-  | "azul"
-  | "bordeaux"
-  | "verde"
-  | "outra";
-
-const FAMILY_WORDS: [RegExp, Family][] = [
-  [/\b(chocolat|chocolate|coffee|castanho escuro|dark brown|espresso)\b|\bcaf[eé](?![a-zà-ÿ])/i, "chocolate"],
-  [/\b(navy|azul[- ]marinho|azul escuro|dark blue|marinho)\b/i, "azul-marinho"],
-  [/\b(bordeaux|burgundy|wine|vinho)\b/i, "bordeaux"],
-  [/\b(camel|caramel|tan|conhaque)\b/i, "camel"],
-  [/\b(cream|creme|marfim|ivory|off[- ]white|branco[- ]sujo|ecru)\b/i, "creme"],
-  [/\b(beige|bege|caqui|khaki|areia|sand|damasco|apricot|champanhe|champagne)\b/i, "bege"],
-  [/\b(brown|castanho|marrom)\b/i, "castanho"],
-  [/\b(black|preto|negro)\b/i, "preto"],
-  [/\b(white|branco)\b/i, "branco"],
-  [/\b(gr[ae]y|cinzento|cinza)\b/i, "cinzento"],
-  [/\b(green|verde|olive|oliva)\b/i, "verde"],
-  [/\b(blue|azul)\b/i, "azul"],
-];
-
-export function familyOf(color: string | null | undefined): Family {
-  if (!color) return "outra";
-  return FAMILY_WORDS.find(([re]) => re.test(color))?.[1] ?? "outra";
-}
-
-/** Combinações da paleta da marca (inspiradas no guia de cores enviado). */
-export const PALETTES: { name: string; mood: string; a: Family[]; b: Family[] }[] = [
-  { name: "Chocolate e creme", mood: "Luxo discreto", a: ["chocolate", "castanho"], b: ["creme", "bege", "branco"] },
-  { name: "Bege e chocolate", mood: "Sofisticado", a: ["bege", "camel"], b: ["chocolate", "castanho"] },
-  { name: "Azul-marinho e camel", mood: "Clássico", a: ["azul-marinho"], b: ["camel", "bege", "castanho"] },
-  { name: "Azul-marinho e branco", mood: "Polido", a: ["azul-marinho"], b: ["branco", "creme"] },
-  { name: "Cinzento e branco", mood: "Limpo", a: ["cinzento"], b: ["branco", "creme"] },
-  { name: "Cinzento e bordeaux", mood: "Afirmativo", a: ["cinzento"], b: ["bordeaux"] },
-  { name: "Chocolate e preto", mood: "Presença", a: ["chocolate"], b: ["preto"] },
-  { name: "Preto e cinzento", mood: "Sóbrio", a: ["preto"], b: ["cinzento"] },
-  { name: "Bege e branco", mood: "Leve", a: ["bege"], b: ["branco", "creme"] },
-  { name: "Verde e creme", mood: "Old money", a: ["verde"], b: ["creme", "bege"] },
-];
+export { FAMILY_INFO, LOOKS, PALETTES, familyOf, matchingPalettes, paletteByName, paletteFits, paletteSwatches, type Family, type Palette } from "./color-palettes";
 
 type CatalogItem = {
   id: string;
@@ -242,7 +201,7 @@ const pickColor = (p: CatalogItem, fams: Family[]): string | undefined => {
  * Sugestões de conjuntos sem IA: para cada combinação de cores, junta uma parte de cima,
  * umas calças e um calçado do mesmo público, com cores da combinação (+ acessório, se houver).
  */
-export function suggestOutfits(products: CatalogItem[], max = 6): Suggestion[] {
+export function suggestOutfits(products: CatalogItem[], max = 6, palettes: Palette[] = ALL_PALETTES): Suggestion[] {
   const live = products.filter((p) => p.published && (p.image_url || p.gallery?.length));
   const by = (r: Role) => live.filter((p) => roleOf(p) === r || (r === "cima" && roleOf(p) === "camada"));
   const tops = by("cima");
@@ -253,18 +212,24 @@ export function suggestOutfits(products: CatalogItem[], max = 6): Suggestion[] {
   const seen = new Set<string>();
   const fits = (p: CatalogItem, g: string) => !p.gender || p.gender === "unisex" || g === "unisex" || p.gender === g;
 
-  for (const pal of PALETTES) {
-    for (const [topFam, bottomFam] of [
-      [pal.a, pal.b],
-      [pal.b, pal.a],
-    ] as const) {
+  for (const pal of palettes) {
+    const all = [...pal.a, ...pal.b];
+    // Paletas de 5 cores: qualquer par de cores diferentes da paleta serve (não só a × b).
+    const pairs: [Family[], Family[]][] = isLook(pal)
+      ? [[all, all]]
+      : [
+          [pal.a, pal.b],
+          [pal.b, pal.a],
+        ];
+    for (const [topFam, anyBottomFam] of pairs) {
       for (const top of tops) {
         const tColor = pickColor(top, [...topFam]);
         if (tColor === undefined) continue;
+        const bottomFam = isLook(pal) ? anyBottomFam.filter((f) => f !== familyOf(tColor)) : anyBottomFam;
         const g = top.gender ?? "unisex";
         const bottom = bottoms.find((b) => fits(b, g) && pickColor(b, [...bottomFam]) !== undefined);
         if (!bottom) continue;
-        const shoeFams: Family[] = [...pal.a, ...pal.b, "preto", "branco"];
+        const shoeFams: Family[] = [...pal.a, ...pal.b, ...NEUTRALS];
         const shoe = shoes.find((s) => fits(s, g) && pickColor(s, shoeFams) !== undefined);
         if (!shoe) continue;
         const key = [top.id, bottom.id, shoe.id].sort().join();
@@ -340,4 +305,48 @@ export function boardPieces(items: StoredItem[], products: ProductLite[]) {
       layout: cut ? { ...layout, cutout: true } : layout,
     };
   });
+}
+
+/** Erros da validação da base de dados ao publicar, em português. */
+export function publishError(message: string) {
+  if (/2 to 12 products/i.test(message)) return "um conjunto publicado precisa de 2 a 12 peças.";
+  if (/unpublished product|invalid variant/i.test(message))
+    return "há peças que não estão publicadas na loja ou com uma cor ou tamanho que o produto já não tem. Publique-as ou corrija a cor e o tamanho.";
+  return message;
+}
+
+// ---------- Modelo vestido: o que falta ao conjunto para vestir uma pessoa ----------
+
+/** Partes do corpo que o conjunto não cobre. A IA não as inventa: ou se acrescenta um produto da loja, ou a fotografia não as mostra. */
+export type LookGap = "cima" | "calcas" | "calcado";
+
+export const GAP_LABEL: Record<LookGap, string> = { cima: "parte de cima", calcas: "calças", calcado: "calçado" };
+
+export function lookGaps(roles: Role[]): LookGap[] {
+  const gaps: LookGap[] = [];
+  // Só um casaco em cima: o modelo veste-o fechado (sem camisola por baixo inventada). Sem nada em cima: falta.
+  if (!roles.some((r) => r === "cima" || r === "camada")) gaps.push("cima");
+  if (!roles.includes("calcas")) gaps.push("calcas");
+  if (!roles.includes("calcado")) gaps.push("calcado");
+  return gaps;
+}
+
+/** Produtos publicados da loja que podem preencher uma falta, os da paleta do conjunto primeiro. */
+export function gapCandidates<T extends { id: string; title?: string | null; category?: string | null; garment_type?: string | null; color_options?: string[] | null; published?: boolean }>(
+  gap: LookGap,
+  catalog: T[],
+  exclude: string[],
+  palette?: Palette | undefined,
+  max = 3,
+): T[] {
+  const fits = (p: T) => (palette ? (p.color_options ?? []).some((c) => colorFits(palette, c)) : false);
+  return catalog
+    .filter((p) => p.published !== false && !exclude.includes(p.id) && roleOf(p) === gap)
+    .sort((a, b) => Number(fits(b)) - Number(fits(a)))
+    .slice(0, max);
+}
+
+function colorFits(p: Palette, c: string) {
+  const f = familyOf(c);
+  return f !== "outra" && (NEUTRALS.includes(f) || [...p.a, ...p.b, ...(p.extra ?? [])].includes(f));
 }
