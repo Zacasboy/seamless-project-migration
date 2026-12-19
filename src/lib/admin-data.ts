@@ -218,7 +218,7 @@ export function computeChecks(s: Snapshot, migrationApplied: boolean | undefined
     state: missing.length === 0 ? "pass" : "fail",
     value: missing.length === 0 ? "Completos" : `${missing.length} em falta`,
     limit: "Completos",
-    action: "Preencher morada, NIPC, email e telefone em src/lib/site.ts.",
+    action: "Preencher os dados em falta em src/lib/site.ts.",
     to: "/admin/definicoes",
   });
 

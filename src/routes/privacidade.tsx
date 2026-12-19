@@ -20,7 +20,7 @@ function Page() {
     <LegalPage title="Política de privacidade">
       <h2>Quem é responsável pelos seus dados</h2>
       <p>
-        <Fill v={c.legalName} label="Denominação social" />, NIPC <Fill v={c.nif} label="NIPC" />,
+        <Fill v={c.legalName} label="Nome" />, NIF <Fill v={c.nif} label="NIF" />,
         com sede em <Fill v={c.address} label="Morada" />,{" "}
         <Fill v={c.postalCode} label="Código postal" /> <Fill v={c.city} label="Localidade" />.
         Contacto para assuntos de privacidade: <Fill v={c.email} label="Email" />.

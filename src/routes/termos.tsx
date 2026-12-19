@@ -19,7 +19,7 @@ function Page() {
     <LegalPage title="Termos e condições">
       <h2>Identificação do vendedor</h2>
       <p>
-        <Fill v={c.legalName} label="Denominação social" />, NIPC <Fill v={c.nif} label="NIPC" />,{" "}
+        <Fill v={c.legalName} label="Nome" />, NIF <Fill v={c.nif} label="NIF" />,{" "}
         <Fill v={c.address} label="Morada" />, <Fill v={c.postalCode} label="Código postal" />{" "}
         <Fill v={c.city} label="Localidade" />. Email <Fill v={c.email} label="Email" />, telefone{" "}
         <Fill v={c.phone} label="Telefone" />.
@@ -64,10 +64,6 @@ function Page() {
         Em caso de litígio pode recorrer à entidade de resolução alternativa de litígios de consumo{" "}
         <a href={SITE.ral.url} target="_blank" rel="noopener noreferrer">
           {SITE.ral.name}
-        </a>
-        , ou usar a{" "}
-        <a href={SITE.odrUrl} target="_blank" rel="noopener noreferrer">
-          plataforma europeia de resolução de litígios em linha
         </a>
         . Tem também à disposição o{" "}
         <a href={SITE.complaintsBookUrl} target="_blank" rel="noopener noreferrer">
