@@ -282,7 +282,7 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
         <div className="rule border-t">
           <p className="muted num mx-auto max-w-[1440px] px-6 py-5 text-xs md:px-10">
             © {new Date().getFullYear()} {isPending(c.legalName) ? SITE.name : c.legalName}
-            {!isPending(c.nif) && ` · NIPC ${c.nif}`}
+            {!isPending(c.nif) && ` · NIF ${c.nif}`}
           </p>
         </div>
       </footer>

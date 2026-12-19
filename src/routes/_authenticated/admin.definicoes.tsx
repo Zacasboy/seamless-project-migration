@@ -16,8 +16,8 @@ import { SITE, missingCompanyFields } from "@/lib/site";
 export const Route = createFileRoute("/_authenticated/admin/definicoes")({ component: Page });
 
 const LABELS: Record<string, string> = {
-  legalName: "Denominação social",
-  nif: "NIPC",
+  legalName: "Nome",
+  nif: "NIF",
   address: "Morada",
   postalCode: "Código postal",
   city: "Localidade",

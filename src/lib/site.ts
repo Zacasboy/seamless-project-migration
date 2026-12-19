@@ -11,14 +11,14 @@ export const SITE = {
   // URL público sem barra final, por exemplo https://pallessiani.pt
   url: (import.meta.env["VITE_SITE_URL"] as string | undefined)?.replace(/\/+$/, "") ?? "",
   company: {
-    legalName: PENDING, // denominação social
-    nif: PENDING, // NIPC
-    address: PENDING, // morada completa
-    postalCode: PENDING, // 0000-000
-    city: PENDING,
+    legalName: "Zacarias Barros dos Santos", // empresário em nome individual
+    nif: "309736730", // NIF (em nome individual)
+    address: "Rua Frei António Brandão 25, 2.º andar",
+    postalCode: "2460-047",
+    city: "Alcobaça",
     country: "Portugal",
-    email: PENDING, // email de apoio ao cliente
-    phone: PENDING, // telefone com indicativo
+    email: "zantos.applauseai@gmail.com", // apoio ao cliente
+    phone: "+351 920 019 953",
     hours: "Segunda a sexta, 10h–18h",
   },
   // Entidade de resolução alternativa de litígios (obrigatória no comércio eletrónico em Portugal).
@@ -27,8 +27,7 @@ export const SITE = {
     url: "https://www.cniacc.pt",
   },
   complaintsBookUrl: "https://www.livroreclamacoes.pt",
-  odrUrl: "https://ec.europa.eu/consumers/odr",
-  legalUpdated: "16 de novembro de 2026",
+  legalUpdated: "19 de dezembro de 2026",
 } as const;
 
 export const isPending = (v: string) => !v || v === PENDING;
