@@ -12,13 +12,13 @@ export const SITE = {
   url: (import.meta.env["VITE_SITE_URL"] as string | undefined)?.replace(/\/+$/, "") ?? "",
   company: {
     legalName: "Zacarias Barros dos Santos", // empresário em nome individual
-    nif: PENDING, // NIF (em nome individual)
+    nif: "309736730", // NIF (em nome individual)
     address: "Rua Frei António Brandão 25, 2.º andar",
     postalCode: "2460-047",
     city: "Alcobaça",
     country: "Portugal",
     email: "zantos.applauseai@gmail.com", // apoio ao cliente
-    phone: PENDING, // telefone com indicativo
+    phone: "+351 920 019 953",
     hours: "Segunda a sexta, 10h–18h",
   },
   // Entidade de resolução alternativa de litígios (obrigatória no comércio eletrónico em Portugal).
