@@ -47,7 +47,7 @@ function Page() {
       </p>
       <p>
         Recebe uma referência no fim da compra e pode acompanhar a encomenda em{" "}
-        <Link to="/conta">A minha conta</Link>.
+        <Link to="/account">A minha conta</Link>.
       </p>
 
       <h2>Preços e portes</h2>
