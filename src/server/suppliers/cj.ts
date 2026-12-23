@@ -8,6 +8,7 @@ import {
   cheapestShipping,
   parseDays,
   splitVariantName,
+  stockEach,
   toNumber,
   type SupplierShipping,
   type StockResult,
@@ -230,23 +231,48 @@ export const cjAdapter: SupplierAdapter = {
     // Pedido leve com o token em cache; só pede um novo se não houver.
     await accessToken();
   },
-  async fetchStock(ids) {
-    const out: StockResult[] = [];
-    for (const pid of ids) {
-      const d = await cj<{
-        variantInventories?: { vid: string; inventory?: CjInventory[] | CjInventory }[];
-      }>(`/product/stock/getInventoryByPid?pid=${encodeURIComponent(pid)}`);
-      out.push({
-        externalId: pid,
-        variants: (d.variantInventories ?? []).map((v) => {
-          const stock = sumInventory(v.inventory);
-          return { id: v.vid, sku: null, stock, available: stock === null || stock > 0 };
-        }),
-      });
-    }
-    return out;
-  },
+  fetchStock: (ids) =>
+    stockEach(ids, cjStock, {
+      fatal: (m) => /chave de API|access.?token|api.?key|unauthori[sz]ed/i.test(m),
+      gone: (m) => /not[\s_]*(found|exist)|removed|off.?shel|delisted/i.test(m),
+    }),
 };
+
+type CjStock = { vid: string; inventory?: CjInventory[] | CjInventory };
+
+/** Unidades por variante. Sem quantidades não há confirmação: é um erro, não "disponível". */
+export function cjStockResult(pid: string, rows: CjStock[]): StockResult {
+  if (rows.every((v) => sumInventory(v.inventory) === null))
+    throw new SupplierError("a CJ não indicou as quantidades", "cj");
+  return {
+    externalId: pid,
+    variants: rows.map((v) => {
+      const stock = sumInventory(v.inventory) ?? 0;
+      return { id: v.vid, sku: null, stock, available: stock > 0 };
+    }),
+  };
+}
+
+async function cjStock(pid: string): Promise<StockResult> {
+  const id = encodeURIComponent(pid);
+  try {
+    const d = await cj<{ variantInventories?: CjStock[] } | null>(
+      `/product/stock/getInventoryByPid?pid=${id}`,
+    );
+    return cjStockResult(pid, d?.variantInventories ?? []);
+  } catch (e) {
+    if (e instanceof SupplierError && (e.status === 401 || e.status === 403)) throw e;
+    // Alternativa: a ficha do produto também traz as quantidades por variante.
+    const p = await cj<CjProduct>(`/product/query?pid=${id}&features=enable_inventory`);
+    return cjStockResult(
+      pid,
+      (p?.variants ?? []).map((v) => ({
+        vid: v.vid,
+        ...(v.inventories ? { inventory: v.inventories } : {}),
+      })),
+    );
+  }
+}
 
 /** Só para testes: limpa o token em memória. */
 export function __resetCjForTests() {

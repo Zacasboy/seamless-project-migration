@@ -390,6 +390,10 @@ export type Database = {
         Args: { _items: Json; _shipping: Json; _notes?: string | null };
         Returns: string;
       };
+      place_verified_order: {
+        Args: { _user_id: string; _items: Json; _shipping: Json; _notes?: string | null };
+        Returns: string;
+      };
       cancel_my_email_change_request: { Args: { _id: string }; Returns: undefined };
       order_supplier_refs: {
         Args: { _product_ids: string[] };

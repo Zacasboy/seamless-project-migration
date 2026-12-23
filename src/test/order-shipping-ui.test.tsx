@@ -2,8 +2,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ saveOrder: vi.fn(), order: {} as Record<string, unknown> }));
+const mocks = vi.hoisted(() => ({
+  saveOrder: vi.fn(),
+  checkStock: vi.fn(),
+  order: {} as Record<string, unknown>,
+}));
 vi.mock("@/lib/order-admin.functions", () => ({ saveOrder: mocks.saveOrder }));
+vi.mock("@/lib/suppliers.functions", () => ({ checkOrderSupplierStock: mocks.checkStock }));
 vi.mock("@/integrations/supabase/client", () => {
   const query = (rows: () => unknown[]) => {
     const q = {
@@ -28,6 +33,7 @@ import { Route } from "@/routes/_authenticated/admin.orders";
 
 beforeEach(() => {
   mocks.saveOrder.mockReset();
+  mocks.checkStock.mockReset().mockResolvedValue({ checkedAt: "2026-12-23T10:00:00Z", items: [] });
   mocks.order = {
     id: "0b7c1c52-6a0e-4c55-9b0b-0d4b0f6f1a11",
     user_id: "u1",
@@ -88,4 +94,29 @@ it("não volta a enviar o email sem ser pedido", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "0B7C1C52" }));
   fireEvent.change(screen.getByLabelText("Estado"), { target: { value: "shipped" } });
   expect(screen.getByRole("checkbox")).not.toBeChecked();
+});
+
+it("encomenda por confirmar: verifica o stock ao abrir e mostra cada artigo", async () => {
+  mocks.order["order_items"] = [
+    { id: "i1", title: "Polo", quantity: 3, unit_price: 10, size: "M", color: "Preto" },
+    { id: "i2", title: "Cinto", quantity: 1, unit_price: 10, size: null, color: "Café" },
+  ];
+  mocks.checkStock.mockResolvedValue({
+    checkedAt: "2026-12-23T10:00:00Z",
+    items: [
+      { id: "i1", state: "insufficient", available: 2 },
+      { id: "i2", state: "ok", available: 9 },
+    ],
+  });
+  const Page = Route.options.component!;
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Page />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "0B7C1C52" }));
+  expect(await screen.findByText("Só 2 de 3")).toBeInTheDocument();
+  expect(screen.getByText("Disponível")).toBeInTheDocument();
+  expect(screen.getByText(/Não confirme a encomenda/)).toBeInTheDocument();
+  expect(mocks.checkStock).toHaveBeenCalledTimes(1);
 });

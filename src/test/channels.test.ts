@@ -28,7 +28,7 @@ describe("verificação de canais", () => {
         ...base,
         method: "api",
         products: 3,
-        lastStockCheck: "2026-11-16T02:00:00Z",
+        lastStockCheck: "2026-11-15T09:00:00Z",
         api: { configured: true, ok: true, env },
       }).state,
     ).toBe("warn");

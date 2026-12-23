@@ -3,13 +3,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, SupplierVariantRef } from "@/integrations/supabase/types";
 import { chunks, groupBy, runLimited } from "./batch";
-import { ADAPTERS, SupplierError, type ProviderKey, type StockResult } from "./suppliers";
+import { canon, variantsFor } from "./variant-match";
+import { ADAPTERS, type ProviderKey, type StockResult } from "./suppliers";
 
 type Db = SupabaseClient<Database>;
 
 export type SyncSummary = {
   checked: number;
   outOfStock: number;
+  /** Artigos que o fornecedor não confirmou, mesmo à segunda tentativa. */
+  failed: number;
+  /** Artigos a que não se chegou (falta de tempo ou ligação interrompida). */
+  skipped: number;
   errors: { provider: string; message: string }[];
 };
 
@@ -57,182 +62,408 @@ type ProductWrite = { id: string; values: Tables["products"]["Update"] };
 /**
  * Grava o resultado da sincronização: um pedido por cada conjunto de valores iguais, em vez de
  * dois por produto. Só as ligações cujas variantes mudaram têm valores próprios.
+ * Devolve a primeira falha de escrita: um stock que não ficou gravado não conta como verificado.
  */
-async function saveStock(db: Db, links: LinkWrite[], products: ProductWrite[]) {
+async function saveStock(
+  db: Db,
+  links: LinkWrite[],
+  products: ProductWrite[],
+): Promise<string | null> {
   const grouped = <T extends { id: string; values: object }>(rows: T[]) =>
     [...groupBy(rows, (r) => JSON.stringify(r.values)).values()].flatMap((g) =>
       chunks(g.map((r) => r.id)).map((ids) => ({ values: g[0]!.values as T["values"], ids })),
     );
-  await runLimited([
-    ...grouped(links).map(
-      ({ values, ids }) => () => db.from("product_supplier_links").update(values).in("id", ids),
+  let failure: string | null = null;
+  const run = async (write: PromiseLike<{ error: { message: string } | null }>) => {
+    const { error } = await write;
+    if (error) failure ??= error.message;
+  };
+  // Primeiro os produtos (o que a loja mostra); só depois a data da verificação.
+  await runLimited(
+    grouped(products).map(
+      ({ values, ids }) =>
+        () =>
+          run(db.from("products").update(values).in("id", ids)),
     ),
-    ...grouped(products).map(
-      ({ values, ids }) => () => db.from("products").update(values).in("id", ids),
+  );
+  if (failure) return failure;
+  await runLimited(
+    grouped(links).map(
+      ({ values, ids }) =>
+        () =>
+          run(db.from("product_supplier_links").update(values).in("id", ids)),
     ),
-  ]);
+  );
+  return failure;
 }
 
-export async function syncSupplierStock(db: Db, onlyProductIds?: string[]): Promise<SyncSummary> {
+const LINK_COLUMNS =
+  "id, product_id, external_product_id, external_variants, availability_status, last_checked_at, suppliers(provider_key), products(title)";
+
+type Link = {
+  id: string;
+  product_id: string;
+  external_product_id: string | null;
+  external_variants: unknown;
+  availability_status: string;
+  suppliers: unknown;
+  products: unknown;
+};
+
+const providerOf = (l: Link) => {
+  const key = (l.suppliers as { provider_key: string | null } | null)?.provider_key;
+  return key && key in ADAPTERS ? (key as ProviderKey) : null;
+};
+const titleOf = (l: Link) =>
+  (l.products as { title?: string } | null)?.title ?? l.external_product_id ?? "";
+
+/** Resposta que não confirma nada: falhou, não veio, ou veio sem variantes. */
+function stockFailure(r: StockResult | undefined): string | null {
+  if (!r) return "o fornecedor não devolveu este artigo";
+  if (r.error) return r.error;
+  if (!r.gone && r.variants.length === 0) return "o fornecedor respondeu sem variantes";
+  return null;
+}
+
+/** Grava as respostas do fornecedor e diz que ligações ficaram por confirmar. */
+async function applyStock(db: Db, list: Link[], results: StockResult[]) {
+  const now = new Date().toISOString();
+  const byExternalId = new Map(results.map((r) => [r.externalId, r]));
+  const linkWrites: LinkWrite[] = [];
+  const productWrites: ProductWrite[] = [];
+  const notices: string[] = [];
+  const failed: { link: Link; message: string }[] = [];
+  let checked = 0;
+  let outOfStock = 0;
+  for (const l of list) {
+    const r = byExternalId.get(l.external_product_id!);
+    const failure = stockFailure(r);
+    if (!r || failure) {
+      // Só este produto falhou: mantém o stock e a data da última verificação que resultou.
+      const message = failure ?? "sem resposta";
+      failed.push({ link: l, message });
+      linkWrites.push({ id: l.id, values: { last_error: message.slice(0, 500) } });
+      continue;
+    }
+    // Deixou de estar à venda: todas as variantes ficam esgotadas.
+    const merged = mergeStock(
+      (l.external_variants as SupplierVariantRef[]) ?? [],
+      r.gone ? [] : r.variants,
+    );
+    const status = r.gone ? ("out_of_stock" as const) : productStockStatus(merged);
+    if (r.gone && l.availability_status !== DISCONTINUED)
+      notices.push(
+        `«${titleOf(l)}» deixou de estar à venda e foi retirado da loja (veja Produtos → Retirados pelo fornecedor)`,
+      );
+    if (!r.gone && l.availability_status === DISCONTINUED)
+      notices.push(
+        `«${titleOf(l)}» voltou a estar à venda no fornecedor; continua fora da loja até o publicar`,
+      );
+    checked++;
+    if (status === "out_of_stock") outOfStock++;
+    const same = JSON.stringify(merged) === JSON.stringify(l.external_variants);
+    linkWrites.push({
+      id: l.id,
+      values: {
+        // Variantes iguais às guardadas não se voltam a gravar.
+        ...(same ? {} : { external_variants: merged }),
+        availability_status: r.gone ? DISCONTINUED : status,
+        last_checked_at: now,
+        last_error: r.gone ? "Deixou de estar à venda no fornecedor (Portugal)." : null,
+      },
+    });
+    // Retirado pelo fornecedor: sai da loja (despublicado) e fica para o administrador decidir.
+    productWrites.push({
+      id: l.product_id,
+      values: r.gone ? { stock_status: status, published: false } : { stock_status: status },
+    });
+  }
+  const writeError = await saveStock(db, linkWrites, productWrites);
+  return { now, checked, outOfStock, notices, failed, writeError };
+}
+
+/** Produtos por pedido ao fornecedor: cada grupo fica gravado antes de começar o seguinte. */
+const SYNC_BATCH = 20;
+/** Margem para a função do servidor (máx. 300 s), que ainda verifica os canais a seguir. */
+const SYNC_BUDGET_MS = 200_000;
+
+export async function syncSupplierStock(
+  db: Db,
+  onlyProductIds?: string[],
+  budgetMs = SYNC_BUDGET_MS,
+): Promise<SyncSummary> {
   let q = db
     .from("product_supplier_links")
-    .select(
-      "id, product_id, external_product_id, external_variants, availability_status, supplier_id, suppliers(provider_key), products(title)",
-    )
+    .select(LINK_COLUMNS)
     .not("external_product_id", "is", null)
+    // Os que estão há mais tempo por verificar vão primeiro, caso o tempo não chegue para todos.
+    .order("last_checked_at", { ascending: true, nullsFirst: true })
     .limit(1000);
   if (onlyProductIds?.length) q = q.in("product_id", onlyProductIds);
-  const { data: links, error } = await q;
+  const { data, error } = await q;
   if (error) throw new Error(error.message);
+  const links = (data ?? []) as Link[];
 
-  const summary: SyncSummary = { checked: 0, outOfStock: 0, errors: [] };
-  const byProvider = new Map<ProviderKey, typeof links>();
-  for (const l of links ?? []) {
-    const key = (l.suppliers as unknown as { provider_key: string | null } | null)
-      ?.provider_key as ProviderKey | null;
-    if (!key || !ADAPTERS[key]) continue;
-    byProvider.set(key, [...(byProvider.get(key) ?? []), l]);
-  }
+  const summary: SyncSummary = { checked: 0, outOfStock: 0, failed: 0, skipped: 0, errors: [] };
+  const deadline = Date.now() + budgetMs;
 
-  for (const [key, list] of byProvider) {
+  // Cada fornecedor tem a sua fila de pedidos: um lento não atrasa os outros.
+  const syncProvider = async (key: ProviderKey, list: Link[]) => {
     const adapter = ADAPTERS[key];
+    const report = (message: string) => summary.errors.push({ provider: adapter.name, message });
     if (!adapter.configured()) {
-      summary.errors.push({
-        provider: adapter.name,
-        message: `Faltam as variáveis ${adapter.env.join(", ")}`,
-      });
-      continue;
+      summary.failed += list.length;
+      report(`Faltam as variáveis ${adapter.env.join(", ")}`);
+      return;
     }
-    let results: StockResult[] = [];
-    try {
-      results = await adapter.fetchStock(list.map((l) => l.external_product_id!));
-    } catch (e) {
-      const message = e instanceof SupplierError ? e.message : "Erro inesperado";
-      summary.errors.push({ provider: adapter.name, message });
-      await db
-        .from("suppliers")
-        .update({ last_sync_error: message.slice(0, 500) })
-        .eq("provider_key", key);
-      continue;
-    }
-    const now = new Date().toISOString();
-    const byExternalId = new Map(results.map((r) => [r.externalId, r]));
-    const linkWrites: LinkWrite[] = [];
-    const productWrites: ProductWrite[] = [];
-    for (const l of list) {
-      const r = byExternalId.get(l.external_product_id!);
-      if (!r) continue;
-      const title = (l.products as unknown as { title?: string } | null)?.title ?? l.external_product_id;
-      if (r.error) {
-        // Só este produto falhou: mantém o stock anterior e segue para os outros.
-        summary.errors.push({ provider: adapter.name, message: `${title}: ${r.error}` });
-        linkWrites.push({ id: l.id, values: { last_error: r.error.slice(0, 500), last_checked_at: now } });
-        continue;
+    let checkedAt: string | null = null;
+    let stopped: string | null = null;
+    let skipped = 0;
+    let failed: { link: Link; message: string }[] = [];
+
+    const pass = async (rows: Link[]) => {
+      const batches = chunks(rows, SYNC_BATCH);
+      for (const [i, batch] of batches.entries()) {
+        const rest = batches.slice(i).flat();
+        if (stopped !== null || Date.now() > deadline) {
+          skipped += rest.length;
+          return;
+        }
+        try {
+          const results = await adapter.fetchStock(batch.map((l) => l.external_product_id!));
+          const r = await applyStock(db, batch, results);
+          r.notices.forEach(report);
+          if (r.writeError) throw new Error(`não foi possível gravar o stock: ${r.writeError}`);
+          summary.checked += r.checked;
+          summary.outOfStock += r.outOfStock;
+          if (r.checked) checkedAt = r.now;
+          failed.push(...r.failed);
+        } catch (e) {
+          // Conta, ligação ou base de dados: afeta todos os produtos, pára e avisa.
+          stopped = e instanceof Error ? e.message : "Erro inesperado";
+          skipped += rest.length;
+          return;
+        }
       }
-      // Deixou de estar à venda: todas as variantes ficam esgotadas.
-      const merged = mergeStock((l.external_variants as SupplierVariantRef[]) ?? [], r.gone ? [] : r.variants);
-      const status = r.gone ? ("out_of_stock" as const) : productStockStatus(merged);
-      if (r.gone && l.availability_status !== DISCONTINUED)
-        summary.errors.push({
-          provider: adapter.name,
-          message: `«${title}» deixou de estar à venda e foi retirado da loja (veja Produtos → Retirados pelo fornecedor)`,
-        });
-      if (!r.gone && l.availability_status === DISCONTINUED)
-        summary.errors.push({
-          provider: adapter.name,
-          message: `«${title}» voltou a estar à venda no fornecedor; continua fora da loja até o publicar`,
-        });
-      summary.checked++;
-      if (status === "out_of_stock") summary.outOfStock++;
-      const same = JSON.stringify(merged) === JSON.stringify(l.external_variants);
-      linkWrites.push({
-        id: l.id,
-        values: {
-          // Variantes iguais às guardadas não se voltam a gravar.
-          ...(same ? {} : { external_variants: merged }),
-          availability_status: r.gone ? DISCONTINUED : status,
-          last_checked_at: now,
-          last_error: r.gone ? "Deixou de estar à venda no fornecedor (Portugal)." : null,
-        },
-      });
-      // Retirado pelo fornecedor: sai da loja (despublicado) e fica para o administrador decidir.
-      productWrites.push({
-        id: l.product_id,
-        values: r.gone ? { stock_status: status, published: false } : { stock_status: status },
-      });
+    };
+
+    await pass(list);
+    // Falhas pontuais (limite de pedidos, rede): uma segunda tentativa no fim.
+    if (failed.length && stopped === null && Date.now() < deadline) {
+      const again = failed;
+      failed = [];
+      await pass(again.map((f) => f.link));
     }
-    await saveStock(db, linkWrites, productWrites);
+
+    for (const f of failed) report(`${titleOf(f.link)}: ${f.message}`);
+    if (stopped !== null) report(stopped);
+    else if (skipped)
+      report(`${skipped} artigos ficaram por verificar por falta de tempo. Sincronize de novo.`);
+    summary.failed += failed.length;
+    summary.skipped += skipped;
+
+    const problem =
+      stopped ??
+      (failed.length || skipped
+        ? `${failed.length + skipped} de ${list.length} artigos por confirmar${failed[0] ? ` (${titleOf(failed[0].link)}: ${failed[0].message})` : ""}.`
+        : null);
     await db
       .from("suppliers")
-      .update({ last_synced_at: now, last_sync_error: null })
+      .update({
+        ...(checkedAt ? { last_synced_at: checkedAt } : {}),
+        last_sync_error: problem?.slice(0, 500) ?? null,
+      })
       .eq("provider_key", key);
-  }
+  };
+
+  const byProvider = groupBy(
+    links.filter((l) => providerOf(l)),
+    (l) => providerOf(l)!,
+  );
+  await Promise.all([...byProvider].map(([key, list]) => syncProvider(key as ProviderKey, list)));
   return summary;
 }
 
-export type LineCheck = { product_id: string; size?: string | null };
-export type LineProblem = { product_id: string; reason: "unavailable" };
+export type OrderLine = {
+  product_id: string;
+  size?: string | null | undefined;
+  color?: string | null | undefined;
+  quantity: number;
+};
+
+export type LineState =
+  | "ok"
+  | "missing" // o artigo, a cor ou o tamanho não existe (ou deixou de existir)
+  | "sold_out"
+  | "insufficient" // existe, mas não na quantidade pedida
+  | "choose" // falta escolher a cor ou o tamanho
+  | "unverified"; // não foi possível confirmar
+
+export type LineCheck = OrderLine & {
+  title: string;
+  state: LineState;
+  /** Unidades que o fornecedor tem da variante; null = não indica. */
+  available: number | null;
+};
+
+type ProductInfo = {
+  id: string;
+  title: string;
+  published: boolean;
+  stock_status: string;
+  size_options: string[] | null;
+  color_options: string[] | null;
+};
+
+/** Avalia uma linha contra a resposta em tempo real de um fornecedor. */
+export function checkLine(
+  line: OrderLine,
+  product: Pick<ProductInfo, "size_options" | "color_options">,
+  saved: SupplierVariantRef[],
+  stock: StockResult | undefined,
+): { state: LineState; available: number | null } {
+  if (stock?.gone) return { state: "missing", available: 0 };
+  if (!stock || stockFailure(stock)) return { state: "unverified", available: null };
+  const wanted = variantsFor(product, saved, line);
+  if (wanted.length === 0) return { state: "missing", available: 0 };
+  const fresh = new Map(stock.variants.map((v) => [v.id, v]));
+  const pool = wanted.flatMap((v) => fresh.get(v.id) ?? []);
+  if (pool.length === 0) return { state: "missing", available: 0 };
+  const open = pool.filter((v) => v.available);
+  if (open.length === 0) return { state: "sold_out", available: 0 };
+  if (open.some((v) => v.stock === null)) return { state: "ok", available: null };
+  const most = Math.max(...open.map((v) => v.stock!));
+  return { state: most >= line.quantity ? "ok" : "insufficient", available: most };
+}
+
+/** Tempo de espera pelo fornecedor no checkout: os pedidos vão em fila, um por artigo. */
+const waitFor = (products: number) => Math.min(60_000, 15_000 + products * 2_500);
 
 /**
- * Confirma no fornecedor, em tempo real, que cada linha ainda existe e tem stock.
- * Linhas sem ligação a fornecedor passam. Se o fornecedor não responder, devolve
- * `unverified` para a encomenda seguir como "por confirmar" em vez de bloquear a venda.
+ * Confirma no fornecedor, em tempo real, que cada linha existe na cor e no tamanho escolhidos e
+ * que há unidades suficientes. O que não se conseguir confirmar fica "unverified": quem chama
+ * decide, e o checkout não aceita. As respostas ficam gravadas, por isso a loja também se atualiza.
  */
-export async function checkLinesWithSuppliers(
-  refs: {
-    product_id: string;
-    provider_key: string;
-    external_product_id: string;
-    external_variants: unknown;
-  }[],
-  lines: LineCheck[],
-): Promise<{ problems: LineProblem[]; unverified: string[] }> {
-  const problems: LineProblem[] = [];
-  const unverified: string[] = [];
-  const byProvider = new Map<ProviderKey, typeof refs>();
-  for (const r of refs) {
-    const k = r.provider_key as ProviderKey;
-    if (ADAPTERS[k]?.configured()) byProvider.set(k, [...(byProvider.get(k) ?? []), r]);
-    else unverified.push(r.product_id);
-  }
+export async function verifyLines(
+  db: Db,
+  lines: OrderLine[],
+  opts: { requirePublished?: boolean; timeoutMs?: number } = {},
+): Promise<LineCheck[]> {
+  const ids = [...new Set(lines.map((l) => l.product_id))];
+  const [products, linkRows] = await Promise.all([
+    db
+      .from("products")
+      .select("id, title, published, stock_status, size_options, color_options")
+      .in("id", ids),
+    db
+      .from("product_supplier_links")
+      .select(LINK_COLUMNS)
+      .not("external_product_id", "is", null)
+      .in("product_id", ids),
+  ]);
+  if (products.error) throw new Error(products.error.message);
+  if (linkRows.error) throw new Error(linkRows.error.message);
+  const byId = new Map(((products.data ?? []) as ProductInfo[]).map((p) => [p.id, p]));
+  const links = ((linkRows.data ?? []) as Link[]).filter((l) => providerOf(l));
+
+  const answers = new Map<string, StockResult>(); // por ligação
+  const timeoutMs = opts.timeoutMs ?? waitFor(links.length);
   await Promise.all(
-    [...byProvider].map(async ([k, list]) => {
-      let res: StockResult[];
+    [...groupBy(links, (l) => providerOf(l)!)].map(async ([key, list]) => {
+      const adapter = ADAPTERS[key as ProviderKey];
+      if (!adapter.configured()) return;
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        res = await Promise.race([
-          ADAPTERS[k].fetchStock([...new Set(list.map((r) => r.external_product_id))]),
-          new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), 8000)),
+        const results = await Promise.race([
+          adapter.fetchStock([...new Set(list.map((l) => l.external_product_id!))]),
+          new Promise<never>((_, rej) => {
+            timer = setTimeout(() => rej(new Error("tempo esgotado")), timeoutMs);
+          }),
         ]);
-      } catch {
-        unverified.push(...list.map((r) => r.product_id));
-        return;
-      }
-      for (const r of list) {
-        const stock = res.find((x) => x.externalId === r.external_product_id);
-        // Falha pontual deste produto: a encomenda segue como "por confirmar".
-        if (stock?.error) {
-          unverified.push(r.product_id);
-          continue;
+        const byExternalId = new Map(results.map((r) => [r.externalId, r]));
+        for (const l of list) {
+          const r = byExternalId.get(l.external_product_id!);
+          if (r) answers.set(l.id, r);
         }
-        const saved = (r.external_variants as { id: string; size: string | null }[]) ?? [];
-        for (const line of lines.filter((l) => l.product_id === r.product_id)) {
-          if (!stock) {
-            problems.push({ product_id: r.product_id, reason: "unavailable" });
-            continue;
-          }
-          const wanted = line.size
-            ? saved
-                .filter((v) => (v.size ?? "").toLowerCase() === line.size!.toLowerCase())
-                .map((v) => v.id)
-            : saved.map((v) => v.id);
-          const pool = wanted.length
-            ? stock.variants.filter((v) => wanted.includes(v.id))
-            : stock.variants;
-          if (!pool.some((v) => v.available))
-            problems.push({ product_id: r.product_id, reason: "unavailable" });
-        }
+        // Falhar a gravar não muda a resposta do fornecedor.
+        const saved = await applyStock(db, list, results);
+        if (saved.writeError) console.error("[verificar stock] gravar", saved.writeError);
+      } catch (e) {
+        console.error(`[verificar stock] ${adapter.name}:`, (e as Error).message);
+      } finally {
+        clearTimeout(timer);
       }
     }),
   );
-  return { problems, unverified };
+
+  // A mesma variante em duas linhas conta junta.
+  const keyOf = (l: OrderLine) => [l.product_id, canon(l.size), canon(l.color)].join("|");
+  const totals = new Map<string, number>();
+  for (const l of lines) totals.set(keyOf(l), (totals.get(keyOf(l)) ?? 0) + l.quantity);
+
+  const RANK: LineState[] = ["ok", "insufficient", "unverified", "sold_out", "missing"];
+  return lines.map((line) => {
+    const p = byId.get(line.product_id);
+    const result = (state: LineState, available: number | null = null): LineCheck => ({
+      ...line,
+      title: p?.title ?? "Artigo",
+      state,
+      available,
+    });
+    if (!p || (opts.requirePublished && !p.published)) return result("missing", 0);
+    const sizes = p.size_options ?? [];
+    const colors = p.color_options ?? [];
+    if ((sizes.length > 0 && !line.size) || (colors.length > 1 && !line.color))
+      return result("choose");
+    const has = (list: string[], v: string | null | undefined) =>
+      !v || list.some((x) => canon(x) === canon(v));
+    if (opts.requirePublished && (!has(sizes, line.size) || !has(colors, line.color)))
+      return result("missing", 0);
+
+    const mine = links.filter((l) => l.product_id === line.product_id);
+    if (mine.length === 0) {
+      // Stock próprio: vale o estado posto à mão no painel; "por confirmar" não chega.
+      if (p.stock_status === "out_of_stock") return result("sold_out", 0);
+      return result(p.stock_status === "unknown" ? "unverified" : "ok");
+    }
+    const wanted = {
+      ...line,
+      color: line.color || (colors.length === 1 ? colors[0] : null),
+      quantity: totals.get(keyOf(line))!,
+    };
+    const best = mine
+      .map((l) =>
+        checkLine(
+          wanted,
+          p,
+          (l.external_variants as SupplierVariantRef[]) ?? [],
+          answers.get(l.id),
+        ),
+      )
+      .sort((a, b) => RANK.indexOf(a.state) - RANK.indexOf(b.state))[0]!;
+    return result(best.state, best.available);
+  });
+}
+
+/** Mensagem para o cliente quando há linhas que não podem ser encomendadas; null = tudo confirmado. */
+export function orderBlockMessage(checks: LineCheck[]): string | null {
+  const bad = checks.filter((c) => c.state !== "ok");
+  if (bad.length === 0) return null;
+  const name = (c: LineCheck) => {
+    const detail = [c.color, c.size].filter(Boolean).join(", ");
+    return `«${c.title}»${detail ? ` (${detail})` : ""}`;
+  };
+  const text: Record<Exclude<LineState, "ok">, (c: LineCheck) => string> = {
+    missing: (c) => `${name(c)} já não está disponível nesta opção.`,
+    sold_out: (c) => `${name(c)} esgotou.`,
+    insufficient: (c) =>
+      `${name(c)} só tem ${c.available} ${c.available === 1 ? "unidade disponível" : "unidades disponíveis"}.`,
+    choose: (c) => `Escolha a cor e o tamanho de ${name(c)} na página do artigo.`,
+    unverified: (c) => `Não conseguimos confirmar agora se ${name(c)} está disponível.`,
+  };
+  const parts = [...new Set(bad.map((c) => text[c.state as Exclude<LineState, "ok">](c)))];
+  const next = bad.every((c) => c.state === "unverified")
+    ? "Tente de novo dentro de alguns minutos."
+    : "Reveja o carrinho antes de continuar.";
+  return `${parts.join(" ")} ${next}`;
 }

@@ -356,7 +356,7 @@ export function mapAliExpressFreight(result: unknown): SupplierShipping | null {
 
 // "All SKU Unsaleable": nenhuma variante se vende para Portugal (produto retirado ou sem envio).
 export const isGone = (e: unknown, msg: string) =>
-  (e instanceof SupplierError && e.status === 404) || /unsaleable|not\s*found|não encontrado|offline|off.?shelf|delisted|not exist/i.test(msg);
+  (e instanceof SupplierError && e.status === 404) || /unsaleable|not[\s_]*found|não encontrado|offline|off.?shelf|delisted|not[\s_]*exist/i.test(msg);
 export const isAccountError = (msg: string) => /token|sign|app.?key|auth|permission|credencia|autoriza/i.test(msg);
 
 export const aliexpressAdapter: SupplierAdapter = {
