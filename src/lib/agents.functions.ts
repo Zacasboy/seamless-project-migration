@@ -261,7 +261,7 @@ export const updateRulesSettings = createServerFn({ method: "POST" })
       .object({
         enabled: z.boolean(),
         autonomy: z.enum(["auto", "propor"]),
-        rules: z.record(z.enum(ruleKeys), z.boolean()),
+        rules: z.partialRecord(z.enum(ruleKeys), z.boolean()),
         product_language: z.enum(["manter", "pt", "en"]),
       })
       .parse(d),

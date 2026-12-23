@@ -38,7 +38,7 @@ export const orderInputSchema = z.object({
   shipping: shippingSchema,
   notes: z.string().trim().max(1000).optional().default(""),
   acceptTerms: z.literal(true, {
-    errorMap: () => ({ message: "Tem de aceitar os termos e condições." }),
+    error: "Tem de aceitar os termos e condições.",
   }),
 });
 
