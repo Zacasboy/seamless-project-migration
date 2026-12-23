@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export const Route = createFileRoute("/_authenticated/admin/utilizadores")({ component: Page });
+export const Route = createFileRoute("/_authenticated/admin/users")({ component: Page });
 
 function Page() {
   const qc = useQueryClient();

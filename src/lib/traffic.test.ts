@@ -9,16 +9,16 @@ const h = (s: string, t: string, event: string, path: string, extra: Partial<Hit
 const hits: Hit[] = [
   // Visita 1: anúncio Meta → produto → carrinho → checkout → encomenda
   h("a", "00", "view", "/", { channel: "pago-meta", source: "instagram", campaign: "inverno" }),
-  h("a", "01", "view", "/produto/p1", { channel: "pago-meta", source: "instagram", campaign: "inverno", product_id: "P1" }),
-  h("a", "02", "cart", "/produto/p1", { channel: "pago-meta", source: "instagram", campaign: "inverno", product_id: "P1", value: 50 }),
-  h("a", "03", "view", "/encomendar", { channel: "pago-meta", source: "instagram", campaign: "inverno" }),
-  h("a", "04", "checkout", "/encomendar", { channel: "pago-meta", source: "instagram", campaign: "inverno" }),
-  h("a", "05", "order", "/encomendar", { channel: "pago-meta", source: "instagram", campaign: "inverno", value: 50 }),
+  h("a", "01", "view", "/product/p1", { channel: "pago-meta", source: "instagram", campaign: "inverno", product_id: "P1" }),
+  h("a", "02", "cart", "/product/p1", { channel: "pago-meta", source: "instagram", campaign: "inverno", product_id: "P1", value: 50 }),
+  h("a", "03", "view", "/checkout", { channel: "pago-meta", source: "instagram", campaign: "inverno" }),
+  h("a", "04", "checkout", "/checkout", { channel: "pago-meta", source: "instagram", campaign: "inverno" }),
+  h("a", "05", "order", "/checkout", { channel: "pago-meta", source: "instagram", campaign: "inverno", value: 50 }),
   // Visita 2: pesquisa Google, sai logo
-  h("b", "00", "view", "/loja", { channel: "pesquisa", source: "google.pt", device: "desktop" }),
+  h("b", "00", "view", "/shop", { channel: "pesquisa", source: "google.pt", device: "desktop" }),
   // Visita 3: direto, vê produto e sai
   h("c", "00", "view", "/", {}),
-  h("c", "01", "view", "/produto/p2", { product_id: "P2" }),
+  h("c", "01", "view", "/product/p2", { product_id: "P2" }),
 ];
 
 describe("tráfego", () => {
@@ -26,7 +26,7 @@ describe("tráfego", () => {
   it("conta as visitas por país, com desconhecidos à parte", () => {
     const withCountry = toSessions([
       h("x", "00", "view", "/", { country: null }),
-      h("x", "01", "view", "/loja", { country: "PT" }),
+      h("x", "01", "view", "/shop", { country: "PT" }),
       h("y", "00", "view", "/", { country: "PT" }),
       h("z", "00", "view", "/", { country: "ES" }),
       h("w", "00", "view", "/"),
@@ -37,7 +37,7 @@ describe("tráfego", () => {
   it("agrupa em visitas com percurso e ações", () => {
     expect(s).toHaveLength(3);
     const a = s.find((x) => x.id === "a")!;
-    expect(a.pages).toEqual(["/", "/produto/p1", "/encomendar"]);
+    expect(a.pages).toEqual(["/", "/product/p1", "/checkout"]);
     expect([a.cart, a.checkout, a.order, a.revenue]).toEqual([true, true, true, 50]);
   });
   it("resumo, funil e canais", () => {
@@ -51,7 +51,7 @@ describe("tráfego", () => {
   });
   it("entradas, saídas, percursos, campanhas e produtos", () => {
     expect(landingPages(s)[0]).toEqual(["/", 2]);
-    expect(exitPages(s).map((x) => x[0])).toContain("/encomendar");
+    expect(exitPages(s).map((x) => x[0])).toContain("/checkout");
     expect(paths(s)[0]![0]).toMatch(/→/);
     expect(campaigns(s)[0]).toMatchObject({ channel: "pago-meta", campaign: "inverno", orders: 1, revenue: 50 });
     expect(topProducts(s)[0]).toEqual({ id: "P1", views: 1, carts: 1, orders: 1 });

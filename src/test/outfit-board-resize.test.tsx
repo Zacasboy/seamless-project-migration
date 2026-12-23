@@ -38,7 +38,7 @@ describe("OutfitBoard: zonas sobre a fotografia por IA", () => {
 
   it("na loja, a peça fica clicável na zona detetada, não na posição da composição", () => {
     const { container } = render(<OutfitBoard title="T" pieces={[zoned]} photo="https://x.supabase.co/ia.png" hotspots />);
-    const a = container.querySelector('a[href="/produto/casaco"]') as HTMLElement;
+    const a = container.querySelector('a[href="/product/casaco"]') as HTMLElement;
     expect(a.style.left).toBe("20%");
     expect(a.style.top).toBe("30%");
     expect(a.style.height).toBe("40%");
@@ -46,19 +46,19 @@ describe("OutfitBoard: zonas sobre a fotografia por IA", () => {
 
   it("sobre a fotografia, uma peça sem zona não ganha contorno nem ligação solta", () => {
     const { container } = render(<OutfitBoard title="T" pieces={[piece]} photo="https://x.supabase.co/ia.png" showRegions />);
-    expect(container.querySelector('a[href="/produto/casaco"]')).toBeNull();
+    expect(container.querySelector('a[href="/product/casaco"]')).toBeNull();
   });
 
   it("zonas antigas ajustadas à mão (altura guardada) continuam a valer", () => {
     const { container } = render(
       <OutfitBoard title="T" pieces={[{ ...piece, layout: { ...piece.layout, h: 30 } }]} photo="https://x.supabase.co/ia.png" hotspots />,
     );
-    expect((container.querySelector('a[href="/produto/casaco"]') as HTMLElement).style.height).toBe("30%");
+    expect((container.querySelector('a[href="/product/casaco"]') as HTMLElement).style.height).toBe("30%");
   });
 
   it("sem fotografia, a zona é ignorada (o recorte mantém a posição e a proporção)", () => {
     const { container } = render(<OutfitBoard title="T" pieces={[zoned]} />);
-    const a = container.querySelector('a[href="/produto/casaco"]') as HTMLElement;
+    const a = container.querySelector('a[href="/product/casaco"]') as HTMLElement;
     expect(a.style.height).toBe("");
     expect(a.style.left).toBe("10%");
   });

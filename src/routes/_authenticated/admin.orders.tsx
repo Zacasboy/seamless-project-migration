@@ -24,7 +24,7 @@ import {
   statusTone,
 } from "@/lib/orders";
 
-export const Route = createFileRoute("/_authenticated/admin/encomendas")({ component: Page });
+export const Route = createFileRoute("/_authenticated/admin/orders")({ component: Page });
 
 const STATUSES = Object.keys(ORDER_STATUS) as OrderStatus[];
 

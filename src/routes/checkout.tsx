@@ -14,7 +14,7 @@ import { paymentInfo, payOrder } from "@/lib/payments.functions";
 import { seo } from "@/lib/site";
 import { supabase } from "@/integrations/supabase/client";
 
-export const Route = createFileRoute("/encomendar")({
+export const Route = createFileRoute("/checkout")({
   ssr: false,
   head: () =>
     seo({
@@ -66,7 +66,7 @@ function Checkout() {
   // Sem sessão, segue logo para a entrada e volta aqui depois. O carrinho fica guardado.
   const needsLogin = session === "out" && hasItems;
   useEffect(() => {
-    if (needsLogin) void nav({ to: "/auth", search: { redirect: "/encomendar" }, replace: true });
+    if (needsLogin) void nav({ to: "/auth", search: { redirect: "/checkout" }, replace: true });
   }, [needsLogin, nav]);
 
   async function submit(e: React.FormEvent) {
@@ -112,7 +112,7 @@ function Checkout() {
         }
       }
       cart.clear();
-      await nav({ to: "/obrigado", search: { encomenda: id } });
+      await nav({ to: "/order-confirmation", search: { encomenda: id } });
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Não foi possível registar a encomenda.");
     } finally {
@@ -135,7 +135,7 @@ function Checkout() {
         <div className="mx-auto max-w-xl px-6 py-24 text-center">
           <h1 className="text-4xl">O carrinho está vazio</h1>
           <Button asChild className="mt-8">
-            <Link to="/loja">Explorar a loja</Link>
+            <Link to="/shop">Explorar a loja</Link>
           </Button>
         </div>
       </StoreLayout>
@@ -216,11 +216,11 @@ function Checkout() {
               />
               <span>
                 Li e aceito os{" "}
-                <Link to="/termos" target="_blank" className="underline underline-offset-4">
+                <Link to="/terms-and-conditions" target="_blank" className="underline underline-offset-4">
                   termos e condições
                 </Link>{" "}
                 e a{" "}
-                <Link to="/privacidade" target="_blank" className="underline underline-offset-4">
+                <Link to="/privacy-policy" target="_blank" className="underline underline-offset-4">
                   política de privacidade
                 </Link>
                 .

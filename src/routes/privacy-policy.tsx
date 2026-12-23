@@ -3,13 +3,13 @@ import { Fill, LegalPage } from "@/components/LegalPage";
 import { SITE, seo } from "@/lib/site";
 import { reopenConsent } from "@/lib/consent";
 
-export const Route = createFileRoute("/privacidade")({
+export const Route = createFileRoute("/privacy-policy")({
   head: () =>
     seo({
       title: "Política de privacidade",
       description:
         "Como a Pallessiani trata os seus dados pessoais e utiliza cookies, segundo o RGPD.",
-      path: "/privacidade",
+      path: "/privacy-policy",
     }),
   component: Page,
 });

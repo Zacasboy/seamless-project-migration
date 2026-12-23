@@ -299,7 +299,7 @@ export function SupplierLinkImport() {
       toast.success("Produto importado e ligado ao fornecedor", {
         action: {
           label: "Ver na loja",
-          onClick: () => window.open(`/produto/${r.slug}`, "_blank", "noopener"),
+          onClick: () => window.open(`/product/${r.slug}`, "_blank", "noopener"),
         },
       });
       setPreview(null);

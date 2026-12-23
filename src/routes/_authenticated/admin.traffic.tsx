@@ -20,7 +20,7 @@ import {
 } from "@/lib/traffic";
 import { countryName, num, pct, PERIODS, useTraffic, type Period } from "@/lib/traffic-data";
 
-export const Route = createFileRoute("/_authenticated/admin/trafego")({ component: Page });
+export const Route = createFileRoute("/_authenticated/admin/traffic")({ component: Page });
 
 const DEVICE_LABEL: Record<string, string> = { mobile: "Telemóvel", tablet: "Tablet", desktop: "Computador" };
 

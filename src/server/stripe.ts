@@ -84,7 +84,7 @@ export function sessionParams(
   lines: Line[],
   opts: { origin: string; email?: string | undefined },
 ): Stripe.Checkout.SessionCreateParams {
-  const back = `${opts.origin}/obrigado?encomenda=${order.id}`;
+  const back = `${opts.origin}/order-confirmation?encomenda=${order.id}`;
   const tax = taxFor(shippingOf(order.shipping).postal_code);
   const rates = tax.rate ? { tax_rates: [tax.rate] } : {};
   const shippingCents = toCents(order.shipping_cost);

@@ -15,7 +15,8 @@ const item = { product_id: "11111111-1111-4111-8111-111111111111", quantity: 1 }
 
 describe("redirecionamento após login", () => {
   it("aceita só caminhos internos", () => {
-    expect(safeRedirect("/encomendar")).toBe("/encomendar");
+    expect(safeRedirect("/checkout")).toBe("/checkout");
+    expect(safeRedirect("/encomendar")).toBe("/checkout");
     expect(safeRedirect("//evil.com")).toBeUndefined();
     expect(safeRedirect("https://evil.com")).toBeUndefined();
     expect(safeRedirect("/../admin")).toBeUndefined();

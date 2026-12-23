@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- colunas novas de page_views fora dos tipos gerados */
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { currentPath } from "@/lib/legacy-paths";
 import { toSessions, type Hit } from "@/lib/traffic";
 
 export const PERIODS = [7, 30, 90] as const;
@@ -36,8 +37,10 @@ export function useTraffic(days: Period) {
             ? "Falta aplicar a atualização da base de dados do tráfego (migration traffic_events)."
             : "Não foi possível ler o tráfego.",
         );
+      // Visitas anteriores à mudança de endereços contam na mesma página.
+      const rows = ((hits.data ?? []) as Hit[]).map((h) => ({ ...h, path: currentPath(h.path) }));
       const names = new Map((products.data ?? []).map((p) => [p.id, p] as const));
-      return { sessions: toSessions((hits.data ?? []) as Hit[]), names, truncated: (hits.data ?? []).length >= 50000 };
+      return { sessions: toSessions(rows), names, truncated: (hits.data ?? []).length >= 50000 };
     },
     staleTime: 60_000,
   });

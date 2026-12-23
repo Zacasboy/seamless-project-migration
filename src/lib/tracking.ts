@@ -64,7 +64,7 @@ export type ShippedOrder = Tracking & {
 export function shippedEmail(o: ShippedOrder, siteUrl: string) {
   const ref = orderRef(o.id);
   const link = trackingLink(o);
-  const account = `${siteUrl}/conta`;
+  const account = `${siteUrl}/account`;
   const first = o.name.trim().split(/\s+/)[0] ?? "";
   const hello = first ? `Olá ${first},` : "Olá,";
   const items = o.items.map((i) => {

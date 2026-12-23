@@ -34,7 +34,7 @@ function NotFoundComponent() {
       </p>
       <div className="mt-10 flex flex-wrap justify-center gap-3">
         <Link
-          to="/loja"
+          to="/shop"
           className="inline-flex h-11 items-center bg-primary px-6 text-sm font-medium text-primary-foreground hover:bg-primary/90"
         >
           Ver a loja
@@ -178,7 +178,7 @@ function RootComponent() {
   useEffect(() => trackAnalyticsPage(path), [path]);
   // Medição própria: todas as páginas da loja (a de produto regista-se a si própria, com o artigo).
   useEffect(() => {
-    if (!path.startsWith("/admin") && !path.startsWith("/produto/") && !path.startsWith("/api")) trackView(path);
+    if (!path.startsWith("/admin") && !path.startsWith("/product/") && !path.startsWith("/api")) trackView(path);
   }, [path]);
 
   const isAdmin = path.startsWith("/admin");
