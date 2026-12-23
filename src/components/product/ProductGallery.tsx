@@ -21,6 +21,7 @@ export function ProductGallery({
   eager,
   globalKeys,
   opens,
+  swap,
   note,
 }: {
   photos: VariantPhoto[];
@@ -33,6 +34,8 @@ export function ProductGallery({
   globalKeys?: boolean;
   /** Vista rápida: a fotografia abre a partir do cartão. */
   opens?: boolean;
+  /** A última mudança foi de cor. */
+  swap?: boolean;
   note?: string | undefined;
 }) {
   const [zoom, setZoom] = useState(false);
@@ -129,6 +132,7 @@ export function ProductGallery({
           zoom={zoom}
           eager={eager}
           opens={opens}
+          swap={swap}
         />
         {photo.color && !zoom && (
           <p

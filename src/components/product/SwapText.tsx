@@ -1,5 +1,5 @@
 /**
- * Palavra que muda com a escolha: as letras novas entram desfocadas, uma a seguir à outra. É só visual;
+ * Palavra que muda com a escolha: as letras novas aparecem uma a seguir à outra. É só visual;
  * o texto para leitores de ecrã fica inteiro em quem a usa.
  */
 export function SwapText({ text, className }: { text: string; className?: string }) {
@@ -15,7 +15,7 @@ export function SwapText({ text, className }: { text: string; className?: string
                 <span
                   key={i}
                   className="swap-letter inline-block"
-                  style={{ animationDelay: `${Math.min(before + i, 18) * 16}ms` }}
+                  style={{ animationDelay: `${Math.min(before + i, 18) * 12}ms` }}
                 >
                   {c}
                 </span>
