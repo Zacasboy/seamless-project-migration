@@ -92,7 +92,8 @@ export const channelOf = (name: string): Channel =>
   CHANNELS[name] ?? { method: "csv", note: "Sem ligação conhecida: importar por CSV." };
 
 // Tempo máximo entre verificações antes de o canal ser assinalado.
-export const STALE_API_HOURS = 6;
+/** A sincronização é diária e, no plano Hobby, pode começar até uma hora depois da marcada. */
+export const STALE_API_HOURS = 26;
 export const STALE_CSV_DAYS = 7;
 
 export type ChannelState = "ok" | "warn" | "fail" | "info";

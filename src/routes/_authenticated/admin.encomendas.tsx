@@ -183,6 +183,15 @@ function Page() {
   );
 }
 
+const STOCK_CHECK = {
+  ok: { label: "Disponível", tone: "pass" },
+  sold_out: { label: "Esgotado", tone: "fail" },
+  insufficient: { label: "Stock insuficiente", tone: "fail" },
+  missing: { label: "Já não existe", tone: "fail" },
+  choose: { label: "Sem cor ou tamanho", tone: "warn" },
+  unverified: { label: "Por confirmar", tone: "warn" },
+} as const;
+
 const EMAIL_PROBLEM = {
   not_configured: "falta definir SMTP_PASSWORD na Vercel.",
   no_address: "o cliente não tem email na conta.",
@@ -240,8 +249,16 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
     mutationFn: () => checkOrderSupplierStock({ data: { orderId: order!.id } }),
     onError: (e: Error) => toast.error(e.message),
   });
-  const resetStock = stock.reset;
-  useEffect(() => resetStock(), [order?.id, resetStock]);
+  // Encomenda por confirmar: verifica logo ao abrir, sem ser preciso carregar no botão.
+  const { reset: resetStock, mutate: checkStock } = stock;
+  const orderId = order?.id;
+  const pending = order?.status === "pending";
+  useEffect(() => {
+    resetStock();
+    if (orderId && pending) checkStock();
+  }, [orderId, pending, resetStock, checkStock]);
+  const stockOf = (itemId: string) => stock.data?.items.find((i) => i.id === itemId);
+  const stockIssues = (stock.data?.items ?? []).filter((i) => i.state !== "ok").length;
 
   const sh = order ? shippingOf(order.shipping) : {};
   return (
@@ -339,21 +356,33 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
               </div>
               {stock.data && (
                 <div role="status" className="mt-3 space-y-1">
-                  {stock.data.linked === 0 ? (
-                    <p>Nenhum artigo desta encomenda está ligado a um fornecedor por API.</p>
-                  ) : stock.data.problems.length > 0 ? (
+                  <ul className="space-y-1">
+                    {(order.order_items ?? []).map((i) => {
+                      const c = stockOf(i.id);
+                      if (!c) return null;
+                      return (
+                        <li key={i.id} className="flex justify-between gap-3">
+                          <span>
+                            {[i.title, i.color, i.size].filter(Boolean).join(" · ")}
+                          </span>
+                          <StatusPill tone={STOCK_CHECK[c.state].tone}>
+                            {c.state === "insufficient"
+                              ? `Só ${c.available} de ${i.quantity}`
+                              : STOCK_CHECK[c.state].label}
+                          </StatusPill>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {stockIssues > 0 ? (
                     <p className="text-destructive">
-                      Esgotado no fornecedor: {stock.data.problems.join(", ")}. Não confirme sem
+                      Não confirme a encomenda sem resolver {stockIssues === 1 ? "este artigo" : "estes artigos"} ou
                       falar com o cliente.
                     </p>
                   ) : (
-                    <p className="text-success">Todos os artigos ligados estão disponíveis.</p>
+                    <p className="text-success">Todos os artigos estão disponíveis.</p>
                   )}
-                  {stock.data.unverified.length > 0 && (
-                    <p className="text-muted-foreground">
-                      Sem resposta do fornecedor para: {stock.data.unverified.join(", ")}.
-                    </p>
-                  )}
+                  <p className="text-muted-foreground">Verificado em {dateTime(stock.data.checkedAt)}</p>
                 </div>
               )}
             </div>

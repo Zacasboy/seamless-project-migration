@@ -238,7 +238,7 @@ function Checkout() {
             disabled={busy || payments.isLoading}
           >
             {busy
-              ? "A enviar a encomenda…"
+              ? "A confirmar o stock e a enviar…"
               : online
                 ? "Continuar para o pagamento"
                 : "Enviar encomenda"}

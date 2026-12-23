@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { euro } from "@/lib/cart";
 import { STORE_CATEGORIES, mapCategory, mapGender, type StoreCategory } from "@/lib/import-products";
 import {
+  getStockHealth,
   getSupplierStatus,
   importSupplierProduct,
   previewSupplierProduct,
@@ -44,13 +45,15 @@ export function SupplierConnections() {
     queryFn: () => getSupplierStatus(),
   });
   const sync = useMutation({
-    mutationFn: () => syncSuppliersNow(),
+    mutationFn: (productIds?: string[]) =>
+      syncSuppliersNow({ data: productIds ? { productIds } : {} }),
     onSuccess: (s) => {
-      if (s.errors.length)
-        toast.warning(
-          `Sincronização com avisos: ${s.errors.map((e) => `${e.provider}: ${e.message}`).join("; ")}`,
-        );
-      else toast.success(`${s.checked} produtos verificados, ${s.outOfStock} esgotados`);
+      const done = `${s.checked} artigos confirmados, ${s.outOfStock} esgotados`;
+      const open = s.failed + s.skipped;
+      if (open) toast.warning(`${done}, ${open} por confirmar. Veja a lista abaixo.`);
+      else if (s.errors.length)
+        toast.warning(`${done}. ${s.errors.map((e) => e.message).join("; ")}`);
+      else toast.success(`${done}.`);
       void qc.invalidateQueries({ queryKey: ["admin"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -108,12 +111,12 @@ export function SupplierConnections() {
         <div>
           <h2 className="text-xl">Fornecedores ligados por API</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            O stock dos produtos importados por API é verificado no fornecedor antes de cada
-            encomenda e sincronizado periodicamente. As chaves ficam só no servidor.
+            Nenhuma encomenda é aceite sem confirmar no fornecedor a cor, o tamanho e a quantidade.
+            Todos os artigos são também verificados uma vez por dia. As chaves ficam só no servidor.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => sync.mutate()} disabled={sync.isPending}>
+          <Button variant="outline" onClick={() => sync.mutate(undefined)} disabled={sync.isPending}>
             {sync.isPending ? "A sincronizar…" : "Sincronizar stock agora"}
           </Button>
           <Button
@@ -126,6 +129,7 @@ export function SupplierConnections() {
           </Button>
         </div>
       </div>
+      <StockHealth busy={sync.isPending} onRetry={(ids) => sync.mutate(ids)} />
       {status.isError ? (
         <p role="alert" className="p-5 text-sm text-destructive">
           {(status.error as Error).message}
@@ -186,6 +190,50 @@ export function SupplierConnections() {
         </ul>
       )}
     </Panel>
+  );
+}
+
+/** Artigos à venda sem stock confirmado: fica à vista, em vez de desaparecer com o aviso. */
+function StockHealth({ busy, onRetry }: { busy: boolean; onRetry: (ids: string[]) => void }) {
+  const health = useQuery({ queryKey: ["admin", "stock-health"], queryFn: () => getStockHealth() });
+  if (health.isError)
+    return (
+      <p role="alert" className="border-b p-5 text-sm text-destructive">
+        {(health.error as Error).message}
+      </p>
+    );
+  if (!health.data) return <div className="h-16 animate-pulse border-b bg-muted" aria-busy="true" />;
+  const { total, confirmed, issues } = health.data;
+  const retry = [...new Set(issues.filter((i) => i.retry).map((i) => i.productId))].slice(0, 100);
+  return (
+    <section className="border-b p-5 text-sm" aria-label="Stock confirmado">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p>
+          <StatusPill tone={issues.length ? "warn" : "pass"}>
+            {`${confirmed} de ${total}`}
+          </StatusPill>{" "}
+          artigos à venda com o stock confirmado
+        </p>
+        {retry.length > 0 && (
+          <Button size="sm" variant="outline" onClick={() => onRetry(retry)} disabled={busy}>
+            {busy ? "A verificar…" : "Verificar só os que faltam"}
+          </Button>
+        )}
+      </div>
+      {issues.length > 0 && (
+        <ul className="mt-3 max-h-72 divide-y overflow-y-auto border-y">
+          {issues.map((i) => (
+            <li key={`${i.productId}-${i.problem}`} className="py-2">
+              <span className="font-medium">{i.title}</span>
+              <span className="text-muted-foreground">
+                {i.supplier ? ` · ${i.supplier} · última confirmação: ${when(i.lastCheckedAt)}` : ""}
+              </span>
+              <span className="block">{i.problem}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
