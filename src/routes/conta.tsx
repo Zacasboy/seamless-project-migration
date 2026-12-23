@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { euro } from "@/lib/cart";
 import { paymentInfo } from "@/lib/payments.functions";
-import { PAYMENT_STATUS, canPay, dateTime, orderRef, statusLabel, statusTone } from "@/lib/orders";
+import { canPay, customerStatuses, dateTime, orderRef } from "@/lib/orders";
 import { seo } from "@/lib/site";
 
 export const Route = createFileRoute("/conta")({
@@ -108,12 +108,11 @@ function Account() {
                       </p>
                     </div>
                     <div className="text-right">
-                      <StatusPill tone={statusTone(o.status)}>{statusLabel(o.status)}</StatusPill>
-                      {o.status !== "cancelled" && (online || o.payment_status !== "unpaid") && (
-                        <StatusPill tone={PAYMENT_STATUS[o.payment_status].tone} className="ml-1">
-                          {PAYMENT_STATUS[o.payment_status].label}
+                      {customerStatuses(o, online).map((st) => (
+                        <StatusPill key={st.label} tone={st.tone} className="ml-1">
+                          {st.label}
                         </StatusPill>
-                      )}
+                      ))}
                       <p className="num mt-1 font-display text-xl">{euro(Number(o.total))}</p>
                       {online && canPay(o) && (
                         <Link
