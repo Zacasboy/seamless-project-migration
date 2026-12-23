@@ -16,6 +16,7 @@ import appCss from "../styles.css?url";
 import { supabase } from "@/integrations/supabase/client";
 import { CartProvider } from "@/lib/cart";
 import { Toaster } from "@/components/ui/sonner";
+import { QuickView } from "@/components/product/QuickView";
 import { CookieBanner } from "@/components/CookieBanner";
 import { trackAnalyticsPage } from "@/lib/consent";
 import { SITE } from "@/lib/site";
@@ -191,6 +192,7 @@ function RootComponent() {
         ) : (
           <StoreTheme>
             <Outlet />
+            <QuickView />
             <CookieBanner />
           </StoreTheme>
         )}

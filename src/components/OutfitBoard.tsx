@@ -2,6 +2,8 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { euro } from "@/lib/cart";
 import { BACKGROUNDS, type BackgroundKey, type Layout } from "@/lib/outfits";
 import { zoneOf, type Zone } from "@/lib/outfit-zones";
+import { isPlainClick } from "@/components/product/ProductLink";
+import { useQuickView } from "@/components/product/quick-view-state";
 import { cn } from "@/lib/utils";
 
 export type BoardPiece = {
@@ -17,7 +19,7 @@ export type BoardPiece = {
 
 /**
  * Quadro de um conjunto em "flat-lay". Na loja: passar o rato (ou focar) destaca uma peça e esbate
- * as outras; clicar abre o artigo num separador novo. Em ecrã tátil, o 1.º toque destaca e o 2.º abre.
+ * as outras; clicar abre o artigo na vista rápida. Em ecrã tátil, o 1.º toque destaca e o 2.º abre.
  * No painel (editable), as peças arrastam-se e devolvem a nova posição.
  */
 export function OutfitBoard({
@@ -58,6 +60,7 @@ export function OutfitBoard({
 }) {
   const bg = BACKGROUNDS[(background ?? "cinza") as BackgroundKey] ?? BACKGROUNDS.cinza;
   const [active, setActive] = useState<string | null>(null);
+  const quickView = useQuickView();
   const pointer = useRef<string>("mouse");
   const board = useRef<HTMLDivElement>(null);
   const drag = useRef<{ key: string; dx: number; dy: number } | null>(null);
@@ -204,20 +207,25 @@ export function OutfitBoard({
           <a
             key={p.key}
             href={`/product/${p.slug}`}
-            target="_blank"
-            rel="noopener"
-            aria-label={`${p.title}${p.color ? `, ${p.color}` : ""}, ${euro(p.price)} (abre num separador novo)`}
+            aria-label={`${p.title}${p.color ? `, ${p.color}` : ""}, ${euro(p.price)}`}
             className={cn(cls, "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground")}
             style={style}
             onPointerDown={(e) => (pointer.current = e.pointerType)}
-            onMouseEnter={() => setActive(p.key)}
+            onMouseEnter={() => {
+              setActive(p.key);
+              quickView.prepare(p.slug);
+            }}
             onFocus={() => setActive(p.key)}
             onClick={(e) => {
               // Toque: o primeiro destaca, o segundo abre.
               if (pointer.current !== "mouse" && active !== p.key) {
                 e.preventDefault();
                 setActive(p.key);
+                return;
               }
+              if (!isPlainClick(e)) return;
+              e.preventDefault();
+              quickView.open({ slug: p.slug, ...(p.color ? { color: p.color, suggested: true } : {}) });
             }}
           >
             {img}
