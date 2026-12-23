@@ -1,6 +1,11 @@
-import { vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 import { ADAPTERS } from "@/server/suppliers";
-import { checkLinesWithSuppliers, mergeStock, productStockStatus } from "@/server/supplier-sync";
+import {
+  mergeStock,
+  orderBlockMessage,
+  productStockStatus,
+  verifyLines,
+} from "@/server/supplier-sync";
 
 const saved = [
   { id: "V-M", sku: "A-M", size: "M", color: "Preto", stock: 4, available: true },
@@ -18,36 +23,6 @@ describe("sincronização de stock", () => {
     expect(productStockStatus(saved)).toBe("in_stock");
     expect(productStockStatus([{ ...saved[0]!, stock: 3 }])).toBe("low_stock");
   });
-
-  it("bloqueia só o tamanho esgotado e deixa passar quando o fornecedor não responde", async () => {
-    vi.spyOn(ADAPTERS.cj, "configured").mockReturnValue(true);
-    const fetchStock = vi.spyOn(ADAPTERS.cj, "fetchStock").mockResolvedValue([
-      {
-        externalId: "P1",
-        variants: [
-          { id: "V-M", sku: null, stock: 0, available: false },
-          { id: "V-L", sku: null, stock: 5, available: true },
-        ],
-      },
-    ]);
-    const refs = [
-      {
-        product_id: "prod-1",
-        provider_key: "cj",
-        external_product_id: "P1",
-        external_variants: saved,
-      },
-    ];
-    const m = await checkLinesWithSuppliers(refs, [{ product_id: "prod-1", size: "M" }]);
-    expect(m.problems).toEqual([{ product_id: "prod-1", reason: "unavailable" }]);
-    const l = await checkLinesWithSuppliers(refs, [{ product_id: "prod-1", size: "L" }]);
-    expect(l.problems).toEqual([]);
-
-    fetchStock.mockRejectedValueOnce(new Error("down"));
-    const down = await checkLinesWithSuppliers(refs, [{ product_id: "prod-1", size: "M" }]);
-    expect(down).toEqual({ problems: [], unverified: ["prod-1"] });
-    vi.restoreAllMocks();
-  });
 });
 
 import { syncSupplierStock } from "@/server/supplier-sync";
@@ -56,7 +31,7 @@ import { syncSupplierStock } from "@/server/supplier-sync";
 function fakeDb(links: Record<string, unknown>[]) {
   const updates: { table: string; values: Record<string, unknown>; id: unknown }[] = [];
   const requests: string[] = [];
-  const query = { not: () => query, limit: () => query, in: () => query, then: (ok: (v: unknown) => void) => ok({ data: links, error: null }) };
+  const query = { not: () => query, order: () => query, limit: () => query, in: () => query, then: (ok: (v: unknown) => void) => ok({ data: links, error: null }) };
   const db = {
     from: (table: string) => ({
       select: () => query,
@@ -144,12 +119,244 @@ describe("produto retirado pelo fornecedor", () => {
     );
     const s = await syncSupplierStock(db);
     expect(s.checked).toBe(60);
-    // 59 ligações iguais + 1 com stock novo + produtos + fornecedor
-    expect(requests).toHaveLength(4);
+    // 3 grupos de 20: ligações iguais + produtos em cada um, 1 com stock novo + fornecedor
+    expect(requests).toHaveLength(8);
     expect(updates.filter((u) => u.table === "products")).toHaveLength(60);
     const withVariants = updates.filter((u) => u.table === "product_supplier_links" && "external_variants" in u.values);
     expect(withVariants.map((u) => u.id)).toEqual(["7"]);
     expect(withVariants[0]!.values["external_variants"]).toEqual(stock(8));
     vi.restoreAllMocks();
+  });
+});
+
+describe("sincronização fiável", () => {
+  const link = (id: string) => ({
+    id,
+    product_id: `p-${id}`,
+    external_product_id: `E${id}`,
+    external_variants: saved,
+    availability_status: "in_stock",
+    suppliers: { provider_key: "aliexpress" },
+    products: { title: `Artigo ${id}` },
+  });
+  const ok = (id: string) => ({
+    externalId: `E${id}`,
+    variants: [{ id: "V-M", sku: null, stock: 9, available: true }],
+  });
+  const supplierError = (updates: { table: string; values: Record<string, unknown> }[]) =>
+    updates.filter((u) => u.table === "suppliers").at(-1)?.values;
+  beforeEach(() => {
+    vi.spyOn(ADAPTERS.aliexpress, "configured").mockReturnValue(true);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("tenta de novo os que falharam", async () => {
+    const fetchStock = vi
+      .spyOn(ADAPTERS.aliexpress, "fetchStock")
+      .mockResolvedValueOnce([ok("1"), { externalId: "E2", variants: [], error: "limite" }])
+      .mockResolvedValueOnce([ok("2")]);
+    const { db, updates } = fakeDb([link("1"), link("2")]);
+    const s = await syncSupplierStock(db);
+    expect(fetchStock.mock.calls.map((c) => c[0])).toEqual([["E1", "E2"], ["E2"]]);
+    expect(s).toMatchObject({ checked: 2, failed: 0, skipped: 0, errors: [] });
+    expect(supplierError(updates)).toMatchObject({ last_sync_error: null });
+  });
+
+  it("um artigo sem resposta ou sem variantes não conta como verificado nem fica esgotado", async () => {
+    vi.spyOn(ADAPTERS.aliexpress, "fetchStock").mockResolvedValue([
+      ok("1"),
+      { externalId: "E2", variants: [] },
+    ]);
+    const { db, updates } = fakeDb([link("1"), link("2"), link("3")]);
+    const s = await syncSupplierStock(db);
+    expect(s).toMatchObject({ checked: 1, failed: 2 });
+    for (const id of ["2", "3"]) {
+      expect(updates.some((u) => u.table === "products" && u.id === `p-${id}`)).toBe(false);
+      const l = updates.find((u) => u.table === "product_supplier_links" && u.id === id)!;
+      expect(l.values).not.toHaveProperty("last_checked_at");
+      expect(l.values["last_error"]).toBeTruthy();
+    }
+    expect(String(supplierError(updates)?.["last_sync_error"])).toContain("2 de 3");
+  });
+
+  it("uma interrupção a meio não perde o que já foi verificado", async () => {
+    const ids = Array.from({ length: 45 }, (_, i) => String(i));
+    vi.spyOn(ADAPTERS.aliexpress, "fetchStock")
+      .mockImplementationOnce(async (e) => e.map((x) => ok(x.slice(1))))
+      .mockRejectedValueOnce(new Error("autorização expirada"));
+    const { db, updates } = fakeDb(ids.map(link));
+    const s = await syncSupplierStock(db);
+    expect(s).toMatchObject({ checked: 20, skipped: 25 });
+    expect(updates.filter((u) => u.table === "products")).toHaveLength(20);
+    expect(supplierError(updates)).toMatchObject({ last_sync_error: "autorização expirada" });
+  });
+
+  it("sem tempo, avisa quantos ficaram por verificar", async () => {
+    const fetchStock = vi.spyOn(ADAPTERS.aliexpress, "fetchStock");
+    const { db } = fakeDb([link("1"), link("2")]);
+    const s = await syncSupplierStock(db, undefined, -1);
+    expect(fetchStock).not.toHaveBeenCalled();
+    expect(s).toMatchObject({ checked: 0, skipped: 2 });
+  });
+
+  it("uma falha a gravar é um erro, não um sucesso", async () => {
+    vi.spyOn(ADAPTERS.aliexpress, "fetchStock").mockResolvedValue([ok("1")]);
+    const { db } = fakeDb([link("1")]);
+    const from = (db as { from: (t: string) => Record<string, unknown> }).from;
+    const broken = {
+      from: (t: string) => ({
+        ...from(t),
+        ...(t === "products"
+          ? { update: () => ({ in: async () => ({ error: { message: "sem permissão" } }) }) }
+          : {}),
+      }),
+    };
+    const s = await syncSupplierStock(broken as never);
+    expect(s).toMatchObject({ checked: 0, skipped: 1 });
+    expect(s.errors[0]!.message).toContain("sem permissão");
+  });
+});
+
+describe("verificação antes da encomenda", () => {
+  const product = {
+    id: "p-1",
+    title: "Polo",
+    published: true,
+    stock_status: "in_stock",
+    size_options: ["M", "L"],
+    color_options: ["Preto", "Bege"],
+  };
+  const variants = [
+    { id: "BM", sku: null, size: "M", color: "Black", stock: 5, available: true },
+    { id: "BL", sku: null, size: "L", color: "Black", stock: 5, available: true },
+    { id: "GM", sku: null, size: "M", color: "PSM85-Beige", stock: 5, available: true },
+  ];
+  const live = (stock: Record<string, number>) =>
+    Object.entries(stock).map(([id, n]) => ({ id, sku: null, stock: n, available: n > 0 }));
+
+  function setup(p: object = {}, links = true) {
+    const rows: Record<string, unknown[]> = {
+      products: [{ ...product, ...p }],
+      product_supplier_links: links
+        ? [
+            {
+              id: "l-1",
+              product_id: "p-1",
+              external_product_id: "E1",
+              external_variants: variants,
+              availability_status: "in_stock",
+              suppliers: { provider_key: "aliexpress" },
+              products: { title: "Polo" },
+            },
+          ]
+        : [],
+    };
+    const writes: { table: string; values: Record<string, unknown> }[] = [];
+    const db = {
+      from: (table: string) => {
+        const q = {
+          select: () => q,
+          not: () => q,
+          in: () => q,
+          then: (done: (v: unknown) => void) => done({ data: rows[table], error: null }),
+          update: (values: Record<string, unknown>) => ({
+            in: async () => {
+              writes.push({ table, values });
+              return { error: null };
+            },
+          }),
+        };
+        return q;
+      },
+    };
+    return { db: db as never, writes };
+  }
+  const check = async (
+    db: never,
+    line: { size?: string; color?: string; quantity?: number },
+    timeoutMs?: number,
+  ) =>
+    (
+      await verifyLines(db, [{ product_id: "p-1", quantity: 1, ...line }], {
+        requirePublished: true,
+        ...(timeoutMs ? { timeoutMs } : {}),
+      })
+    )[0]!;
+  const answer = (r: object) =>
+    vi
+      .spyOn(ADAPTERS.aliexpress, "fetchStock")
+      .mockResolvedValue([{ externalId: "E1", variants: [], ...r }]);
+
+  beforeEach(() => {
+    vi.spyOn(ADAPTERS.aliexpress, "configured").mockReturnValue(true);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("confirma a combinação de cor e tamanho, não só o tamanho", async () => {
+    answer({ variants: live({ BM: 0, BL: 5, GM: 5 }) });
+    const { db, writes } = setup();
+    expect((await check(db, { size: "M", color: "Preto" })).state).toBe("sold_out");
+    expect((await check(db, { size: "M", color: "Bege" })).state).toBe("ok");
+    expect((await check(db, { size: "L", color: "Preto" })).state).toBe("ok");
+    expect((await check(db, { size: "L", color: "Bege" })).state).toBe("missing");
+    // A resposta fica gravada: a loja também se atualiza.
+    expect(writes.some((w) => w.table === "product_supplier_links")).toBe(true);
+  });
+
+  it("confirma a quantidade, somando linhas repetidas", async () => {
+    answer({ variants: live({ BM: 3, BL: 0, GM: 0 }) });
+    const { db } = setup();
+    const line = { product_id: "p-1", size: "M", color: "Preto", quantity: 2 };
+    expect((await check(db, { ...line, quantity: 3 })).state).toBe("ok");
+    const both = await verifyLines(db, [line, line]);
+    expect(both.map((c) => [c.state, c.available])).toEqual([
+      ["insufficient", 3],
+      ["insufficient", 3],
+    ]);
+    expect(orderBlockMessage(both)).toContain("só tem 3 unidades disponíveis");
+  });
+
+  it("sem resposta do fornecedor, não confirma", async () => {
+    const { db } = setup();
+    const line = { size: "M", color: "Preto" };
+    answer({ error: "limite de pedidos" });
+    expect((await check(db, line)).state).toBe("unverified");
+    vi.spyOn(ADAPTERS.aliexpress, "fetchStock").mockRejectedValue(new Error("em baixo"));
+    expect((await check(db, line)).state).toBe("unverified");
+    vi.spyOn(ADAPTERS.aliexpress, "fetchStock").mockReturnValue(new Promise(() => undefined));
+    const slow = await check(db, line, 20);
+    expect(slow.state).toBe("unverified");
+    expect(orderBlockMessage([slow])).toMatch(/Não conseguimos confirmar.*Tente de novo/);
+    vi.spyOn(ADAPTERS.aliexpress, "configured").mockReturnValue(false);
+    expect((await check(db, line)).state).toBe("unverified");
+  });
+
+  it("artigo retirado, despublicado, opção inventada ou por escolher não passam", async () => {
+    answer({ gone: true });
+    const { db, writes } = setup();
+    expect((await check(db, { size: "M", color: "Preto" })).state).toBe("missing");
+    expect(writes).toContainEqual({
+      table: "products",
+      values: { stock_status: "out_of_stock", published: false },
+    });
+    answer({ variants: live({ BM: 5, BL: 5, GM: 5 }) });
+    expect((await check(db, { size: "XS", color: "Preto" })).state).toBe("missing");
+    expect((await check(db, { size: "M", color: "Roxo" })).state).toBe("missing");
+    expect((await check(db, { size: "M" })).state).toBe("choose");
+    expect((await check(db, { color: "Preto" })).state).toBe("choose");
+    const off = setup({ published: false });
+    expect((await check(off.db, { size: "M", color: "Preto" })).state).toBe("missing");
+  });
+
+  it("stock próprio: vale o estado do painel, e por confirmar não chega", async () => {
+    const line = { size: "M", color: "Preto" };
+    expect((await check(setup({}, false).db, line)).state).toBe("ok");
+    expect((await check(setup({ stock_status: "unknown" }, false).db, line)).state).toBe(
+      "unverified",
+    );
+    expect((await check(setup({ stock_status: "out_of_stock" }, false).db, line)).state).toBe(
+      "sold_out",
+    );
   });
 });

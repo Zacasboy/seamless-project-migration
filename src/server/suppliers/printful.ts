@@ -4,8 +4,8 @@ import {
   SupplierError,
   getJson,
   httpsOnly,
+  stockEach,
   toNumber,
-  type StockResult,
   type SupplierAdapter,
   type SupplierProduct,
 } from "./types";
@@ -172,11 +172,10 @@ export const printfulAdapter: SupplierAdapter = {
     const store = await printfulStore();
     return store.name ? `loja «${store.name}»` : store.id ? `loja ${store.id}` : undefined;
   },
-  async fetchStock(ids) {
-    const out: StockResult[] = [];
-    for (const id of ids) {
+  fetchStock: (ids) =>
+    stockEach(ids, async (id) => {
       const p = await load(id);
-      out.push({
+      return {
         externalId: id,
         variants: p.variants.map((v) => ({
           id: v.id,
@@ -184,8 +183,6 @@ export const printfulAdapter: SupplierAdapter = {
           stock: v.stock,
           available: v.available,
         })),
-      });
-    }
-    return out;
-  },
+      };
+    }),
 };
