@@ -29,7 +29,7 @@ describe("canal de entrada", () => {
     expect(at("/?utm_source=newsletter&utm_medium=email").channel).toBe("email");
     expect(at("/").channel).toBe("direto");
     expect(at("/").source).toBe("(direto)");
-    expect(at("/produto/x", `https://${host}/conjuntos`).channel).toBe("interno");
+    expect(at("/product/x", `https://${host}/outfits`).channel).toBe("interno");
   });
   it("dispositivo pela largura", () => {
     expect([deviceOf(390), deviceOf(900), deviceOf(1440)]).toEqual(["mobile", "tablet", "desktop"]);

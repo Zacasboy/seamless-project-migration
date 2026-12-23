@@ -9,7 +9,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { euro } from "@/lib/cart";
 import { CATEGORY_NAMES, CATEGORIES } from "@/lib/taxonomy";
 
-export const Route = createFileRoute("/_authenticated/admin/produtos")({ component: Page });
+export const Route = createFileRoute("/_authenticated/admin/products")({ component: Page });
 
 const STOCK = [
   { value: "in_stock", label: "Em stock" },

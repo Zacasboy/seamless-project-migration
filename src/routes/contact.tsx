@@ -2,13 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Fill, LegalPage } from "@/components/LegalPage";
 import { SITE, isPending, seo } from "@/lib/site";
 
-export const Route = createFileRoute("/contacto")({
+export const Route = createFileRoute("/contact")({
   head: () =>
     seo({
       title: "Contacto",
       description:
         "Contactos da Pallessiani: email, telefone, morada e horário de apoio ao cliente.",
-      path: "/contacto",
+      path: "/contact",
     }),
   component: Page,
 });

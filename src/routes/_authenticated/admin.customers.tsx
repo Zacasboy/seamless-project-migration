@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AdminCrud } from "@/components/admin/AdminCrud";
 import { euro } from "@/lib/cart";
 
-export const Route = createFileRoute("/_authenticated/admin/clientes")({ component: Page });
+export const Route = createFileRoute("/_authenticated/admin/customers")({ component: Page });
 
 const SEGMENTS = ["Novo", "Recorrente", "Fiel", "Inativo", "Alto valor"];
 

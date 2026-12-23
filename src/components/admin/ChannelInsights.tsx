@@ -186,7 +186,7 @@ function CampaignLink() {
         </label>
         <label className="text-sm">
           Página de destino
-          <input value={path} onChange={(e) => setPath(e.target.value)} placeholder="/loja?categoria=Calçado" className="mt-1 h-10 w-full border bg-card px-3" />
+          <input value={path} onChange={(e) => setPath(e.target.value)} placeholder="/shop?categoria=Calçado" className="mt-1 h-10 w-full border bg-card px-3" />
         </label>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">

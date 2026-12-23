@@ -129,9 +129,9 @@ const estadoLoja = tool({
       colecoes: (cols ?? []).map((c) => ({ titulo: c.title, estado: c.status, exemplo: c.is_demo })),
       paginas: {
         inicio: "Cabeçalho técnico; banner escuro com fotografia de campanha; 'Comprar por categoria' (mosaicos); Novidades (8 produtos); Conjuntos; faixa de serviço; rodapé",
-        loja: "/loja com filtros por categoria e género",
-        produto: "/produto/<slug>: fotografia, ficha técnica (material, disponibilidade, tamanhos, cores), adicionar ao carrinho",
-        outras: "/carrinho, /encomendar, /conta, /contacto, /privacidade, /termos",
+        loja: "/shop com filtros por categoria e género",
+        produto: "/product/<slug>: fotografia, ficha técnica (material, disponibilidade, tamanhos, cores), adicionar ao carrinho",
+        outras: "/cart, /checkout, /account, /contact, /privacy-policy, /terms-and-conditions",
         painel: "Painel com barra lateral por grupos (Decidir, Vender, Clientes e marketing, Operar, Sustentar), tabelas e painéis de cartão",
       },
       seo_tecnico: {
@@ -232,7 +232,7 @@ const verProduto = tool({
     return {
       ...p,
       description: clip(p.description, 4000),
-      url_loja: `${ctx.siteUrl}/produto/${p.slug}`,
+      url_loja: `${ctx.siteUrl}/product/${p.slug}`,
       fornecedor_url: link?.supplier_product_url ?? null,
       variantes: (link?.external_variants as unknown[] | undefined)?.slice(0, 40) ?? [],
     };

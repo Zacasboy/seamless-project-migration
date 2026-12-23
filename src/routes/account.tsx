@@ -10,7 +10,7 @@ import { canPay, customerStatuses, dateTime, orderRef } from "@/lib/orders";
 import { seo } from "@/lib/site";
 import { trackingLink } from "@/lib/tracking";
 
-export const Route = createFileRoute("/conta")({
+export const Route = createFileRoute("/account")({
   ssr: false,
   head: () =>
     seo({ title: "A minha conta", description: "As suas encomendas Pallessiani.", noindex: true }),
@@ -104,7 +104,7 @@ function Account() {
           <div className="mt-8">
             <p className="text-muted-foreground">Entre para ver as suas encomendas.</p>
             <Button asChild className="mt-4">
-              <Link to="/auth" search={{ redirect: "/conta" }}>
+              <Link to="/auth" search={{ redirect: "/account" }}>
                 Entrar
               </Link>
             </Button>
@@ -126,7 +126,7 @@ function Account() {
             {q.data.orders.length === 0 ? (
               <p className="mt-4 text-muted-foreground">
                 Ainda não fez encomendas.{" "}
-                <Link to="/loja" className="underline underline-offset-4">
+                <Link to="/shop" className="underline underline-offset-4">
                   Ver a loja
                 </Link>
               </p>
@@ -160,7 +160,7 @@ function Account() {
                       )}
                       {online && canPay(o) && (
                         <Link
-                          to="/obrigado"
+                          to="/order-confirmation"
                           search={{ encomenda: o.id }}
                           className="text-sm underline underline-offset-4"
                         >

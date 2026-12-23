@@ -109,7 +109,7 @@ function Overview() {
           label="Encomendas, 30 dias"
           value={String(k.orders30)}
           note={`${k.pending} por confirmar`}
-          to="/admin/encomendas"
+          to="/admin/orders"
         />
         <KpiCard
           label="Valor médio"
@@ -120,7 +120,7 @@ function Overview() {
           label="Visitas, 7 dias"
           value={String(k.views7)}
           note="Registadas pela loja"
-          to="/admin/trafego"
+          to="/admin/traffic"
         />
       </div>
 

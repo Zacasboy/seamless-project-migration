@@ -11,36 +11,36 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as CarrinhoRouteImport } from './routes/carrinho'
-import { Route as ConjuntosRouteImport } from './routes/conjuntos'
-import { Route as ContaRouteImport } from './routes/conta'
-import { Route as ContactoRouteImport } from './routes/contacto'
-import { Route as EncomendarRouteImport } from './routes/encomendar'
-import { Route as LojaRouteImport } from './routes/loja'
-import { Route as ObrigadoRouteImport } from './routes/obrigado'
-import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as CartRouteImport } from './routes/cart'
+import { Route as CheckoutRouteImport } from './routes/checkout'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as OrderConfirmationRouteImport } from './routes/order-confirmation'
+import { Route as OutfitsRouteImport } from './routes/outfits'
+import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as TermosRouteImport } from './routes/termos'
+import { Route as TermsAndConditionsRouteImport } from './routes/terms-and-conditions'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
-import { Route as ProdutoSlugRouteImport } from './routes/produto.$slug'
+import { Route as ProductSlugRouteImport } from './routes/product.$slug'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
-import { Route as AuthenticatedAdminAgentesRouteImport } from './routes/_authenticated/admin.agentes'
+import { Route as AuthenticatedAdminAgentsRouteImport } from './routes/_authenticated/admin.agents'
 import { Route as AuthenticatedAdminBiRouteImport } from './routes/_authenticated/admin.bi'
-import { Route as AuthenticatedAdminCanaisRouteImport } from './routes/_authenticated/admin.canais'
-import { Route as AuthenticatedAdminClientesRouteImport } from './routes/_authenticated/admin.clientes'
-import { Route as AuthenticatedAdminColecoesRouteImport } from './routes/_authenticated/admin.colecoes'
-import { Route as AuthenticatedAdminConjuntosRouteImport } from './routes/_authenticated/admin.conjuntos'
-import { Route as AuthenticatedAdminDefinicoesRouteImport } from './routes/_authenticated/admin.definicoes'
-import { Route as AuthenticatedAdminEncomendasRouteImport } from './routes/_authenticated/admin.encomendas'
-import { Route as AuthenticatedAdminFornecedoresRouteImport } from './routes/_authenticated/admin.fornecedores'
-import { Route as AuthenticatedAdminFotografiasRouteImport } from './routes/_authenticated/admin.fotografias'
-import { Route as AuthenticatedAdminImportarRouteImport } from './routes/_authenticated/admin.importar'
-import { Route as AuthenticatedAdminProdutosRouteImport } from './routes/_authenticated/admin.produtos'
+import { Route as AuthenticatedAdminChannelsRouteImport } from './routes/_authenticated/admin.channels'
+import { Route as AuthenticatedAdminCollectionsRouteImport } from './routes/_authenticated/admin.collections'
+import { Route as AuthenticatedAdminCustomersRouteImport } from './routes/_authenticated/admin.customers'
+import { Route as AuthenticatedAdminImportRouteImport } from './routes/_authenticated/admin.import'
+import { Route as AuthenticatedAdminOrdersRouteImport } from './routes/_authenticated/admin.orders'
+import { Route as AuthenticatedAdminOutfitsRouteImport } from './routes/_authenticated/admin.outfits'
+import { Route as AuthenticatedAdminPhotosRouteImport } from './routes/_authenticated/admin.photos'
+import { Route as AuthenticatedAdminProductsRouteImport } from './routes/_authenticated/admin.products'
 import { Route as AuthenticatedAdminRadarRouteImport } from './routes/_authenticated/admin.radar'
-import { Route as AuthenticatedAdminTrafegoRouteImport } from './routes/_authenticated/admin.trafego'
-import { Route as AuthenticatedAdminUtilizadoresRouteImport } from './routes/_authenticated/admin.utilizadores'
+import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin.settings'
+import { Route as AuthenticatedAdminSuppliersRouteImport } from './routes/_authenticated/admin.suppliers'
+import { Route as AuthenticatedAdminTrafficRouteImport } from './routes/_authenticated/admin.traffic'
+import { Route as AuthenticatedAdminUsersRouteImport } from './routes/_authenticated/admin.users'
 import { Route as ApiAliexpressCallbackRouteImport } from './routes/api/aliexpress/callback'
 import { Route as ApiCronSyncStockRouteImport } from './routes/api/cron/sync-stock'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhook'
@@ -55,49 +55,44 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CarrinhoRoute = CarrinhoRouteImport.update({
-  id: '/carrinho',
-  path: '/carrinho',
+const CartRoute = CartRouteImport.update({
+  id: '/cart',
+  path: '/cart',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ConjuntosRoute = ConjuntosRouteImport.update({
-  id: '/conjuntos',
-  path: '/conjuntos',
+const CheckoutRoute = CheckoutRouteImport.update({
+  id: '/checkout',
+  path: '/checkout',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ContaRoute = ContaRouteImport.update({
-  id: '/conta',
-  path: '/conta',
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ContactoRoute = ContactoRouteImport.update({
-  id: '/contacto',
-  path: '/contacto',
+const OrderConfirmationRoute = OrderConfirmationRouteImport.update({
+  id: '/order-confirmation',
+  path: '/order-confirmation',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EncomendarRoute = EncomendarRouteImport.update({
-  id: '/encomendar',
-  path: '/encomendar',
+const OutfitsRoute = OutfitsRouteImport.update({
+  id: '/outfits',
+  path: '/outfits',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LojaRoute = LojaRouteImport.update({
-  id: '/loja',
-  path: '/loja',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ObrigadoRoute = ObrigadoRouteImport.update({
-  id: '/obrigado',
-  path: '/obrigado',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PrivacidadeRoute = PrivacidadeRouteImport.update({
-  id: '/privacidade',
-  path: '/privacidade',
+const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
+  id: '/privacy-policy',
+  path: '/privacy-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -105,14 +100,19 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   path: '/robots.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShopRoute = ShopRouteImport.update({
+  id: '/shop',
+  path: '/shop',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TermosRoute = TermosRouteImport.update({
-  id: '/termos',
-  path: '/termos',
+const TermsAndConditionsRoute = TermsAndConditionsRouteImport.update({
+  id: '/terms-and-conditions',
+  path: '/terms-and-conditions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
@@ -120,9 +120,9 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ProdutoSlugRoute = ProdutoSlugRouteImport.update({
-  id: '/produto/$slug',
-  path: '/produto/$slug',
+const ProductSlugRoute = ProductSlugRouteImport.update({
+  id: '/product/$slug',
+  path: '/product/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
@@ -130,10 +130,10 @@ const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
-const AuthenticatedAdminAgentesRoute =
-  AuthenticatedAdminAgentesRouteImport.update({
-    id: '/agentes',
-    path: '/agentes',
+const AuthenticatedAdminAgentsRoute =
+  AuthenticatedAdminAgentsRouteImport.update({
+    id: '/agents',
+    path: '/agents',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminBiRoute = AuthenticatedAdminBiRouteImport.update({
@@ -141,64 +141,52 @@ const AuthenticatedAdminBiRoute = AuthenticatedAdminBiRouteImport.update({
   path: '/bi',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
-const AuthenticatedAdminCanaisRoute =
-  AuthenticatedAdminCanaisRouteImport.update({
-    id: '/canais',
-    path: '/canais',
+const AuthenticatedAdminChannelsRoute =
+  AuthenticatedAdminChannelsRouteImport.update({
+    id: '/channels',
+    path: '/channels',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminClientesRoute =
-  AuthenticatedAdminClientesRouteImport.update({
-    id: '/clientes',
-    path: '/clientes',
+const AuthenticatedAdminCollectionsRoute =
+  AuthenticatedAdminCollectionsRouteImport.update({
+    id: '/collections',
+    path: '/collections',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminColecoesRoute =
-  AuthenticatedAdminColecoesRouteImport.update({
-    id: '/colecoes',
-    path: '/colecoes',
+const AuthenticatedAdminCustomersRoute =
+  AuthenticatedAdminCustomersRouteImport.update({
+    id: '/customers',
+    path: '/customers',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminConjuntosRoute =
-  AuthenticatedAdminConjuntosRouteImport.update({
-    id: '/conjuntos',
-    path: '/conjuntos',
+const AuthenticatedAdminImportRoute =
+  AuthenticatedAdminImportRouteImport.update({
+    id: '/import',
+    path: '/import',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminDefinicoesRoute =
-  AuthenticatedAdminDefinicoesRouteImport.update({
-    id: '/definicoes',
-    path: '/definicoes',
+const AuthenticatedAdminOrdersRoute =
+  AuthenticatedAdminOrdersRouteImport.update({
+    id: '/orders',
+    path: '/orders',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminEncomendasRoute =
-  AuthenticatedAdminEncomendasRouteImport.update({
-    id: '/encomendas',
-    path: '/encomendas',
+const AuthenticatedAdminOutfitsRoute =
+  AuthenticatedAdminOutfitsRouteImport.update({
+    id: '/outfits',
+    path: '/outfits',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminFornecedoresRoute =
-  AuthenticatedAdminFornecedoresRouteImport.update({
-    id: '/fornecedores',
-    path: '/fornecedores',
+const AuthenticatedAdminPhotosRoute =
+  AuthenticatedAdminPhotosRouteImport.update({
+    id: '/photos',
+    path: '/photos',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminFotografiasRoute =
-  AuthenticatedAdminFotografiasRouteImport.update({
-    id: '/fotografias',
-    path: '/fotografias',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
-const AuthenticatedAdminImportarRoute =
-  AuthenticatedAdminImportarRouteImport.update({
-    id: '/importar',
-    path: '/importar',
-    getParentRoute: () => AuthenticatedAdminRoute,
-  } as any)
-const AuthenticatedAdminProdutosRoute =
-  AuthenticatedAdminProdutosRouteImport.update({
-    id: '/produtos',
-    path: '/produtos',
+const AuthenticatedAdminProductsRoute =
+  AuthenticatedAdminProductsRouteImport.update({
+    id: '/products',
+    path: '/products',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminRadarRoute = AuthenticatedAdminRadarRouteImport.update({
@@ -206,18 +194,29 @@ const AuthenticatedAdminRadarRoute = AuthenticatedAdminRadarRouteImport.update({
   path: '/radar',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
-const AuthenticatedAdminTrafegoRoute =
-  AuthenticatedAdminTrafegoRouteImport.update({
-    id: '/trafego',
-    path: '/trafego',
+const AuthenticatedAdminSettingsRoute =
+  AuthenticatedAdminSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminUtilizadoresRoute =
-  AuthenticatedAdminUtilizadoresRouteImport.update({
-    id: '/utilizadores',
-    path: '/utilizadores',
+const AuthenticatedAdminSuppliersRoute =
+  AuthenticatedAdminSuppliersRouteImport.update({
+    id: '/suppliers',
+    path: '/suppliers',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminTrafficRoute =
+  AuthenticatedAdminTrafficRouteImport.update({
+    id: '/traffic',
+    path: '/traffic',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminUsersRoute = AuthenticatedAdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
 const ApiAliexpressCallbackRoute = ApiAliexpressCallbackRouteImport.update({
   id: '/api/aliexpress/callback',
   path: '/api/aliexpress/callback',
@@ -241,35 +240,35 @@ const ApiCronAgentsAgentRoute = ApiCronAgentsAgentRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/auth': typeof AuthRoute
-  '/carrinho': typeof CarrinhoRoute
-  '/conjuntos': typeof ConjuntosRoute
-  '/conta': typeof ContaRoute
-  '/contacto': typeof ContactoRoute
-  '/encomendar': typeof EncomendarRoute
-  '/loja': typeof LojaRoute
-  '/obrigado': typeof ObrigadoRoute
-  '/privacidade': typeof PrivacidadeRoute
+  '/cart': typeof CartRoute
+  '/checkout': typeof CheckoutRoute
+  '/contact': typeof ContactRoute
+  '/order-confirmation': typeof OrderConfirmationRoute
+  '/outfits': typeof OutfitsRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/shop': typeof ShopRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/termos': typeof TermosRoute
+  '/terms-and-conditions': typeof TermsAndConditionsRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
-  '/produto/$slug': typeof ProdutoSlugRoute
-  '/admin/agentes': typeof AuthenticatedAdminAgentesRoute
+  '/product/$slug': typeof ProductSlugRoute
+  '/admin/agents': typeof AuthenticatedAdminAgentsRoute
   '/admin/bi': typeof AuthenticatedAdminBiRoute
-  '/admin/canais': typeof AuthenticatedAdminCanaisRoute
-  '/admin/clientes': typeof AuthenticatedAdminClientesRoute
-  '/admin/colecoes': typeof AuthenticatedAdminColecoesRoute
-  '/admin/conjuntos': typeof AuthenticatedAdminConjuntosRoute
-  '/admin/definicoes': typeof AuthenticatedAdminDefinicoesRoute
-  '/admin/encomendas': typeof AuthenticatedAdminEncomendasRoute
-  '/admin/fornecedores': typeof AuthenticatedAdminFornecedoresRoute
-  '/admin/fotografias': typeof AuthenticatedAdminFotografiasRoute
-  '/admin/importar': typeof AuthenticatedAdminImportarRoute
-  '/admin/produtos': typeof AuthenticatedAdminProdutosRoute
+  '/admin/channels': typeof AuthenticatedAdminChannelsRoute
+  '/admin/collections': typeof AuthenticatedAdminCollectionsRoute
+  '/admin/customers': typeof AuthenticatedAdminCustomersRoute
+  '/admin/import': typeof AuthenticatedAdminImportRoute
+  '/admin/orders': typeof AuthenticatedAdminOrdersRoute
+  '/admin/outfits': typeof AuthenticatedAdminOutfitsRoute
+  '/admin/photos': typeof AuthenticatedAdminPhotosRoute
+  '/admin/products': typeof AuthenticatedAdminProductsRoute
   '/admin/radar': typeof AuthenticatedAdminRadarRoute
-  '/admin/trafego': typeof AuthenticatedAdminTrafegoRoute
-  '/admin/utilizadores': typeof AuthenticatedAdminUtilizadoresRoute
+  '/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/admin/suppliers': typeof AuthenticatedAdminSuppliersRoute
+  '/admin/traffic': typeof AuthenticatedAdminTrafficRoute
+  '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/api/aliexpress/callback': typeof ApiAliexpressCallbackRoute
   '/api/cron/sync-stock': typeof ApiCronSyncStockRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
@@ -278,34 +277,34 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/auth': typeof AuthRoute
-  '/carrinho': typeof CarrinhoRoute
-  '/conjuntos': typeof ConjuntosRoute
-  '/conta': typeof ContaRoute
-  '/contacto': typeof ContactoRoute
-  '/encomendar': typeof EncomendarRoute
-  '/loja': typeof LojaRoute
-  '/obrigado': typeof ObrigadoRoute
-  '/privacidade': typeof PrivacidadeRoute
+  '/cart': typeof CartRoute
+  '/checkout': typeof CheckoutRoute
+  '/contact': typeof ContactRoute
+  '/order-confirmation': typeof OrderConfirmationRoute
+  '/outfits': typeof OutfitsRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/shop': typeof ShopRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/termos': typeof TermosRoute
-  '/produto/$slug': typeof ProdutoSlugRoute
-  '/admin/agentes': typeof AuthenticatedAdminAgentesRoute
+  '/terms-and-conditions': typeof TermsAndConditionsRoute
+  '/product/$slug': typeof ProductSlugRoute
+  '/admin/agents': typeof AuthenticatedAdminAgentsRoute
   '/admin/bi': typeof AuthenticatedAdminBiRoute
-  '/admin/canais': typeof AuthenticatedAdminCanaisRoute
-  '/admin/clientes': typeof AuthenticatedAdminClientesRoute
-  '/admin/colecoes': typeof AuthenticatedAdminColecoesRoute
-  '/admin/conjuntos': typeof AuthenticatedAdminConjuntosRoute
-  '/admin/definicoes': typeof AuthenticatedAdminDefinicoesRoute
-  '/admin/encomendas': typeof AuthenticatedAdminEncomendasRoute
-  '/admin/fornecedores': typeof AuthenticatedAdminFornecedoresRoute
-  '/admin/fotografias': typeof AuthenticatedAdminFotografiasRoute
-  '/admin/importar': typeof AuthenticatedAdminImportarRoute
-  '/admin/produtos': typeof AuthenticatedAdminProdutosRoute
+  '/admin/channels': typeof AuthenticatedAdminChannelsRoute
+  '/admin/collections': typeof AuthenticatedAdminCollectionsRoute
+  '/admin/customers': typeof AuthenticatedAdminCustomersRoute
+  '/admin/import': typeof AuthenticatedAdminImportRoute
+  '/admin/orders': typeof AuthenticatedAdminOrdersRoute
+  '/admin/outfits': typeof AuthenticatedAdminOutfitsRoute
+  '/admin/photos': typeof AuthenticatedAdminPhotosRoute
+  '/admin/products': typeof AuthenticatedAdminProductsRoute
   '/admin/radar': typeof AuthenticatedAdminRadarRoute
-  '/admin/trafego': typeof AuthenticatedAdminTrafegoRoute
-  '/admin/utilizadores': typeof AuthenticatedAdminUtilizadoresRoute
+  '/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/admin/suppliers': typeof AuthenticatedAdminSuppliersRoute
+  '/admin/traffic': typeof AuthenticatedAdminTrafficRoute
+  '/admin/users': typeof AuthenticatedAdminUsersRoute
   '/api/aliexpress/callback': typeof ApiAliexpressCallbackRoute
   '/api/cron/sync-stock': typeof ApiCronSyncStockRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
@@ -316,35 +315,35 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/account': typeof AccountRoute
   '/auth': typeof AuthRoute
-  '/carrinho': typeof CarrinhoRoute
-  '/conjuntos': typeof ConjuntosRoute
-  '/conta': typeof ContaRoute
-  '/contacto': typeof ContactoRoute
-  '/encomendar': typeof EncomendarRoute
-  '/loja': typeof LojaRoute
-  '/obrigado': typeof ObrigadoRoute
-  '/privacidade': typeof PrivacidadeRoute
+  '/cart': typeof CartRoute
+  '/checkout': typeof CheckoutRoute
+  '/contact': typeof ContactRoute
+  '/order-confirmation': typeof OrderConfirmationRoute
+  '/outfits': typeof OutfitsRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/shop': typeof ShopRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/termos': typeof TermosRoute
+  '/terms-and-conditions': typeof TermsAndConditionsRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
-  '/produto/$slug': typeof ProdutoSlugRoute
-  '/_authenticated/admin/agentes': typeof AuthenticatedAdminAgentesRoute
+  '/product/$slug': typeof ProductSlugRoute
+  '/_authenticated/admin/agents': typeof AuthenticatedAdminAgentsRoute
   '/_authenticated/admin/bi': typeof AuthenticatedAdminBiRoute
-  '/_authenticated/admin/canais': typeof AuthenticatedAdminCanaisRoute
-  '/_authenticated/admin/clientes': typeof AuthenticatedAdminClientesRoute
-  '/_authenticated/admin/colecoes': typeof AuthenticatedAdminColecoesRoute
-  '/_authenticated/admin/conjuntos': typeof AuthenticatedAdminConjuntosRoute
-  '/_authenticated/admin/definicoes': typeof AuthenticatedAdminDefinicoesRoute
-  '/_authenticated/admin/encomendas': typeof AuthenticatedAdminEncomendasRoute
-  '/_authenticated/admin/fornecedores': typeof AuthenticatedAdminFornecedoresRoute
-  '/_authenticated/admin/fotografias': typeof AuthenticatedAdminFotografiasRoute
-  '/_authenticated/admin/importar': typeof AuthenticatedAdminImportarRoute
-  '/_authenticated/admin/produtos': typeof AuthenticatedAdminProdutosRoute
+  '/_authenticated/admin/channels': typeof AuthenticatedAdminChannelsRoute
+  '/_authenticated/admin/collections': typeof AuthenticatedAdminCollectionsRoute
+  '/_authenticated/admin/customers': typeof AuthenticatedAdminCustomersRoute
+  '/_authenticated/admin/import': typeof AuthenticatedAdminImportRoute
+  '/_authenticated/admin/orders': typeof AuthenticatedAdminOrdersRoute
+  '/_authenticated/admin/outfits': typeof AuthenticatedAdminOutfitsRoute
+  '/_authenticated/admin/photos': typeof AuthenticatedAdminPhotosRoute
+  '/_authenticated/admin/products': typeof AuthenticatedAdminProductsRoute
   '/_authenticated/admin/radar': typeof AuthenticatedAdminRadarRoute
-  '/_authenticated/admin/trafego': typeof AuthenticatedAdminTrafegoRoute
-  '/_authenticated/admin/utilizadores': typeof AuthenticatedAdminUtilizadoresRoute
+  '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
+  '/_authenticated/admin/suppliers': typeof AuthenticatedAdminSuppliersRoute
+  '/_authenticated/admin/traffic': typeof AuthenticatedAdminTrafficRoute
+  '/_authenticated/admin/users': typeof AuthenticatedAdminUsersRoute
   '/api/aliexpress/callback': typeof ApiAliexpressCallbackRoute
   '/api/cron/sync-stock': typeof ApiCronSyncStockRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
@@ -355,35 +354,35 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
     | '/auth'
-    | '/carrinho'
-    | '/conjuntos'
-    | '/conta'
-    | '/contacto'
-    | '/encomendar'
-    | '/loja'
-    | '/obrigado'
-    | '/privacidade'
+    | '/cart'
+    | '/checkout'
+    | '/contact'
+    | '/order-confirmation'
+    | '/outfits'
+    | '/privacy-policy'
     | '/robots.txt'
+    | '/shop'
     | '/sitemap.xml'
-    | '/termos'
+    | '/terms-and-conditions'
     | '/admin'
-    | '/produto/$slug'
-    | '/admin/agentes'
+    | '/product/$slug'
+    | '/admin/agents'
     | '/admin/bi'
-    | '/admin/canais'
-    | '/admin/clientes'
-    | '/admin/colecoes'
-    | '/admin/conjuntos'
-    | '/admin/definicoes'
-    | '/admin/encomendas'
-    | '/admin/fornecedores'
-    | '/admin/fotografias'
-    | '/admin/importar'
-    | '/admin/produtos'
+    | '/admin/channels'
+    | '/admin/collections'
+    | '/admin/customers'
+    | '/admin/import'
+    | '/admin/orders'
+    | '/admin/outfits'
+    | '/admin/photos'
+    | '/admin/products'
     | '/admin/radar'
-    | '/admin/trafego'
-    | '/admin/utilizadores'
+    | '/admin/settings'
+    | '/admin/suppliers'
+    | '/admin/traffic'
+    | '/admin/users'
     | '/api/aliexpress/callback'
     | '/api/cron/sync-stock'
     | '/api/stripe/webhook'
@@ -392,34 +391,34 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
     | '/auth'
-    | '/carrinho'
-    | '/conjuntos'
-    | '/conta'
-    | '/contacto'
-    | '/encomendar'
-    | '/loja'
-    | '/obrigado'
-    | '/privacidade'
+    | '/cart'
+    | '/checkout'
+    | '/contact'
+    | '/order-confirmation'
+    | '/outfits'
+    | '/privacy-policy'
     | '/robots.txt'
+    | '/shop'
     | '/sitemap.xml'
-    | '/termos'
-    | '/produto/$slug'
-    | '/admin/agentes'
+    | '/terms-and-conditions'
+    | '/product/$slug'
+    | '/admin/agents'
     | '/admin/bi'
-    | '/admin/canais'
-    | '/admin/clientes'
-    | '/admin/colecoes'
-    | '/admin/conjuntos'
-    | '/admin/definicoes'
-    | '/admin/encomendas'
-    | '/admin/fornecedores'
-    | '/admin/fotografias'
-    | '/admin/importar'
-    | '/admin/produtos'
+    | '/admin/channels'
+    | '/admin/collections'
+    | '/admin/customers'
+    | '/admin/import'
+    | '/admin/orders'
+    | '/admin/outfits'
+    | '/admin/photos'
+    | '/admin/products'
     | '/admin/radar'
-    | '/admin/trafego'
-    | '/admin/utilizadores'
+    | '/admin/settings'
+    | '/admin/suppliers'
+    | '/admin/traffic'
+    | '/admin/users'
     | '/api/aliexpress/callback'
     | '/api/cron/sync-stock'
     | '/api/stripe/webhook'
@@ -429,35 +428,35 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/account'
     | '/auth'
-    | '/carrinho'
-    | '/conjuntos'
-    | '/conta'
-    | '/contacto'
-    | '/encomendar'
-    | '/loja'
-    | '/obrigado'
-    | '/privacidade'
+    | '/cart'
+    | '/checkout'
+    | '/contact'
+    | '/order-confirmation'
+    | '/outfits'
+    | '/privacy-policy'
     | '/robots.txt'
+    | '/shop'
     | '/sitemap.xml'
-    | '/termos'
+    | '/terms-and-conditions'
     | '/_authenticated/admin'
-    | '/produto/$slug'
-    | '/_authenticated/admin/agentes'
+    | '/product/$slug'
+    | '/_authenticated/admin/agents'
     | '/_authenticated/admin/bi'
-    | '/_authenticated/admin/canais'
-    | '/_authenticated/admin/clientes'
-    | '/_authenticated/admin/colecoes'
-    | '/_authenticated/admin/conjuntos'
-    | '/_authenticated/admin/definicoes'
-    | '/_authenticated/admin/encomendas'
-    | '/_authenticated/admin/fornecedores'
-    | '/_authenticated/admin/fotografias'
-    | '/_authenticated/admin/importar'
-    | '/_authenticated/admin/produtos'
+    | '/_authenticated/admin/channels'
+    | '/_authenticated/admin/collections'
+    | '/_authenticated/admin/customers'
+    | '/_authenticated/admin/import'
+    | '/_authenticated/admin/orders'
+    | '/_authenticated/admin/outfits'
+    | '/_authenticated/admin/photos'
+    | '/_authenticated/admin/products'
     | '/_authenticated/admin/radar'
-    | '/_authenticated/admin/trafego'
-    | '/_authenticated/admin/utilizadores'
+    | '/_authenticated/admin/settings'
+    | '/_authenticated/admin/suppliers'
+    | '/_authenticated/admin/traffic'
+    | '/_authenticated/admin/users'
     | '/api/aliexpress/callback'
     | '/api/cron/sync-stock'
     | '/api/stripe/webhook'
@@ -468,19 +467,19 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AccountRoute: typeof AccountRoute
   AuthRoute: typeof AuthRoute
-  CarrinhoRoute: typeof CarrinhoRoute
-  ConjuntosRoute: typeof ConjuntosRoute
-  ContaRoute: typeof ContaRoute
-  ContactoRoute: typeof ContactoRoute
-  EncomendarRoute: typeof EncomendarRoute
-  LojaRoute: typeof LojaRoute
-  ObrigadoRoute: typeof ObrigadoRoute
-  PrivacidadeRoute: typeof PrivacidadeRoute
+  CartRoute: typeof CartRoute
+  CheckoutRoute: typeof CheckoutRoute
+  ContactRoute: typeof ContactRoute
+  OrderConfirmationRoute: typeof OrderConfirmationRoute
+  OutfitsRoute: typeof OutfitsRoute
+  PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
+  ShopRoute: typeof ShopRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
-  TermosRoute: typeof TermosRoute
-  ProdutoSlugRoute: typeof ProdutoSlugRoute
+  TermsAndConditionsRoute: typeof TermsAndConditionsRoute
+  ProductSlugRoute: typeof ProductSlugRoute
   ApiAliexpressCallbackRoute: typeof ApiAliexpressCallbackRoute
   ApiCronSyncStockRoute: typeof ApiCronSyncStockRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
@@ -503,6 +502,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth': {
       id: '/auth'
       path: '/auth'
@@ -510,60 +516,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/carrinho': {
-      id: '/carrinho'
-      path: '/carrinho'
-      fullPath: '/carrinho'
-      preLoaderRoute: typeof CarrinhoRouteImport
+    '/cart': {
+      id: '/cart'
+      path: '/cart'
+      fullPath: '/cart'
+      preLoaderRoute: typeof CartRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/conjuntos': {
-      id: '/conjuntos'
-      path: '/conjuntos'
-      fullPath: '/conjuntos'
-      preLoaderRoute: typeof ConjuntosRouteImport
+    '/checkout': {
+      id: '/checkout'
+      path: '/checkout'
+      fullPath: '/checkout'
+      preLoaderRoute: typeof CheckoutRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/conta': {
-      id: '/conta'
-      path: '/conta'
-      fullPath: '/conta'
-      preLoaderRoute: typeof ContaRouteImport
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/contacto': {
-      id: '/contacto'
-      path: '/contacto'
-      fullPath: '/contacto'
-      preLoaderRoute: typeof ContactoRouteImport
+    '/order-confirmation': {
+      id: '/order-confirmation'
+      path: '/order-confirmation'
+      fullPath: '/order-confirmation'
+      preLoaderRoute: typeof OrderConfirmationRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/encomendar': {
-      id: '/encomendar'
-      path: '/encomendar'
-      fullPath: '/encomendar'
-      preLoaderRoute: typeof EncomendarRouteImport
+    '/outfits': {
+      id: '/outfits'
+      path: '/outfits'
+      fullPath: '/outfits'
+      preLoaderRoute: typeof OutfitsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/loja': {
-      id: '/loja'
-      path: '/loja'
-      fullPath: '/loja'
-      preLoaderRoute: typeof LojaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/obrigado': {
-      id: '/obrigado'
-      path: '/obrigado'
-      fullPath: '/obrigado'
-      preLoaderRoute: typeof ObrigadoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/privacidade': {
-      id: '/privacidade'
-      path: '/privacidade'
-      fullPath: '/privacidade'
-      preLoaderRoute: typeof PrivacidadeRouteImport
+    '/privacy-policy': {
+      id: '/privacy-policy'
+      path: '/privacy-policy'
+      fullPath: '/privacy-policy'
+      preLoaderRoute: typeof PrivacyPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -573,6 +565,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RobotsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/shop': {
+      id: '/shop'
+      path: '/shop'
+      fullPath: '/shop'
+      preLoaderRoute: typeof ShopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap.xml': {
       id: '/sitemap.xml'
       path: '/sitemap.xml'
@@ -580,11 +579,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/termos': {
-      id: '/termos'
-      path: '/termos'
-      fullPath: '/termos'
-      preLoaderRoute: typeof TermosRouteImport
+    '/terms-and-conditions': {
+      id: '/terms-and-conditions'
+      path: '/terms-and-conditions'
+      fullPath: '/terms-and-conditions'
+      preLoaderRoute: typeof TermsAndConditionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin': {
@@ -594,11 +593,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/produto/$slug': {
-      id: '/produto/$slug'
-      path: '/produto/$slug'
-      fullPath: '/produto/$slug'
-      preLoaderRoute: typeof ProdutoSlugRouteImport
+    '/product/$slug': {
+      id: '/product/$slug'
+      path: '/product/$slug'
+      fullPath: '/product/$slug'
+      preLoaderRoute: typeof ProductSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
@@ -608,11 +607,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/agentes': {
-      id: '/_authenticated/admin/agentes'
-      path: '/agentes'
-      fullPath: '/admin/agentes'
-      preLoaderRoute: typeof AuthenticatedAdminAgentesRouteImport
+    '/_authenticated/admin/agents': {
+      id: '/_authenticated/admin/agents'
+      path: '/agents'
+      fullPath: '/admin/agents'
+      preLoaderRoute: typeof AuthenticatedAdminAgentsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/bi': {
@@ -622,74 +621,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminBiRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/canais': {
-      id: '/_authenticated/admin/canais'
-      path: '/canais'
-      fullPath: '/admin/canais'
-      preLoaderRoute: typeof AuthenticatedAdminCanaisRouteImport
+    '/_authenticated/admin/channels': {
+      id: '/_authenticated/admin/channels'
+      path: '/channels'
+      fullPath: '/admin/channels'
+      preLoaderRoute: typeof AuthenticatedAdminChannelsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/clientes': {
-      id: '/_authenticated/admin/clientes'
-      path: '/clientes'
-      fullPath: '/admin/clientes'
-      preLoaderRoute: typeof AuthenticatedAdminClientesRouteImport
+    '/_authenticated/admin/collections': {
+      id: '/_authenticated/admin/collections'
+      path: '/collections'
+      fullPath: '/admin/collections'
+      preLoaderRoute: typeof AuthenticatedAdminCollectionsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/colecoes': {
-      id: '/_authenticated/admin/colecoes'
-      path: '/colecoes'
-      fullPath: '/admin/colecoes'
-      preLoaderRoute: typeof AuthenticatedAdminColecoesRouteImport
+    '/_authenticated/admin/customers': {
+      id: '/_authenticated/admin/customers'
+      path: '/customers'
+      fullPath: '/admin/customers'
+      preLoaderRoute: typeof AuthenticatedAdminCustomersRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/conjuntos': {
-      id: '/_authenticated/admin/conjuntos'
-      path: '/conjuntos'
-      fullPath: '/admin/conjuntos'
-      preLoaderRoute: typeof AuthenticatedAdminConjuntosRouteImport
+    '/_authenticated/admin/import': {
+      id: '/_authenticated/admin/import'
+      path: '/import'
+      fullPath: '/admin/import'
+      preLoaderRoute: typeof AuthenticatedAdminImportRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/definicoes': {
-      id: '/_authenticated/admin/definicoes'
-      path: '/definicoes'
-      fullPath: '/admin/definicoes'
-      preLoaderRoute: typeof AuthenticatedAdminDefinicoesRouteImport
+    '/_authenticated/admin/orders': {
+      id: '/_authenticated/admin/orders'
+      path: '/orders'
+      fullPath: '/admin/orders'
+      preLoaderRoute: typeof AuthenticatedAdminOrdersRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/encomendas': {
-      id: '/_authenticated/admin/encomendas'
-      path: '/encomendas'
-      fullPath: '/admin/encomendas'
-      preLoaderRoute: typeof AuthenticatedAdminEncomendasRouteImport
+    '/_authenticated/admin/outfits': {
+      id: '/_authenticated/admin/outfits'
+      path: '/outfits'
+      fullPath: '/admin/outfits'
+      preLoaderRoute: typeof AuthenticatedAdminOutfitsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/fornecedores': {
-      id: '/_authenticated/admin/fornecedores'
-      path: '/fornecedores'
-      fullPath: '/admin/fornecedores'
-      preLoaderRoute: typeof AuthenticatedAdminFornecedoresRouteImport
+    '/_authenticated/admin/photos': {
+      id: '/_authenticated/admin/photos'
+      path: '/photos'
+      fullPath: '/admin/photos'
+      preLoaderRoute: typeof AuthenticatedAdminPhotosRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/fotografias': {
-      id: '/_authenticated/admin/fotografias'
-      path: '/fotografias'
-      fullPath: '/admin/fotografias'
-      preLoaderRoute: typeof AuthenticatedAdminFotografiasRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/importar': {
-      id: '/_authenticated/admin/importar'
-      path: '/importar'
-      fullPath: '/admin/importar'
-      preLoaderRoute: typeof AuthenticatedAdminImportarRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/produtos': {
-      id: '/_authenticated/admin/produtos'
-      path: '/produtos'
-      fullPath: '/admin/produtos'
-      preLoaderRoute: typeof AuthenticatedAdminProdutosRouteImport
+    '/_authenticated/admin/products': {
+      id: '/_authenticated/admin/products'
+      path: '/products'
+      fullPath: '/admin/products'
+      preLoaderRoute: typeof AuthenticatedAdminProductsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/radar': {
@@ -699,18 +684,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRadarRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/trafego': {
-      id: '/_authenticated/admin/trafego'
-      path: '/trafego'
-      fullPath: '/admin/trafego'
-      preLoaderRoute: typeof AuthenticatedAdminTrafegoRouteImport
+    '/_authenticated/admin/settings': {
+      id: '/_authenticated/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AuthenticatedAdminSettingsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/utilizadores': {
-      id: '/_authenticated/admin/utilizadores'
-      path: '/utilizadores'
-      fullPath: '/admin/utilizadores'
-      preLoaderRoute: typeof AuthenticatedAdminUtilizadoresRouteImport
+    '/_authenticated/admin/suppliers': {
+      id: '/_authenticated/admin/suppliers'
+      path: '/suppliers'
+      fullPath: '/admin/suppliers'
+      preLoaderRoute: typeof AuthenticatedAdminSuppliersRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/traffic': {
+      id: '/_authenticated/admin/traffic'
+      path: '/traffic'
+      fullPath: '/admin/traffic'
+      preLoaderRoute: typeof AuthenticatedAdminTrafficRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/users': {
+      id: '/_authenticated/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AuthenticatedAdminUsersRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/api/aliexpress/callback': {
@@ -745,40 +744,40 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAdminRouteChildren {
-  AuthenticatedAdminAgentesRoute: typeof AuthenticatedAdminAgentesRoute
+  AuthenticatedAdminAgentsRoute: typeof AuthenticatedAdminAgentsRoute
   AuthenticatedAdminBiRoute: typeof AuthenticatedAdminBiRoute
-  AuthenticatedAdminCanaisRoute: typeof AuthenticatedAdminCanaisRoute
-  AuthenticatedAdminClientesRoute: typeof AuthenticatedAdminClientesRoute
-  AuthenticatedAdminColecoesRoute: typeof AuthenticatedAdminColecoesRoute
-  AuthenticatedAdminConjuntosRoute: typeof AuthenticatedAdminConjuntosRoute
-  AuthenticatedAdminDefinicoesRoute: typeof AuthenticatedAdminDefinicoesRoute
-  AuthenticatedAdminEncomendasRoute: typeof AuthenticatedAdminEncomendasRoute
-  AuthenticatedAdminFornecedoresRoute: typeof AuthenticatedAdminFornecedoresRoute
-  AuthenticatedAdminFotografiasRoute: typeof AuthenticatedAdminFotografiasRoute
-  AuthenticatedAdminImportarRoute: typeof AuthenticatedAdminImportarRoute
-  AuthenticatedAdminProdutosRoute: typeof AuthenticatedAdminProdutosRoute
+  AuthenticatedAdminChannelsRoute: typeof AuthenticatedAdminChannelsRoute
+  AuthenticatedAdminCollectionsRoute: typeof AuthenticatedAdminCollectionsRoute
+  AuthenticatedAdminCustomersRoute: typeof AuthenticatedAdminCustomersRoute
+  AuthenticatedAdminImportRoute: typeof AuthenticatedAdminImportRoute
+  AuthenticatedAdminOrdersRoute: typeof AuthenticatedAdminOrdersRoute
+  AuthenticatedAdminOutfitsRoute: typeof AuthenticatedAdminOutfitsRoute
+  AuthenticatedAdminPhotosRoute: typeof AuthenticatedAdminPhotosRoute
+  AuthenticatedAdminProductsRoute: typeof AuthenticatedAdminProductsRoute
   AuthenticatedAdminRadarRoute: typeof AuthenticatedAdminRadarRoute
-  AuthenticatedAdminTrafegoRoute: typeof AuthenticatedAdminTrafegoRoute
-  AuthenticatedAdminUtilizadoresRoute: typeof AuthenticatedAdminUtilizadoresRoute
+  AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
+  AuthenticatedAdminSuppliersRoute: typeof AuthenticatedAdminSuppliersRoute
+  AuthenticatedAdminTrafficRoute: typeof AuthenticatedAdminTrafficRoute
+  AuthenticatedAdminUsersRoute: typeof AuthenticatedAdminUsersRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
-  AuthenticatedAdminAgentesRoute: AuthenticatedAdminAgentesRoute,
+  AuthenticatedAdminAgentsRoute: AuthenticatedAdminAgentsRoute,
   AuthenticatedAdminBiRoute: AuthenticatedAdminBiRoute,
-  AuthenticatedAdminCanaisRoute: AuthenticatedAdminCanaisRoute,
-  AuthenticatedAdminClientesRoute: AuthenticatedAdminClientesRoute,
-  AuthenticatedAdminColecoesRoute: AuthenticatedAdminColecoesRoute,
-  AuthenticatedAdminConjuntosRoute: AuthenticatedAdminConjuntosRoute,
-  AuthenticatedAdminDefinicoesRoute: AuthenticatedAdminDefinicoesRoute,
-  AuthenticatedAdminEncomendasRoute: AuthenticatedAdminEncomendasRoute,
-  AuthenticatedAdminFornecedoresRoute: AuthenticatedAdminFornecedoresRoute,
-  AuthenticatedAdminFotografiasRoute: AuthenticatedAdminFotografiasRoute,
-  AuthenticatedAdminImportarRoute: AuthenticatedAdminImportarRoute,
-  AuthenticatedAdminProdutosRoute: AuthenticatedAdminProdutosRoute,
+  AuthenticatedAdminChannelsRoute: AuthenticatedAdminChannelsRoute,
+  AuthenticatedAdminCollectionsRoute: AuthenticatedAdminCollectionsRoute,
+  AuthenticatedAdminCustomersRoute: AuthenticatedAdminCustomersRoute,
+  AuthenticatedAdminImportRoute: AuthenticatedAdminImportRoute,
+  AuthenticatedAdminOrdersRoute: AuthenticatedAdminOrdersRoute,
+  AuthenticatedAdminOutfitsRoute: AuthenticatedAdminOutfitsRoute,
+  AuthenticatedAdminPhotosRoute: AuthenticatedAdminPhotosRoute,
+  AuthenticatedAdminProductsRoute: AuthenticatedAdminProductsRoute,
   AuthenticatedAdminRadarRoute: AuthenticatedAdminRadarRoute,
-  AuthenticatedAdminTrafegoRoute: AuthenticatedAdminTrafegoRoute,
-  AuthenticatedAdminUtilizadoresRoute: AuthenticatedAdminUtilizadoresRoute,
+  AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
+  AuthenticatedAdminSuppliersRoute: AuthenticatedAdminSuppliersRoute,
+  AuthenticatedAdminTrafficRoute: AuthenticatedAdminTrafficRoute,
+  AuthenticatedAdminUsersRoute: AuthenticatedAdminUsersRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
 }
 
@@ -799,19 +798,19 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AccountRoute: AccountRoute,
   AuthRoute: AuthRoute,
-  CarrinhoRoute: CarrinhoRoute,
-  ConjuntosRoute: ConjuntosRoute,
-  ContaRoute: ContaRoute,
-  ContactoRoute: ContactoRoute,
-  EncomendarRoute: EncomendarRoute,
-  LojaRoute: LojaRoute,
-  ObrigadoRoute: ObrigadoRoute,
-  PrivacidadeRoute: PrivacidadeRoute,
+  CartRoute: CartRoute,
+  CheckoutRoute: CheckoutRoute,
+  ContactRoute: ContactRoute,
+  OrderConfirmationRoute: OrderConfirmationRoute,
+  OutfitsRoute: OutfitsRoute,
+  PrivacyPolicyRoute: PrivacyPolicyRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
+  ShopRoute: ShopRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
-  TermosRoute: TermosRoute,
-  ProdutoSlugRoute: ProdutoSlugRoute,
+  TermsAndConditionsRoute: TermsAndConditionsRoute,
+  ProductSlugRoute: ProductSlugRoute,
   ApiAliexpressCallbackRoute: ApiAliexpressCallbackRoute,
   ApiCronSyncStockRoute: ApiCronSyncStockRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,

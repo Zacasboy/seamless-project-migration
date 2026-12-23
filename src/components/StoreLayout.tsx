@@ -78,20 +78,20 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
           </Link>
           <div className="flex items-center justify-end gap-6">
             <Link
-              to={signedIn ? "/conta" : "/auth"}
+              to={signedIn ? "/account" : "/auth"}
               className="nav-link hidden hover:text-[var(--brand-accent)] md:inline"
             >
               {signedIn ? "Conta" : "Entrar"}
             </Link>
             <Link
-              to={signedIn ? "/conta" : "/auth"}
+              to={signedIn ? "/account" : "/auth"}
               className="p-1 md:hidden"
               aria-label={signedIn ? "A minha conta" : "Entrar"}
             >
               <User className="h-5 w-5" />
             </Link>
             <Link
-              to="/carrinho"
+              to="/cart"
               className="nav-link flex items-center gap-1.5 hover:text-[var(--brand-accent)]"
               aria-label={`Carrinho, ${count} artigos`}
             >
@@ -107,7 +107,7 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
             {SHOP.map((s) => (
               <li key={s.label} className="group relative">
                 <Link
-                  to="/loja"
+                  to="/shop"
                   search={{ categoria: s.categoria }}
                   className="nav-link block py-3 hover:text-[var(--brand-accent)]"
                 >
@@ -118,7 +118,7 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
                     {s.subs.map((sub) => (
                       <Link
                         key={sub}
-                        to="/loja"
+                        to="/shop"
                         search={{ categoria: s.categoria, tipo: sub }}
                         className="block px-4 py-2 text-sm hover:bg-[var(--plate)]"
                       >
@@ -131,7 +131,7 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
             ))}
             <li>
               <Link
-                to="/conjuntos"
+                to="/outfits"
                 className="nav-link block py-3 hover:text-[var(--brand-accent)]"
               >
                 Conjuntos
@@ -139,7 +139,7 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
             </li>
             <li>
               <Link
-                to="/loja"
+                to="/shop"
                 className="nav-link block py-3 text-[var(--brand-accent)] hover:underline"
                 activeOptions={{ includeSearch: false }}
               >
@@ -161,13 +161,13 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
             >
               <X className="h-5 w-5" />
             </button>
-            <Link to="/loja" onClick={() => setOpen(false)} className="py-2 font-display text-2xl">
+            <Link to="/shop" onClick={() => setOpen(false)} className="py-2 font-display text-2xl">
               Loja
             </Link>
             {SHOP.map((s) => (
               <div key={s.label} className="py-1">
                 <Link
-                  to="/loja"
+                  to="/shop"
                   search={{ categoria: s.categoria }}
                   onClick={() => setOpen(false)}
                   className="block py-1 font-display text-2xl"
@@ -179,7 +179,7 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
                     {s.subs.map((sub) => (
                       <Link
                         key={sub}
-                        to="/loja"
+                        to="/shop"
                         search={{ categoria: s.categoria, tipo: sub }}
                         onClick={() => setOpen(false)}
                         className="hover:text-foreground"
@@ -192,18 +192,18 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
               </div>
             ))}
             <Link
-              to="/conjuntos"
+              to="/outfits"
               onClick={() => setOpen(false)}
               className="block py-1 font-display text-2xl"
             >
               Conjuntos
             </Link>
             <hr className="my-4" />
-            <Link to="/contacto" onClick={() => setOpen(false)} className="py-2">
+            <Link to="/contact" onClick={() => setOpen(false)} className="py-2">
               Contacto
             </Link>
             <Link
-              to={signedIn ? "/conta" : "/auth"}
+              to={signedIn ? "/account" : "/auth"}
               onClick={() => setOpen(false)}
               className="py-2"
             >
@@ -225,13 +225,13 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
           </div>
           <nav aria-label="Loja no rodapé" className="space-y-2 text-sm">
             <p className="nav-link muted">Loja</p>
-            <Link to="/loja" className="block hover:underline">
+            <Link to="/shop" className="block hover:underline">
               Todos os artigos
             </Link>
             {SHOP.map((s) => (
               <Link
                 key={s.label}
-                to="/loja"
+                to="/shop"
                 search={{ categoria: s.categoria }}
                 className="block hover:underline"
               >
@@ -241,10 +241,10 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
           </nav>
           <nav aria-label="Informação legal" className="space-y-2 text-sm">
             <p className="nav-link muted">Informação</p>
-            <Link to="/termos" className="block hover:underline">
+            <Link to="/terms-and-conditions" className="block hover:underline">
               Termos e condições
             </Link>
-            <Link to="/privacidade" className="block hover:underline">
+            <Link to="/privacy-policy" className="block hover:underline">
               Política de privacidade
             </Link>
             <button onClick={reopenConsent} className="block text-left hover:underline">
@@ -274,7 +274,7 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
                 {c.postalCode} {c.city}
               </p>
             )}
-            <Link to="/contacto" className="block hover:underline">
+            <Link to="/contact" className="block hover:underline">
               Todos os contactos
             </Link>
           </address>

@@ -16,14 +16,14 @@ describe("App routing", () => {
   });
 
   it.each([
-    "/loja",
-    "/encomendar",
-    "/obrigado",
-    "/conta",
-    "/privacidade",
-    "/termos",
-    "/contacto",
-    "/admin/encomendas",
+    "/shop",
+    "/checkout",
+    "/order-confirmation",
+    "/account",
+    "/privacy-policy",
+    "/terms-and-conditions",
+    "/contact",
+    "/admin/orders",
   ])("tem página para %s", (path) => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     expect(router.matchRoutes(path).at(-1)?.routeId).not.toBe(rootRouteId);

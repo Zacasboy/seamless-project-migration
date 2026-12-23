@@ -14,7 +14,7 @@ import { analyticsConfigured } from "@/lib/consent";
 import { paymentInfo } from "@/lib/payments.functions";
 import { SITE, missingCompanyFields } from "@/lib/site";
 
-export const Route = createFileRoute("/_authenticated/admin/definicoes")({ component: Page });
+export const Route = createFileRoute("/_authenticated/admin/settings")({ component: Page });
 
 const LABELS: Record<string, string> = {
   legalName: "Nome",

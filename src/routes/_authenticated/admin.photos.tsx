@@ -12,7 +12,7 @@ import { DEFAULT_SETTINGS, loadComfy, parseWorkflow, pingComfy, saveComfy, type 
 import { setEntry, type Engine } from "@/lib/cutout-flow";
 import { cutoutMap, productPhotos, type PhotoState } from "@/lib/photos";
 
-export const Route = createFileRoute("/_authenticated/admin/fotografias")({ component: Page });
+export const Route = createFileRoute("/_authenticated/admin/photos")({ component: Page });
 
 type P = Record<string, any> & { id: string; title: string };
 type Filter = PhotoState | "por-tratar" | "todas";

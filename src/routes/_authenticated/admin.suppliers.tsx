@@ -5,7 +5,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { ChannelsSection } from "@/components/admin/ChannelsSection";
 import { METHOD_LABEL, channelOf } from "@/lib/channels";
 
-export const Route = createFileRoute("/_authenticated/admin/fornecedores")({ component: Page });
+export const Route = createFileRoute("/_authenticated/admin/suppliers")({ component: Page });
 
 const ACTIVE = ["connected", "active"];
 
