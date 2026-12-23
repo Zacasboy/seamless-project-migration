@@ -41,7 +41,7 @@ function Page() {
         title="Tráfego"
         intro="Todas as visitas à loja, medidas pela própria loja: sem cookies nem dados pessoais, por isso conta todos os visitantes (o Google Analytics só conta quem aceita cookies)."
         actions={
-          <div role="radiogroup" aria-label="Período" className="flex border">
+          <div role="radiogroup" aria-label="Período" className="flex overflow-hidden rounded border bg-card">
             {PERIODS.map((p) => (
               <button
                 key={p}
@@ -49,7 +49,7 @@ function Page() {
                 role="radio"
                 aria-checked={days === p}
                 onClick={() => setDays(p)}
-                className={`px-3 py-1.5 text-sm ${days === p ? "bg-foreground text-background" : "hover:bg-muted"}`}
+                className={`px-3 py-1.5 text-sm ${days === p ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
               >
                 {p} dias
               </button>
@@ -251,7 +251,7 @@ function Chip({ on, onClick, color, children }: { on: boolean; onClick: () => vo
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`inline-flex items-center gap-2 border px-3 py-1.5 text-sm ${on ? "border-foreground bg-foreground text-background" : "hover:border-foreground"}`}
+      className={`inline-flex items-center gap-2 rounded border px-3 py-1.5 text-sm ${on ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary"}`}
     >
       {color && <span className="inline-block h-2.5 w-2.5" style={{ background: color }} />}
       {children}

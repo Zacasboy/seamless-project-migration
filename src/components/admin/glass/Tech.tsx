@@ -55,7 +55,7 @@ export function StatStrip({
           key={label}
           className="glass flex min-w-[150px] flex-1 items-center gap-3 rounded-2xl px-3.5 py-2.5 sm:flex-none"
         >
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.06]">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-primary/10 bg-primary/[0.06]">
             <Icon className="h-4 w-4 text-brand" strokeWidth={1.75} aria-hidden />
           </span>
           <span className="min-w-0">
@@ -93,7 +93,7 @@ export function SegmentedTabs<T extends string>({
       <div className="glass inline-flex min-w-max items-center gap-1 rounded-full p-1">
         {groups.map((g, gi) => (
           <div key={g.group} className="flex items-center gap-1">
-            {gi > 0 && <span aria-hidden className="mx-1 h-5 w-px bg-white/10" />}
+            {gi > 0 && <span aria-hidden className="mx-1 h-5 w-px bg-primary/10" />}
             <span className="sr-only">{g.group}</span>
             {g.items.map(([k, l]) => {
               const on = k === value;
@@ -155,7 +155,7 @@ export function RingGauge({
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="rgb(255 255 255 / 0.08)"
+          stroke="rgb(38 74 54 / 0.12)"
           strokeWidth={stroke}
         />
         <circle
@@ -170,7 +170,6 @@ export function RingGauge({
           strokeDashoffset={c * (1 - v)}
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
           className="transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none"
-          style={{ filter: `drop-shadow(0 0 6px ${SIGNAL_COLOR[tone]})` }}
         />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">{center}</div>
@@ -191,7 +190,7 @@ export function FunnelChart({ steps }: { steps: { label: string; v: number }[] }
           <li key={s.label} className="flex flex-col gap-1.5">
             {prev && (
               <div className="flex items-center gap-2 pl-1">
-                <span aria-hidden className="h-3 w-px bg-white/15" />
+                <span aria-hidden className="h-3 w-px bg-primary/15" />
                 <TechLabel className="text-[10px]">
                   passam {pct(s.v, prev.v)} · perdem {(prev.v - s.v).toLocaleString("pt-PT")}
                 </TechLabel>
@@ -199,7 +198,7 @@ export function FunnelChart({ steps }: { steps: { label: string; v: number }[] }
             )}
             <div className="grid grid-cols-[minmax(110px,170px)_minmax(0,1fr)_auto] items-center gap-3 text-sm">
               <span className="truncate">{s.label}</span>
-              <div className="relative h-7 overflow-hidden rounded-lg bg-white/[0.05]">
+              <div className="relative h-7 overflow-hidden rounded-lg bg-primary/[0.05]">
                 <div
                   className="h-full rounded-lg bg-gradient-to-r from-[var(--brand-accent)]/35 to-[var(--brand-accent)]/80 transition-[width] duration-700"
                   style={{ width: `${Math.max(s.v > 0 ? 1.5 : 0, (s.v / max) * 100)}%` }}
@@ -232,7 +231,7 @@ export function MeterList({ items }: { items: { label: string; value: number; no
               {Math.round((i.value / total) * 100)}%{i.note ? ` · ${i.note}` : ""}
             </span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+          <div className="h-1.5 overflow-hidden rounded-full bg-primary/[0.06]">
             <div
               className="h-full rounded-full bg-brand transition-[width] duration-700"
               style={{ width: `${(i.value / max) * 100}%` }}

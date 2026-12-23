@@ -148,7 +148,7 @@ function Page() {
             role="tab"
             aria-selected={tab === k}
             onClick={() => setTab(k)}
-            className={`border px-4 py-2 text-sm ${tab === k ? "border-foreground bg-foreground text-background" : "bg-card hover:border-foreground/50"}`}
+            className={`rounded border px-4 py-2 text-sm ${tab === k ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-primary/50"}`}
           >
             {label}
           </button>
