@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { StoreLayout } from "@/components/StoreLayout";
 import { ProductCard } from "@/components/ProductCard";
-import { productsQuery } from "./index";
+import { productsQuery } from "@/lib/products.functions";
 import { seo } from "@/lib/site";
 import { CATEGORIES, subsOf } from "@/lib/taxonomy";
 

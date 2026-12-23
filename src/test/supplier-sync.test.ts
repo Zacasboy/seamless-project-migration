@@ -55,19 +55,26 @@ import { syncSupplierStock } from "@/server/supplier-sync";
 // Base de dados falsa: devolve as ligações e regista as atualizações.
 function fakeDb(links: Record<string, unknown>[]) {
   const updates: { table: string; values: Record<string, unknown>; id: unknown }[] = [];
+  const requests: string[] = [];
   const query = { not: () => query, limit: () => query, in: () => query, then: (ok: (v: unknown) => void) => ok({ data: links, error: null }) };
   const db = {
     from: (table: string) => ({
       select: () => query,
       update: (values: Record<string, unknown>) => ({
         eq: async (_c: string, id: unknown) => {
+          requests.push(table);
           updates.push({ table, values, id });
+          return { error: null };
+        },
+        in: async (_c: string, ids: unknown[]) => {
+          requests.push(table);
+          for (const id of ids) updates.push({ table, values, id });
           return { error: null };
         },
       }),
     }),
   };
-  return { db: db as never, updates };
+  return { db: db as never, updates, requests };
 }
 
 describe("produto retirado pelo fornecedor", () => {
@@ -114,6 +121,35 @@ describe("produto retirado pelo fornecedor", () => {
     const s = await syncSupplierStock(db);
     expect(s.errors.map((e) => e.message)).toEqual(["«Voltou» voltou a estar à venda no fornecedor; continua fora da loja até o publicar"]);
     expect(updates.find((u) => u.table === "products" && u.id === "p-2")?.values).toEqual({ stock_status: "in_stock" });
+    vi.restoreAllMocks();
+  });
+
+  it("o número de escritas não cresce com o número de produtos", async () => {
+    vi.spyOn(ADAPTERS.aliexpress, "configured").mockReturnValue(true);
+    const ids = Array.from({ length: 60 }, (_, i) => String(i));
+    const stock = (n: number) => [{ id: "V-M", sku: null, size: "M", color: null, stock: n, available: true }];
+    vi.spyOn(ADAPTERS.aliexpress, "fetchStock").mockResolvedValue(
+      ids.map((id) => ({ externalId: `E${id}`, variants: [{ id: "V-M", sku: null, stock: id === "7" ? 8 : 9, available: true }] })),
+    );
+    const { db, updates, requests } = fakeDb(
+      ids.map((id) => ({
+        id,
+        product_id: `p-${id}`,
+        external_product_id: `E${id}`,
+        external_variants: stock(9),
+        availability_status: "in_stock",
+        suppliers: { provider_key: "aliexpress" },
+        products: { title: id },
+      })),
+    );
+    const s = await syncSupplierStock(db);
+    expect(s.checked).toBe(60);
+    // 59 ligações iguais + 1 com stock novo + produtos + fornecedor
+    expect(requests).toHaveLength(4);
+    expect(updates.filter((u) => u.table === "products")).toHaveLength(60);
+    const withVariants = updates.filter((u) => u.table === "product_supplier_links" && "external_variants" in u.values);
+    expect(withVariants.map((u) => u.id)).toEqual(["7"]);
+    expect(withVariants[0]!.values["external_variants"]).toEqual(stock(8));
     vi.restoreAllMocks();
   });
 });

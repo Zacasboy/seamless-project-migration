@@ -88,13 +88,10 @@ function Page() {
     setBusy(true);
     setResult(null);
     try {
-      const [{ data: slugs, error: e1 }, { data: skus, error: e2 }] = await Promise.all([
-        supabase.from("products").select("slug"),
-        supabase.from("products").select("sku").not("sku", "is", null),
-      ]);
-      if (e1 || e2) throw new Error((e1 ?? e2)!.message);
-      const taken = new Set((slugs ?? []).map((r) => r.slug));
-      const skuTaken = new Set((skus ?? []).map((r) => r.sku as string));
+      const { data: existing, error: e1 } = await supabase.from("products").select("slug,sku");
+      if (e1) throw new Error(e1.message);
+      const taken = new Set((existing ?? []).map((r) => r.slug));
+      const skuTaken = new Set((existing ?? []).flatMap((r) => (r.sku ? [r.sku] : [])));
       const skipped: string[] = [];
       const toSave = [];
       for (const d of valid) {

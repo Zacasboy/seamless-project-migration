@@ -29,14 +29,16 @@ export const getAgentsOverview = createServerFn({ method: "GET" })
     await assertAdmin(context);
     const { claudeConfigured, agentModel } = await import("@/server/agents/claude");
     const { webSearchEnabled } = await import("@/server/agents/definitions");
-    const { data: settings, error } = await db.from("agent_settings").select("*");
+    const [{ data: settings, error }, { data: runs }, { data: pending }] = await Promise.all([
+      db.from("agent_settings").select("*"),
+      db
+        .from("agent_runs")
+        .select("id, agent, status, summary, error, started_at, finished_at, input_tokens, output_tokens, trigger")
+        .order("started_at", { ascending: false })
+        .limit(40),
+      db.from("agent_actions").select("agent").eq("status", "proposed"),
+    ]);
     if (error) throw new Error("Falta aplicar a atualização da base de dados dos agentes (20261117020000_agents).");
-    const { data: runs } = await db
-      .from("agent_runs")
-      .select("id, agent, status, summary, error, started_at, finished_at, input_tokens, output_tokens, trigger")
-      .order("started_at", { ascending: false })
-      .limit(40);
-    const { data: pending } = await db.from("agent_actions").select("agent").eq("status", "proposed");
     const rulesSettings = settings?.find((x) => x.agent === "regras") ?? null;
     const rulesRuns = (runs ?? []).filter((r) => r.agent === "regras");
     return {
