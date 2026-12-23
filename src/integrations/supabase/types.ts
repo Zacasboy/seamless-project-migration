@@ -247,6 +247,11 @@ export type OrderRow = {
   stripe_session_id: string | null;
   stripe_payment_intent_id: string | null;
   paid_at: string | null;
+  carrier: string | null;
+  tracking_number: string | null;
+  tracking_url: string | null;
+  shipped_at: string | null;
+  shipped_email_at: string | null;
   created_at: string;
   updated_at: string;
 };

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { StatusPill } from "@/components/StatusPill";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { checkOrderSupplierStock } from "@/lib/suppliers.functions";
 import type { OrderStatus } from "@/integrations/supabase/types";
 import { euro } from "@/lib/cart";
+import { saveOrder } from "@/lib/order-admin.functions";
 import {
   ORDER_STATUS,
   PAYMENT_STATUS,
@@ -181,29 +183,54 @@ function Page() {
   );
 }
 
+const EMAIL_PROBLEM = {
+  not_configured: "falta definir SMTP_PASSWORD na Vercel.",
+  no_address: "o cliente não tem email na conta.",
+  failed: "o servidor de email recusou o envio. Tente de novo.",
+};
+
 function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => void }) {
   const qc = useQueryClient();
   const [status, setStatus] = useState<string>("");
   const [notes, setNotes] = useState<string>("");
+  const [carrier, setCarrier] = useState("");
+  const [tracking, setTracking] = useState("");
+  const [trackingUrl, setTrackingUrl] = useState("");
+  const [notify, setNotify] = useState(false);
   const [key, setKey] = useState("");
   if (order && key !== order.id) {
     setKey(order.id);
     setStatus(order.status);
     setNotes(order.admin_notes ?? "");
+    setCarrier(order.carrier ?? "");
+    setTracking(order.tracking_number ?? "");
+    setTrackingUrl(order.tracking_url ?? "");
+    setNotify(!order.shipped_email_at);
   }
 
   const save = useMutation({
     mutationFn: async () => {
-      if (!order) return;
-      const { error } = await supabase
-        .from("orders")
-        .update({ status, admin_notes: notes.trim() || null, updated_at: new Date().toISOString() })
-        .eq("id", order.id);
-      if (error) throw new Error(error.message);
+      if (!order) return null;
+      return saveOrder({
+        data: {
+          orderId: order.id,
+          status: status as OrderStatus,
+          admin_notes: notes,
+          carrier,
+          tracking_number: tracking,
+          tracking_url: trackingUrl,
+          notify,
+        },
+      });
     },
-    onSuccess: () => {
-      toast.success("Encomenda atualizada");
-      qc.invalidateQueries({ queryKey: ["admin"] });
+    onSuccess: async (r) => {
+      if (r?.email === "sent") toast.success("Encomenda atualizada e email enviado ao cliente");
+      else if (r && r.email !== "skipped")
+        toast.warning(`Encomenda guardada, mas o email não foi enviado: ${EMAIL_PROBLEM[r.email]}`);
+      else toast.success("Encomenda atualizada");
+      // Só fecha com a lista atualizada; ao reabrir, o formulário lê os valores guardados.
+      await qc.invalidateQueries({ queryKey: ["admin"] });
+      setKey("");
       onClose();
     },
     onError: (e: Error) => toast.error(`Não foi possível guardar: ${e.message}`),
@@ -347,6 +374,70 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
                   ))}
                 </select>
               </div>
+              {(status === "shipped" || status === "delivered") && (
+                <fieldset className="space-y-3 border p-3">
+                  <legend className="px-1 text-sm text-muted-foreground">Envio</legend>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <Label htmlFor="o-carrier">Transportadora</Label>
+                      <Input
+                        id="o-carrier"
+                        list="o-carriers"
+                        maxLength={60}
+                        value={carrier}
+                        onChange={(e) => setCarrier(e.target.value)}
+                        placeholder="CTT"
+                        className="mt-1"
+                      />
+                      <datalist id="o-carriers">
+                        {["CTT", "CTT Expresso", "DPD", "GLS", "DHL", "UPS", "Cainiao"].map((c) => (
+                          <option key={c} value={c} />
+                        ))}
+                      </datalist>
+                    </div>
+                    <div>
+                      <Label htmlFor="o-tracking">Número de seguimento</Label>
+                      <Input
+                        id="o-tracking"
+                        maxLength={60}
+                        value={tracking}
+                        onChange={(e) => setTracking(e.target.value)}
+                        className="num mt-1"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <Label htmlFor="o-tracking-url">Ligação de seguimento (opcional)</Label>
+                    <Input
+                      id="o-tracking-url"
+                      type="url"
+                      maxLength={500}
+                      value={trackingUrl}
+                      onChange={(e) => setTrackingUrl(e.target.value)}
+                      placeholder="https://…"
+                      className="mt-1"
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Sem ligação, o cliente segue o número no 17TRACK.
+                    </p>
+                  </div>
+                  {status === "shipped" && (
+                    <label className="flex items-start gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={notify}
+                        onChange={(e) => setNotify(e.target.checked)}
+                        className="mt-1"
+                      />
+                      <span>
+                        {order.shipped_email_at
+                          ? `Enviar o email outra vez (enviado em ${dateTime(order.shipped_email_at)})`
+                          : "Enviar email ao cliente a avisar do envio"}
+                      </span>
+                    </label>
+                  )}
+                </fieldset>
+              )}
               <div>
                 <Label htmlFor="o-notes">Notas internas</Label>
                 <Textarea
@@ -354,7 +445,7 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
                   maxLength={2000}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Pagamento combinado, transportadora, número de seguimento…"
+                  placeholder="Pagamento combinado, contactos com o cliente…"
                   className="mt-1"
                 />
               </div>
