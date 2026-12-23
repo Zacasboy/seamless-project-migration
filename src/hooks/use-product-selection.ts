@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCart } from "@/lib/cart";
 import { productImage } from "@/lib/images";
+import { matchingView } from "@/lib/photo-shape";
 import type { Product } from "@/lib/products.functions";
 import { variantsQuery } from "@/lib/variants.functions";
 import {
@@ -49,6 +50,8 @@ export function useProductSelection(
   const colorPhoto = photoOfColor(photos, color);
   // Fotografia vista: a que o cliente abriu ou, até lá, a da cor escolhida.
   const [viewed, setViewed] = useState<number | null>(null);
+  // Trocar de cor muda a peça no mesmo sítio; passar fotografias percorre o arco.
+  const [swap, setSwap] = useState(false);
   const photoIndex = Math.min(
     viewed ?? (colorPhoto ? photos.indexOf(colorPhoto) : 0),
     Math.max(0, photos.length - 1),
@@ -68,15 +71,18 @@ export function useProductSelection(
     changed();
   }
 
-  /** A fotografia acompanha a cor; sem fotografia dessa cor, fica a que estava. */
+  /** A fotografia acompanha a cor e mantém a vista (frente, costas, pormenor); sem fotografia dessa cor, fica a que estava. */
   function pickColor(next: string) {
     selectColor(next);
-    setViewed(photoOfColor(photos, next) ? null : photoIndex);
+    const same = matchingView(photos, photoIndex, next);
+    setViewed(same < 0 ? photoIndex : same);
+    setSwap(true);
   }
 
   /** Passar para a fotografia de outra cor escolhe essa cor, se se puder comprar. */
   function showPhoto(index: number) {
     setViewed(index);
+    setSwap(false);
     const next = photos[index]?.color;
     if (next && next !== color && canBuy(optionState(product, data, { color: next })))
       selectColor(next);
@@ -141,6 +147,7 @@ export function useProductSelection(
     photoIndex,
     colorPhoto,
     showPhoto,
+    swap,
     colorState: (c: string) => optionState(product, data, { color: c }),
     sizeState: (s: string) => optionState(product, data, { color, size: s }),
     purchase: purchaseState(product, data, selection),

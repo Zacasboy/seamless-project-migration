@@ -472,56 +472,46 @@
   display: none;
 }
 
-/* Troca de cor: cada letra do nome entra desfocada (o atraso vem do componente). */
+/* Troca de cor: as letras do nome aparecem em cadeia, sem desfoque (o atraso vem do componente). */
 .swap-letter {
-  animation: swap-letter 340ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  animation: swap-letter 220ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
 }
 @keyframes swap-letter {
   from {
     opacity: 0;
-    filter: blur(8px);
-    transform: translateY(0.18em);
   }
 }
-/* Conteúdo que entra em cadeia: a informação da vista rápida e a grelha de tamanhos. */
-.quick-view .cascade > *,
-.cascade-fast > * {
+/* Conteúdo que entra em cadeia ao abrir a vista rápida. */
+.quick-view .cascade > * {
   animation: cascade 420ms cubic-bezier(0.22, 0.8, 0.3, 1) backwards;
-}
-.cascade-fast > * {
-  animation-duration: 260ms;
 }
 .quick-view .cascade > * {
   animation-delay: calc(120ms + 45ms * var(--i, 6));
 }
-.cascade-fast > * {
-  animation-delay: calc(18ms * var(--i, 8));
-}
-:is(.cascade, .cascade-fast) > :nth-child(1) {
+.cascade > :nth-child(1) {
   --i: 0;
 }
-:is(.cascade, .cascade-fast) > :nth-child(2) {
+.cascade > :nth-child(2) {
   --i: 1;
 }
-:is(.cascade, .cascade-fast) > :nth-child(3) {
+.cascade > :nth-child(3) {
   --i: 2;
 }
-:is(.cascade, .cascade-fast) > :nth-child(4) {
+.cascade > :nth-child(4) {
   --i: 3;
 }
-:is(.cascade, .cascade-fast) > :nth-child(5) {
+.cascade > :nth-child(5) {
   --i: 4;
 }
-:is(.cascade, .cascade-fast) > :nth-child(6) {
+.cascade > :nth-child(6) {
   --i: 5;
 }
-:is(.cascade, .cascade-fast) > :nth-child(7) {
+.cascade > :nth-child(7) {
   --i: 6;
 }
 @media (prefers-reduced-motion: reduce) {
   .swap-letter,
-  .quick-view .cascade > *,
-  .cascade-fast > * {
+  .quick-view .cascade > * {
     animation: none;
   }
 }

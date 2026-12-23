@@ -43,6 +43,7 @@ function Content({ product: p, target }: { product: Product; target: QuickViewTa
         eager
         globalKeys
         opens
+        swap={s.swap}
         note={photoNote(s)}
         className="lg:h-full lg:px-10 lg:pb-8"
         stageClassName="h-[56svh] lg:h-auto lg:min-h-0 lg:flex-1"

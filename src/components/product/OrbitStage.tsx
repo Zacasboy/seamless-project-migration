@@ -1,11 +1,28 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { prefersReducedMotion } from "@/lib/photos";
 import type { VariantPhoto } from "@/lib/variants";
+import {
+  SAME_VIEW,
+  alignTo,
+  fitted,
+  likeness,
+  measure,
+  shapeOf,
+  type PhotoShape,
+} from "@/lib/photo-shape";
 import { cn } from "@/lib/utils";
 import { takeOpening } from "./opening";
 
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
+/** Troca de cor: a fotografia nova aparece no sítio da anterior. */
+const SWAP_MS = 340;
+/** Espera máxima pela fotografia da cor nova; a anterior fica à vista até lá. */
+const SWAP_WAIT_MS = 5000;
+/** Cores com a fotografia pronta logo de início. */
+const READY_COLORS = 8;
+/** Parte do palco que ocupa uma fotografia com fundo próprio quando há outras à volta. */
+const SHARE = 0.74;
 /** Fotografias montadas de cada lado da que se vê. */
 const REACH = 2;
 /** Mola: chega ao destino em cerca de meio segundo, quase sem passar dele. */
@@ -28,10 +45,12 @@ export function orbitStyle(t: number, spread = 1, blur = 0) {
   const opacity =
     d <= 1 ? 1 - (1 - spread) * Math.min(1, d) : Math.max(0, 1 - (d - 1) / 0.9) * spread;
   return {
-    transform: `translate3d(${x.toFixed(2)}%, ${y.toFixed(2)}%, 0) rotate(${(-9 * side * Math.min(d, 1.6)).toFixed(2)}deg) scale(${scale.toFixed(4)})`,
+    transform: `translate3d(${x.toFixed(2)}%, ${y.toFixed(2)}%, 0) scale(${scale.toFixed(4)})`,
     opacity: opacity.toFixed(3),
     // As pequenas por cima: o fundo branco de uma fotografia grande tapava-as.
     zIndex: String(10 + Math.round(Math.min(d, 2) * 6)),
+    // Só durante o movimento: parada, a fotografia é desenhada de novo ao tamanho certo, nítida.
+    willChange: blur > 0.3 || Math.abs(t - Math.round(t)) > 0.001 ? "transform" : "auto",
     filter: blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : "none",
     visibility: opacity < 0.01 ? ("hidden" as const) : ("visible" as const),
   };
@@ -40,6 +59,7 @@ export function orbitStyle(t: number, spread = 1, blur = 0) {
 /**
  * Palco com as fotografias num arco. Ao trocar de cor, todas deslizam pelo arco até a escolhida ficar
  * ao centro, com um desfoque proporcional à velocidade. Também se arrasta com o rato ou com o dedo.
+ * Trocar de cor é diferente (swap): nada se desloca, a cor nova aparece no sítio da anterior.
  * A posição é escrita diretamente nos elementos, sem voltar a desenhar o React a cada fotograma.
  */
 export function OrbitStage({
@@ -50,6 +70,7 @@ export function OrbitStage({
   zoom,
   eager,
   opens,
+  swap,
 }: {
   photos: VariantPhoto[];
   index: number;
@@ -59,6 +80,8 @@ export function OrbitStage({
   eager?: boolean | undefined;
   /** Vista rápida: a fotografia cresce a partir do cartão em que se clicou. */
   opens?: boolean | undefined;
+  /** A última mudança foi de cor: troca-se no mesmo sítio, sem passar pelo arco. */
+  swap?: boolean | undefined;
 }) {
   const n = photos.length;
   const root = useRef<HTMLDivElement>(null);
@@ -68,7 +91,9 @@ export function OrbitStage({
   const [failed, setFailed] = useState<Record<string, true>>({});
   const [loaded, setLoaded] = useState<Record<string, true>>({});
   // As fotografias já vistas ficam montadas, para voltar atrás sem piscar.
-  const [seen, setSeen] = useState<ReadonlySet<number>>(() => around(index, n));
+  const [seen, setSeen] = useState<ReadonlySet<number>>(
+    () => new Set([...around(index, n), ...firstOfEachColor(photos)]),
+  );
   if (![...around(index, n)].every((i) => seen.has(i)))
     setSeen(new Set([...seen, ...around(index, n)]));
 
@@ -113,11 +138,109 @@ export function OrbitStage({
   // Fotografias acabadas de montar entram logo no lugar certo do arco.
   useBeforePaint(paint);
 
+  // Medidas de cada fotografia, para pôr a peça sempre no mesmo sítio.
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [, setMeasured] = useState(0);
   useEffect(() => {
+    const el = root.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const ready = (src: string) => {
+    setLoaded((s) => (s[src] ? s : { ...s, [src]: true }));
+    if (!shapeOf(src))
+      void measure(src).then((s) => s && mounted.current && setMeasured((v) => v + 1));
+  };
+
+  // Troca de cor: uma cópia do que se via fica por cima e desaparece quando a nova está pronta.
+  const ghost = useRef<{ el: HTMLElement; same: boolean; started: boolean } | null>(null);
+  const live = useRef<HTMLDivElement>(null);
+  const shown = useRef(index);
+  const clearGhost = useCallback(() => {
+    ghost.current?.el.remove();
+    ghost.current = null;
+    live.current?.getAnimations?.().forEach((a) => a.cancel());
+  }, []);
+  useBeforePaint(() => {
+    const before = shown.current;
+    if (before === index) return;
+    shown.current = index;
     const m = motion.current;
     m.target = index;
-    if (m.pos !== index || m.spread < 1) glide();
-  }, [index, glide]);
+    clearGhost();
+    const layer = live.current;
+    if (!swap || prefersReducedMotion() || !layer?.animate) {
+      if (swap) Object.assign(m, { pos: index, v: 0, spread: 1 });
+      glide();
+      return;
+    }
+    const copy = layer.cloneNode(true) as HTMLElement;
+    copy.setAttribute("aria-hidden", "true");
+    copy.style.pointerEvents = "none";
+    copy.style.zIndex = "2";
+    for (const img of copy.querySelectorAll("img")) {
+      img.alt = "";
+      img.decoding = "sync";
+      img.style.scale = "";
+      img.removeAttribute("data-photo");
+      img.classList.remove("pointer-events-auto");
+    }
+    layer.after(copy);
+    const a = shapeOf(photos[before]?.src ?? "");
+    const b = shapeOf(photos[index]?.src ?? "");
+    ghost.current = { el: copy, same: !!a && !!b && likeness(a, b) >= SAME_VIEW, started: false };
+    cancelAnimationFrame(m.frame);
+    Object.assign(m, { pos: index, v: 0, spread: 1 });
+    paint();
+  }, [index, swap, glide, paint, clearGhost, photos]);
+
+  const src = photos[index]?.src ?? "";
+  const settled = !!loaded[src] || !!failed[src];
+  useBeforePaint(() => {
+    const g = ghost.current;
+    const layer = live.current;
+    if (!g || g.started || !layer) return;
+    const start = () => {
+      if (ghost.current !== g || g.started) return;
+      g.started = true;
+      // A mesma vista: dissolve no sítio. Vistas diferentes: uma sai antes de a outra entrar,
+      // para não se verem duas peças sobrepostas.
+      const [out, into] = g.same
+        ? [
+            [{ opacity: 1 }, { opacity: 0 }],
+            [{ opacity: 0 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }],
+          ]
+        : [
+            [{ opacity: 1 }, { opacity: 0, offset: 0.45 }, { opacity: 0 }],
+            [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }],
+          ];
+      const time = { duration: SWAP_MS, easing: "ease-in-out", fill: "both" as const };
+      layer.animate(into, time);
+      g.el.animate(out, time).onfinish = () => ghost.current === g && clearGhost();
+    };
+    if (settled) {
+      start();
+      return;
+    }
+    // Ainda a carregar: por baixo não se vê nada até a cor nova estar pronta.
+    layer.animate([{ opacity: 0 }, { opacity: 0 }], { duration: SWAP_WAIT_MS });
+    const timer = setTimeout(start, SWAP_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [index, settled, clearGhost]);
+  useEffect(() => clearGhost, [clearGhost]);
+
+  useEffect(() => {
+    if (motion.current.spread < 1) glide();
+  }, [glide]);
   useEffect(() => {
     const m = motion.current;
     return () => cancelAnimationFrame(m.frame);
@@ -192,6 +315,24 @@ export function OrbitStage({
     return () => el.removeEventListener("wheel", onWheel);
   }, [n]);
 
+  const share = n > 1 ? SHARE : 1;
+  const stage = size.w ? size : null;
+  const placed = (x: VariantPhoto, shape: PhotoShape) => ({
+    shape,
+    ...fitted(shape, x.cutout, stage!, share),
+  });
+  // Referência: a fotografia principal. Assim, a primeira coisa que se vê nunca salta.
+  const main = photos[0];
+  const mainShape = main && shapeOf(main.src);
+  const aligned = (x: VariantPhoto) => {
+    const own = shapeOf(x.src);
+    if (!stage || !own || !main || !mainShape || x === main) return undefined;
+    const t = alignTo(placed(main, mainShape), placed(x, own));
+    return t
+      ? `translate(${t.x.toFixed(1)}px, ${t.y.toFixed(1)}px) scale(${t.scale.toFixed(4)})`
+      : undefined;
+  };
+
   const current = photos[index];
   const waiting = current && !loaded[current.src] && !failed[current.src];
   return (
@@ -240,54 +381,58 @@ export function OrbitStage({
       }}
       onPointerCancel={() => release(true)}
     >
-      {photos.map((x, i) => {
-        if (!seen.has(i)) return null;
-        const on = i === index;
-        return (
-          <div
-            key={x.src}
-            ref={(el) => {
-              if (el) items.current.set(i, el);
-              else items.current.delete(i);
-            }}
-            aria-hidden={on ? undefined : true}
-            className="pointer-events-none absolute inset-0 will-change-transform"
-            style={orbitStyle(i - first, opens ? 0 : 1)}
-          >
-            {!failed[x.src] && (
-              <img
-                data-photo={i}
-                src={x.src}
-                alt={on ? label : ""}
-                draggable={false}
-                loading={eager ? "eager" : "lazy"}
-                fetchPriority={eager && on ? "high" : "auto"}
-                // O ref apanha o que carregou ou falhou antes de a página ficar ativa.
-                ref={(img) => {
-                  if (!img?.complete || loaded[x.src]) return;
-                  if (img.naturalWidth) setLoaded((s) => ({ ...s, [x.src]: true }));
-                  else setFailed((s) => ({ ...s, [x.src]: true }));
-                }}
-                onLoad={() => setLoaded((s) => (s[x.src] ? s : { ...s, [x.src]: true }))}
-                onError={() => setFailed((s) => ({ ...s, [x.src]: true }))}
-                // Com fundo próprio, fica mais pequena quando há outras à volta, para não se taparem.
-                className={cn(
-                  "pointer-events-auto absolute inset-0 m-auto max-h-full max-w-full select-none",
-                  x.cutout
-                    ? "h-full w-full object-contain p-[7%]"
-                    : cn("rounded-[2px] object-contain", n > 1 && "max-h-[74%] max-w-[74%]"),
-                )}
-                style={{
-                  ...(x.cutout ? { filter: "drop-shadow(0 18px 18px rgb(0 0 0 / 0.16))" } : {}),
-                  ...(on && zoom
-                    ? { scale: "2.2", transformOrigin: "var(--zx, 50%) var(--zy, 50%)" }
-                    : {}),
-                }}
-              />
-            )}
-          </div>
-        );
-      })}
+      <div ref={live} className="absolute inset-0">
+        {photos.map((x, i) => {
+          if (!seen.has(i)) return null;
+          const on = i === index;
+          return (
+            <div
+              key={x.src}
+              ref={(el) => {
+                if (el) items.current.set(i, el);
+                else items.current.delete(i);
+              }}
+              aria-hidden={on ? undefined : true}
+              className="pointer-events-none absolute inset-0"
+              style={orbitStyle(i - first, opens ? 0 : 1)}
+            >
+              {!failed[x.src] && (
+                <img
+                  data-photo={i}
+                  src={x.src}
+                  alt={on ? label : ""}
+                  draggable={false}
+                  loading={eager || x.color ? "eager" : "lazy"}
+                  fetchPriority={eager && on ? "high" : "auto"}
+                  // O ref apanha o que carregou ou falhou antes de a página ficar ativa.
+                  ref={(img) => {
+                    if (!img?.complete || loaded[x.src] || failed[x.src]) return;
+                    if (img.naturalWidth) ready(x.src);
+                    else setFailed((s) => ({ ...s, [x.src]: true }));
+                  }}
+                  onLoad={() => ready(x.src)}
+                  onError={() => setFailed((s) => ({ ...s, [x.src]: true }))}
+                  // Com fundo próprio, fica mais pequena quando há outras à volta, para não se taparem.
+                  className={cn(
+                    "pointer-events-auto absolute inset-0 m-auto max-h-full max-w-full select-none",
+                    x.cutout
+                      ? // 580 px: maior do que isto, os recortes (cerca de 750 px) perdem nitidez.
+                        "h-[min(86%,580px)] w-[min(86%,580px)] object-contain"
+                      : cn("rounded-[2px] object-contain", n > 1 && "max-h-[74%] max-w-[74%]"),
+                  )}
+                  style={{
+                    transform: aligned(x),
+                    ...(x.cutout ? { filter: "drop-shadow(0 12px 12px rgb(0 0 0 / 0.12))" } : {}),
+                    ...(on && zoom
+                      ? { scale: "2.2", transformOrigin: "var(--zx, 50%) var(--zy, 50%)" }
+                      : {}),
+                  }}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
       {waiting && (
         <span aria-hidden className="stage-loading absolute inset-x-[30%] bottom-3 z-30 h-px" />
       )}
@@ -304,6 +449,18 @@ export function OrbitStage({
 }
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+/** A primeira fotografia de cada cor, já pronta quando se escolhe a cor. */
+function firstOfEachColor(photos: VariantPhoto[]) {
+  const seen = new Set<string>();
+  const out: number[] = [];
+  photos.forEach((x, i) => {
+    if (!x.color || seen.has(x.color) || out.length >= READY_COLORS) return;
+    seen.add(x.color);
+    out.push(i);
+  });
+  return out;
+}
 
 function around(index: number, n: number): ReadonlySet<number> {
   const out = new Set<number>();

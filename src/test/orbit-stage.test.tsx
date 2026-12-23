@@ -24,9 +24,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("arco de fotografias", () => {
   it("a do centro é a maior; as vizinhas ficam em lados opostos, mais pequenas", () => {
-    expect(orbitStyle(0).transform).toBe(
-      "translate3d(0.00%, 0.00%, 0) rotate(0.00deg) scale(1.0000)",
-    );
+    expect(orbitStyle(0).transform).toBe("translate3d(0.00%, 0.00%, 0) scale(1.0000)");
     expect(orbitStyle(1).transform).toMatch(/translate3d\(35.*, -35.*scale\(0\.3/);
     expect(orbitStyle(-1).transform).toMatch(/translate3d\(-35.*, 35.*scale\(0\.3/);
     expect(orbitStyle(3).visibility).toBe("hidden");
@@ -41,10 +39,35 @@ describe("arco de fotografias", () => {
     reduced(true);
     const props = { photos, onIndex: vi.fn(), label: "Polo", zoom: false };
     const { rerender } = render(<OrbitStage {...props} index={0} />);
-    expect(document.querySelectorAll("[data-photo]")).toHaveLength(3);
+    // A primeira fotografia de cada cor já está pronta.
+    expect(document.querySelectorAll("[data-photo]")).toHaveLength(5);
     rerender(<OrbitStage {...props} index={4} />);
     expect(place(4)).toContain("translate3d(0.00%, 0.00%, 0)");
     expect(screen.getAllByRole("img")).toHaveLength(1);
+  });
+
+  it("trocar de cor põe a nova no mesmo sítio, com a anterior por cima até desaparecer", () => {
+    reduced(false);
+    const runs: { onfinish?: () => void }[] = [];
+    Element.prototype.animate = vi.fn(() => {
+      const run: { onfinish?: () => void; cancel(): void } = { cancel() {} };
+      runs.push(run);
+      return run as unknown as Animation;
+    });
+    const props = { photos, onIndex: vi.fn(), label: "Polo", zoom: false, swap: true };
+    const { rerender, container } = render(<OrbitStage {...props} index={0} />);
+    const old = () => container.querySelectorAll("img:not([data-photo])").length;
+    rerender(<OrbitStage {...props} index={4} />);
+    expect(place(4)).toContain("translate3d(0.00%, 0.00%, 0)");
+    expect(old()).toBe(5);
+    // Outra cor antes de acabar: só fica uma cópia, e manda a última escolha.
+    rerender(<OrbitStage {...props} index={2} />);
+    expect(place(2)).toContain("translate3d(0.00%, 0.00%, 0)");
+    expect(old()).toBe(5);
+    fireEvent.load(document.querySelector('[data-photo="2"]')!);
+    runs.at(-1)!.onfinish!();
+    expect(old()).toBe(0);
+    delete (Element.prototype as { animate?: unknown }).animate;
   });
 
   it("clicar numa vizinha escolhe-a; arrastar passa à seguinte", () => {

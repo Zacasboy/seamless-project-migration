@@ -145,6 +145,7 @@ function ProductMain({ product: p }: { product: Product }) {
           onIndex={s.showPhoto}
           alt={p.image_alt?.trim() || p.title}
           eager
+          swap={s.swap}
           note={photoNote(s)}
           className="lg:sticky lg:top-32 lg:col-span-7 lg:self-start"
           stageClassName="aspect-[4/5] max-h-[72vh] w-full bg-card"
