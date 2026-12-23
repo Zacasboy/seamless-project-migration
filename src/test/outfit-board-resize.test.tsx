@@ -1,6 +1,12 @@
 import { fireEvent, render } from "@testing-library/react";
 import { OutfitBoard, type BoardPiece } from "@/components/OutfitBoard";
 
+// A vista rápida precisa do router e do react-query; aqui só interessa a posição das peças.
+const openQuickView = vi.hoisted(() => vi.fn());
+vi.mock("@/components/product/quick-view-state", () => ({
+  useQuickView: () => ({ open: openQuickView, prepare: vi.fn() }),
+}));
+
 const piece: BoardPiece = {
   key: "a",
   productId: "p1",

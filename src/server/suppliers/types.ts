@@ -12,6 +12,8 @@ export type SupplierVariant = {
   suggestedPrice: number | null; // preço de venda sugerido pelo fornecedor, se existir
   stock: number | null; // unidades; null = desconhecido
   available: boolean;
+  /** Fotografia desta variante (normalmente uma por cor), só https; ausente se o fornecedor não a der. */
+  image?: string;
 };
 
 export type SupplierProduct = {
@@ -39,7 +41,7 @@ export type SupplierShipping = {
 
 export type StockResult = {
   externalId: string;
-  variants: Pick<SupplierVariant, "id" | "sku" | "stock" | "available">[];
+  variants: Pick<SupplierVariant, "id" | "sku" | "stock" | "available" | "image">[];
   /** O fornecedor diz que o produto deixou de estar à venda (para Portugal): fica esgotado. */
   gone?: boolean;
   /** Falha só deste produto: o stock guardado mantém-se e os outros produtos sincronizam na mesma. */
@@ -80,6 +82,12 @@ export const httpsOnly = (urls: (string | null | undefined)[]) => [
     urls.filter((u): u is string => !!u && /^https:\/\/\S+$/i.test(u.trim())).map((u) => u.trim()),
   ),
 ];
+
+/** Campo `image` de uma variante: só existe quando o fornecedor dá um endereço https válido. */
+export const variantImage = (url: string | null | undefined): { image?: string } => {
+  const [image] = httpsOnly([url]);
+  return image ? { image } : {};
+};
 
 export const toNumber = (v: unknown): number | null => {
   if (v === null || v === undefined || v === "") return null;

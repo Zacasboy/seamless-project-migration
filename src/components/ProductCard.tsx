@@ -1,7 +1,7 @@
-import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Product } from "@/lib/products.functions";
+import { ProductLink } from "@/components/product/ProductLink";
 import { ProductImage } from "@/components/ProductImage";
 import { euro } from "@/lib/cart";
 import { prefersReducedMotion, storePhotos } from "@/lib/photos";
@@ -40,20 +40,14 @@ export function ProductCard({ p, eager }: { p: Product; eager?: boolean }) {
           className="no-scrollbar flex aspect-[4/5] snap-x snap-mandatory overflow-x-auto overscroll-x-contain"
         >
           {photos.length === 0 ? (
-            <Link
-              to="/product/$slug"
-              params={{ slug: p.slug }}
-              className="block h-full w-full shrink-0"
-              aria-label={label}
-            >
+            <ProductLink slug={p.slug} className="block h-full w-full shrink-0" aria-label={label}>
               <ProductImage product={p} className="h-full w-full" />
-            </Link>
+            </ProductLink>
           ) : (
             photos.map(({ src, cutout }, k) => (
-              <Link
+              <ProductLink
                 key={src}
-                to="/product/$slug"
-                params={{ slug: p.slug }}
+                slug={p.slug}
                 className="block h-full w-full shrink-0 snap-start"
                 tabIndex={k === 0 ? 0 : -1}
                 aria-label={k === 0 ? label : undefined}
@@ -68,7 +62,7 @@ export function ProductCard({ p, eager }: { p: Product; eager?: boolean }) {
                   height={750}
                   className={`h-full w-full ${cutout ? "object-contain p-[9%]" : "object-cover"}`}
                 />
-              </Link>
+              </ProductLink>
             ))
           )}
         </div>
@@ -116,7 +110,7 @@ export function ProductCard({ p, eager }: { p: Product; eager?: boolean }) {
           ))}
         </div>
       )}
-      <Link to="/product/$slug" params={{ slug: p.slug }} tabIndex={-1} className="mt-2 block">
+      <ProductLink slug={p.slug} tabIndex={-1} className="mt-2 block">
         <h3 className="pcard-title font-sans text-[13px] font-medium uppercase leading-snug tracking-[0.08em] [text-wrap:pretty]">
           {p.title}
         </h3>
@@ -134,7 +128,7 @@ export function ProductCard({ p, eager }: { p: Product; eager?: boolean }) {
             </p>
           )}
         </div>
-      </Link>
+      </ProductLink>
     </article>
   );
 }
