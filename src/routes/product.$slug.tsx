@@ -32,7 +32,7 @@ const STOCK_LABEL: Record<string, string> = {
   out_of_stock: "Esgotado",
 };
 
-export const Route = createFileRoute("/produto/$slug")({
+export const Route = createFileRoute("/product/$slug")({
   loader: async ({ context, params }) => {
     const qc = context.queryClient;
     // Vindo de outra página da loja, o artigo já está no catálogo em memória (mesmas colunas).
@@ -63,7 +63,7 @@ export const Route = createFileRoute("/produto/$slug")({
     const s = seo({
       title: loaderData.title,
       description: loaderData.description,
-      path: `/produto/${loaderData.slug}`,
+      path: `/product/${loaderData.slug}`,
     });
     return { ...s, meta: [...s.meta, { property: "og:type", content: "product" }] };
   },
@@ -74,7 +74,7 @@ export const Route = createFileRoute("/produto/$slug")({
         <h1 className="mt-3 text-4xl">Este artigo já não está disponível</h1>
         <p className="mt-3 text-muted-foreground">Pode ter esgotado ou mudado de nome.</p>
         <Button asChild className="mt-8">
-          <Link to="/loja">Ver a loja</Link>
+          <Link to="/shop">Ver a loja</Link>
         </Button>
       </div>
     </StoreLayout>
@@ -94,7 +94,7 @@ function ProductPage() {
   const [color, setColor] = useState<string | undefined>(undefined);
   const [colorError, setColorError] = useState(false);
   useEffect(() => {
-    if (p) trackView(`/produto/${slug}`, p.id);
+    if (p) trackView(`/product/${slug}`, p.id);
   }, [slug, p]);
   if (!p) return null;
   const related = all.filter((x) => x.id !== p.id && x.category !== p.category).slice(0, 4);
@@ -125,7 +125,7 @@ function ProductPage() {
       color: chosenColor,
     });
     toast.success("Adicionado ao carrinho", {
-      action: { label: "Ver carrinho", onClick: () => void nav({ to: "/carrinho" }) },
+      action: { label: "Ver carrinho", onClick: () => void nav({ to: "/cart" }) },
     });
   }
 
@@ -135,17 +135,17 @@ function ProductPage() {
         aria-label="Caminho"
         className="num mx-auto max-w-[1440px] px-4 pt-6 text-xs text-muted-foreground md:px-10"
       >
-        <Link to="/loja" className="hover:underline">
+        <Link to="/shop" className="hover:underline">
           Loja
         </Link>
         <span aria-hidden> / </span>
-        <Link to="/loja" search={{ categoria: p.category }} className="hover:underline">
+        <Link to="/shop" search={{ categoria: p.category }} className="hover:underline">
           {p.category}
         </Link>
         {p.garment_type && (
           <>
             <span aria-hidden> / </span>
-            <Link to="/loja" search={{ categoria: p.category, tipo: p.garment_type }} className="hover:underline">
+            <Link to="/shop" search={{ categoria: p.category, tipo: p.garment_type }} className="hover:underline">
               {p.garment_type}
             </Link>
           </>
@@ -156,7 +156,7 @@ function ProductPage() {
         <div className="h-fit lg:col-span-5">
           {p.garment_type && (
             <Link
-              to="/loja"
+              to="/shop"
               search={{ categoria: p.category, tipo: p.garment_type }}
               className="text-sm text-muted-foreground hover:text-foreground"
             >
@@ -451,7 +451,7 @@ function ShopTheLook({
                   {pieces.map((x) => (
                     <li key={x.key}>
                       <a
-                        href={`/produto/${x.slug}`}
+                        href={`/product/${x.slug}`}
                         target={x.productId === productId ? undefined : "_blank"}
                         rel="noopener"
                         aria-current={x.productId === productId ? "page" : undefined}

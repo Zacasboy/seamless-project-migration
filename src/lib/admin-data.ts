@@ -113,7 +113,7 @@ export function computeChecks(s: Snapshot, migrationApplied: boolean | undefined
     value: migrationApplied ? "Aplicada" : "Por aplicar",
     limit: "Aplicada",
     action: "Aplicar a migration 20261116020000 para ativar encomendas e o Business Intelligence.",
-    to: "/admin/definicoes",
+    to: "/admin/settings",
   });
 
   const late = s.orders.filter(
@@ -126,7 +126,7 @@ export function computeChecks(s: Snapshot, migrationApplied: boolean | undefined
     value: s.orders.length === 0 ? "sem encomendas" : String(late),
     limit: "0",
     action: "Confirmar ou cancelar as encomendas em atraso.",
-    to: "/admin/encomendas",
+    to: "/admin/orders",
   });
 
   add({
@@ -136,7 +136,7 @@ export function computeChecks(s: Snapshot, migrationApplied: boolean | undefined
     value: pct(withImg.length, pub.length),
     limit: "≥ 80%",
     action: "Adicionar URL https da fotografia em Produtos.",
-    to: "/admin/produtos",
+    to: "/admin/products",
   });
 
   const altOk = withImg.filter((p) => p.image_alt && p.image_alt.trim().length >= 5).length;
@@ -147,7 +147,7 @@ export function computeChecks(s: Snapshot, migrationApplied: boolean | undefined
     value: withImg.length === 0 ? "sem fotografias" : pct(altOk, withImg.length),
     limit: "100%",
     action: "Descrever cada fotografia no campo Texto alternativo.",
-    to: "/admin/produtos",
+    to: "/admin/products",
   });
 
   const seoOk = pub.filter((p) => (p.meta_description ?? "").trim().length >= 50).length;
@@ -158,7 +158,7 @@ export function computeChecks(s: Snapshot, migrationApplied: boolean | undefined
     value: pct(seoOk, pub.length),
     limit: "100%, 50 a 160 caracteres",
     action: "Completar a meta descrição SEO dos produtos.",
-    to: "/admin/produtos",
+    to: "/admin/products",
   });
 
   const stockKnown = pub.filter((p) => p.stock_status !== "unknown").length;
@@ -169,7 +169,7 @@ export function computeChecks(s: Snapshot, migrationApplied: boolean | undefined
     value: pct(stockKnown, pub.length),
     limit: "≥ 90%",
     action: "Definir o estado de stock de cada produto.",
-    to: "/admin/produtos",
+    to: "/admin/products",
   });
 
   // Importadores selecionados: estado gravado pela verificação automática dos canais.
@@ -195,7 +195,7 @@ export function computeChecks(s: Snapshot, migrationApplied: boolean | undefined
           : `${selected.length} em ordem`,
     limit: "0 a rever",
     action: "Abrir Fornecedores: a verificação dos canais corre sozinha e indica o que corrigir.",
-    to: "/admin/fornecedores",
+    to: "/admin/suppliers",
   });
 
   const consentNoDate = s.customers.filter(
@@ -208,7 +208,7 @@ export function computeChecks(s: Snapshot, migrationApplied: boolean | undefined
     value: consentNoDate === 0 ? "Todos" : `${consentNoDate} sem data`,
     limit: "Todos",
     action: "Registar a data do consentimento ou desmarcá-lo (RGPD).",
-    to: "/admin/clientes",
+    to: "/admin/customers",
   });
 
   const missing = missingCompanyFields();
@@ -219,7 +219,7 @@ export function computeChecks(s: Snapshot, migrationApplied: boolean | undefined
     value: missing.length === 0 ? "Completos" : `${missing.length} em falta`,
     limit: "Completos",
     action: "Preencher os dados em falta em src/lib/site.ts.",
-    to: "/admin/definicoes",
+    to: "/admin/settings",
   });
 
   const v7 = s.views.filter((v) => v.created_at >= since(7)).length;
@@ -230,7 +230,7 @@ export function computeChecks(s: Snapshot, migrationApplied: boolean | undefined
     value: String(v7),
     limit: "> 0",
     action: "Confirmar que a loja está publicada e a registar visitas.",
-    to: "/admin/trafego",
+    to: "/admin/traffic",
   });
 
   add({
@@ -243,7 +243,7 @@ export function computeChecks(s: Snapshot, migrationApplied: boolean | undefined
         .join(" e ") || "Configurados",
     limit: "Configurados",
     action: "Definir VITE_GA_MEASUREMENT_ID e VITE_SITE_URL no ambiente.",
-    to: "/admin/definicoes",
+    to: "/admin/settings",
   });
 
   return out;

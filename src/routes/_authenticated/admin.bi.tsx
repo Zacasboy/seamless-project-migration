@@ -1173,7 +1173,7 @@ function Comportamento({ beh }: { beh: Beh }) {
       </div>
       <p className="text-sm">
         Detalhe por página, percurso e campanha em{" "}
-        <Link to="/admin/trafego" className="underline underline-offset-4">
+        <Link to="/admin/traffic" className="underline underline-offset-4">
           Tráfego
         </Link>
         .
@@ -1354,7 +1354,7 @@ function Operacional({ camp, beh }: { camp: Camp; beh: Beh }) {
       </div>
       <p className="text-sm">
         Gerir contas e orçamentos em{" "}
-        <Link to="/admin/canais" className="underline underline-offset-4">
+        <Link to="/admin/channels" className="underline underline-offset-4">
           Canais e anúncios
         </Link>
         .

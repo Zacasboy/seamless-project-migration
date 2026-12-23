@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AdminCrud } from "@/components/admin/AdminCrud";
 import { StatusPill } from "@/components/StatusPill";
 
-export const Route = createFileRoute("/_authenticated/admin/colecoes")({ component: Page });
+export const Route = createFileRoute("/_authenticated/admin/collections")({ component: Page });
 
 const STATUS = [
   { value: "draft", label: "Rascunho" },

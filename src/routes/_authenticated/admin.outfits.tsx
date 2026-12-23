@@ -41,7 +41,7 @@ import { GarmentComparison, StatusBadge, type ComparablePiece } from "@/componen
 import { finalStatus, useGarmentReviews } from "@/lib/garment/reviews";
 import { FIT_LABEL, KIND_LABEL, MATERIAL_LABEL } from "@/lib/garment/classify";
 
-export const Route = createFileRoute("/_authenticated/admin/conjuntos")({ component: Page });
+export const Route = createFileRoute("/_authenticated/admin/outfits")({ component: Page });
 
 type Product = {
   id: string;

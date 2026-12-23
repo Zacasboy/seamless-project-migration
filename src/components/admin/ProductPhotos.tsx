@@ -75,7 +75,7 @@ export function PhotoReviewCard({
   return (
     <li className={cn("border bg-card p-2 text-xs", selected && "outline outline-2 outline-foreground")}>
       {showTitle && (
-        <a href={`/produto/${String(product["slug"] ?? "")}`} target="_blank" rel="noopener" className="mb-1 block truncate text-sm hover:underline">
+        <a href={`/product/${String(product["slug"] ?? "")}`} target="_blank" rel="noopener" className="mb-1 block truncate text-sm hover:underline">
           {String(product["title"] ?? "")}
         </a>
       )}

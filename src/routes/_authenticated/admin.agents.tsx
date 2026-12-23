@@ -39,7 +39,7 @@ import {
   updatePlanStatus,
 } from "@/lib/agents.functions";
 
-export const Route = createFileRoute("/_authenticated/admin/agentes")({ component: Page });
+export const Route = createFileRoute("/_authenticated/admin/agents")({ component: Page });
 
 type Overview = Awaited<ReturnType<typeof getAgentsOverview>>;
 type AgentInfo = Overview["agents"][number];

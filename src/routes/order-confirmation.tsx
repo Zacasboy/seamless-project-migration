@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { SITE, isPending } from "@/lib/site";
 import { seo } from "@/lib/site";
 
-export const Route = createFileRoute("/obrigado")({
+export const Route = createFileRoute("/order-confirmation")({
   validateSearch: (s: Record<string, unknown>): { encomenda?: string | undefined } =>
     typeof s["encomenda"] === "string" && /^[0-9a-f-]{36}$/.test(s["encomenda"])
       ? { encomenda: s["encomenda"] }
@@ -127,10 +127,10 @@ function ThankYou() {
             </Button>
           )}
           <Button asChild variant={payable ? "outline" : "default"}>
-            <Link to="/conta">Ver as minhas encomendas</Link>
+            <Link to="/account">Ver as minhas encomendas</Link>
           </Button>
           <Button asChild variant="outline">
-            <Link to="/loja">Continuar a ver</Link>
+            <Link to="/shop">Continuar a ver</Link>
           </Button>
         </div>
         {error && (

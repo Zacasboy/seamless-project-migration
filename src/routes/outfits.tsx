@@ -8,12 +8,12 @@ import { boardPieces } from "@/lib/outfits";
 import { seo } from "@/lib/site";
 import { productsQuery } from "@/lib/products.functions";
 
-export const Route = createFileRoute("/conjuntos")({
+export const Route = createFileRoute("/outfits")({
   head: () =>
     seo({
       title: "Conjuntos",
       description: "Conjuntos Pallessiani escolhidos peça a peça, prontos a vestir. Passe o rato por cada peça para a ver.",
-      path: "/conjuntos",
+      path: "/outfits",
     }),
   loader: async ({ context }) => {
     await Promise.all([
@@ -55,7 +55,7 @@ function Outfits() {
                     {pieces.map((p) => (
                       <li key={p.key}>
                         <Link
-                          to="/produto/$slug"
+                          to="/product/$slug"
                           params={{ slug: p.slug }}
                           target="_blank"
                           className="flex items-baseline justify-between gap-3 py-2 hover:underline"

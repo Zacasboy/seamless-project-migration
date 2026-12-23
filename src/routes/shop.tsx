@@ -10,7 +10,7 @@ const GENDERS = ["todos", "mulher", "homem"];
 
 type Search = { categoria?: string | undefined; tipo?: string | undefined; genero?: string | undefined };
 
-export const Route = createFileRoute("/loja")({
+export const Route = createFileRoute("/shop")({
   validateSearch: (s: Record<string, unknown>): Search => ({
     ...(typeof s["categoria"] === "string" ? { categoria: s["categoria"] } : {}),
     ...(typeof s["tipo"] === "string" ? { tipo: s["tipo"] } : {}),
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/loja")({
     return seo({
       title,
       description: c ? `${c.name} Pallessiani: ${c.line.toLowerCase()}.` : "Todo o calçado, roupa, malas e acessórios Pallessiani, num só lugar.",
-      path: c ? `/loja?categoria=${encodeURIComponent(c.name)}${tipo ? `&tipo=${encodeURIComponent(tipo)}` : ""}` : "/loja",
+      path: c ? `/shop?categoria=${encodeURIComponent(c.name)}${tipo ? `&tipo=${encodeURIComponent(tipo)}` : ""}` : "/shop",
     });
   },
   loader: ({ context }) => context.queryClient.ensureQueryData(productsQuery),
@@ -53,14 +53,14 @@ function Shop() {
         <nav aria-label="Categorias" className="nav-link -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
           <ul className="flex gap-8">
             <li>
-              <Link to="/loja" search={{ genero }} aria-current={!categoria ? "page" : undefined} className={tab(!categoria)}>
+              <Link to="/shop" search={{ genero }} aria-current={!categoria ? "page" : undefined} className={tab(!categoria)}>
                 Tudo
               </Link>
             </li>
             {cats.map((c) => (
               <li key={c.name}>
                 <Link
-                  to="/loja"
+                  to="/shop"
                   search={{ categoria: c.name, genero }}
                   aria-current={categoria === c.name && !tipo ? "page" : undefined}
                   className={tab(categoria === c.name)}
@@ -77,7 +77,7 @@ function Shop() {
               {[undefined, ...subs].map((s) => (
                 <li key={s ?? "todos"}>
                   <Link
-                    to="/loja"
+                    to="/shop"
                     search={{ categoria, tipo: s, genero }}
                     aria-current={tipo === s ? "page" : undefined}
                     className={`block whitespace-nowrap border px-3 py-1.5 text-sm transition-colors ${
@@ -97,7 +97,7 @@ function Shop() {
             {GENDERS.map((g) => (
               <Link
                 key={g}
-                to="/loja"
+                to="/shop"
                 search={{ categoria, tipo, genero: g === "todos" ? undefined : g }}
                 className={`capitalize ${(genero ?? "todos") === g ? "text-gold" : "text-muted-foreground hover:text-foreground"}`}
               >

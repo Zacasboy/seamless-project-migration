@@ -5,11 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StoreLayout } from "@/components/StoreLayout";
+import { currentPath } from "@/lib/legacy-paths";
 import { seo } from "@/lib/site";
 
-// Só aceita caminhos internos (impede redirecionamentos para outros sites).
+// Só aceita caminhos internos (impede redirecionamentos para outros sites); os antigos passam ao endereço atual.
 export const safeRedirect = (v: unknown) =>
-  typeof v === "string" && /^\/(?!\/)[\w\-/.]*$/.test(v) && !v.includes("..") ? v : undefined;
+  typeof v === "string" && /^\/(?!\/)[\w\-/.]*$/.test(v) && !v.includes("..") ? currentPath(v) : undefined;
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (s: Record<string, unknown>): { redirect?: string | undefined; motivo?: "inatividade" | undefined } => {
@@ -95,12 +96,12 @@ function AuthPage() {
           password,
         });
         if (error) throw error;
-        await nav({ to: redirect ?? "/conta" });
+        await nav({ to: redirect ?? "/account" });
       } else if (mode === "up") {
         const { error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { emailRedirectTo: origin + (redirect ?? "/conta") },
+          options: { emailRedirectTo: origin + (redirect ?? "/account") },
         });
         if (error) throw error;
         setDone("Conta criada. Abra o email de confirmação que enviámos para ativar a conta.");
@@ -108,7 +109,7 @@ function AuthPage() {
         const { error } = await supabase.auth.updateUser({ password });
         if (error) throw error;
         setDone("Palavra-passe atualizada.");
-        await nav({ to: redirect ?? "/conta" });
+        await nav({ to: redirect ?? "/account" });
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: origin + "/auth",
@@ -130,7 +131,7 @@ function AuthPage() {
     setError("");
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: window.location.origin + (redirect ?? "/conta") },
+      options: { redirectTo: window.location.origin + (redirect ?? "/account") },
     });
     if (error) setError("O acesso com Google não está disponível neste momento.");
   }
@@ -149,7 +150,7 @@ function AuthPage() {
         <h1 className="text-4xl">{titles[mode]}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {mode === "in"
-            ? redirect === "/encomendar"
+            ? redirect === "/checkout"
               ? "Entre para concluir a encomenda. O carrinho fica guardado."
               : "Acompanhe as suas encomendas Pallessiani."
             : mode === "up"
@@ -270,11 +271,11 @@ function AuthPage() {
         {mode === "up" && (
           <p className="mt-6 text-xs text-muted-foreground">
             Ao criar conta aceita os{" "}
-            <Link to="/termos" className="underline">
+            <Link to="/terms-and-conditions" className="underline">
               termos
             </Link>{" "}
             e a{" "}
-            <Link to="/privacidade" className="underline">
+            <Link to="/privacy-policy" className="underline">
               política de privacidade
             </Link>
             .

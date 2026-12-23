@@ -159,7 +159,7 @@ export function ChannelsSection() {
                     </a>
                   )}
                   {c.method !== "none" && (
-                    <Link to="/admin/importar" className="underline underline-offset-4">
+                    <Link to="/admin/import" className="underline underline-offset-4">
                       Importar
                     </Link>
                   )}

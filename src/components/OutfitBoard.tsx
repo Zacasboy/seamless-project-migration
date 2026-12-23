@@ -203,7 +203,7 @@ export function OutfitBoard({
         return (
           <a
             key={p.key}
-            href={`/produto/${p.slug}`}
+            href={`/product/${p.slug}`}
             target="_blank"
             rel="noopener"
             aria-label={`${p.title}${p.color ? `, ${p.color}` : ""}, ${euro(p.price)} (abre num separador novo)`}
