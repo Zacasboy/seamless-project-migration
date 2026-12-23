@@ -50,7 +50,11 @@ export function AttributeSelector({
         </p>
         {aside}
       </div>
-      <div className={cn("mt-3 grid gap-2", long ? "grid-cols-2" : "grid-cols-4")}>
+      <div
+        // Outra cor, outros tamanhos: a grelha volta a entrar em cadeia.
+        key={missingIn}
+        className={cn("cascade-fast mt-3 grid gap-2", long ? "grid-cols-2" : "grid-cols-4")}
+      >
         {options.map((o) => {
           const st = stateOf(o);
           const off = st === "sold_out" || st === "missing";

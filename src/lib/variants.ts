@@ -1,7 +1,7 @@
 // Variantes de um produto na loja: que cores e tamanhos existem, quais têm stock e que fotografias
 // mostrar em cada cor. Lógica pura (sem pedidos), partilhada pela vista rápida, pela página do
 // produto e pelos conjuntos. Os dados vêm de variants.functions.ts.
-import { cutoutMap, storePhotos, type StorePhoto } from "@/lib/photos";
+import { cutoutMap, productPhotos, storePhotos, type StorePhoto } from "@/lib/photos";
 
 export type StoreVariant = {
   color: string | null; // nome da cor na loja
@@ -92,26 +92,42 @@ export function photoKey(url: string) {
 export type VariantPhoto = StorePhoto & { color?: string };
 
 /**
- * Todas as fotografias do artigo, cada uma com a cor que mostra (quando o fornecedor a indica): as da
- * loja pela ordem habitual e, no fim, a das cores que ainda não tinham nenhuma.
+ * Todas as fotografias do artigo, cada uma com a cor que mostra: a confirmada no painel ou, sem ela, a
+ * que o fornecedor indica. Primeiro a principal, depois uma por cada cor (para as cores ficarem lado a
+ * lado ao passar) e, no fim, as restantes. As cores sem fotografia na loja vão buscar a original.
  */
 export function galleryPhotos(
   p: ProductPhotos & Pick<ProductOptions, "color_options">,
   data: ProductVariants,
 ): VariantPhoto[] {
+  const colors = p.color_options ?? [];
   const originalOf = new Map<string, string>();
-  for (const [original, e] of Object.entries(cutoutMap(p)))
+  const confirmed = new Map<string, string>();
+  for (const [original, e] of Object.entries(cutoutMap(p))) {
     if (e.url) originalOf.set(e.url, original);
+    const cor = colors.find((c) => same(c, e.cor));
+    if (cor) confirmed.set(original, cor);
+  }
   const colorByKey = new Map(Object.entries(data.colorImages).map(([c, u]) => [photoKey(u), c]));
   const photos: VariantPhoto[] = storePhotos(p).map((x) => {
-    const c = colorByKey.get(photoKey(originalOf.get(x.src) ?? x.src));
+    const original = originalOf.get(x.src) ?? x.src;
+    const c = confirmed.get(original) ?? colorByKey.get(photoKey(original));
     return c ? { ...x, color: c } : x;
   });
-  for (const color of p.color_options ?? []) {
-    const src = data.colorImages[color];
-    if (src && !photos.some((x) => x.color === color)) photos.push({ src, cutout: false, color });
+  // Uma fotografia confirmada para outra cor não serve, mesmo que o fornecedor a indique para esta.
+  const confirmedByKey = new Map([...confirmed].map(([u, c]) => [photoKey(u), c]));
+  for (const color of colors) {
+    if (photos.some((x) => x.color === color)) continue;
+    const supplier = data.colorImages[color];
+    const src =
+      productPhotos(p).find((u) => confirmed.get(u) === color) ??
+      (supplier && (confirmedByKey.get(photoKey(supplier)) ?? color) === color ? supplier : null);
+    if (src && !photos.some((x) => x.src === src)) photos.push({ src, cutout: false, color });
   }
-  return photos;
+  const lead = photos.filter(
+    (x, i) => i === 0 || (x.color && photos.findIndex((y) => y.color === x.color) === i),
+  );
+  return [...lead, ...photos.filter((x) => !lead.includes(x))];
 }
 
 /** Fotografia de uma cor; undefined se não houver. */

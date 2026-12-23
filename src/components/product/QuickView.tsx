@@ -42,7 +42,7 @@ export function QuickView() {
             e.preventDefault();
             if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
           }}
-          className="store-theme quick-view fixed inset-0 z-50 overflow-y-auto overscroll-contain !bg-card outline-none lg:overflow-hidden"
+          className="store-theme quick-view fixed inset-0 z-50 overflow-y-auto overflow-x-clip overscroll-contain !bg-card outline-none lg:overflow-hidden"
         >
           <DialogPrimitive.Close
             aria-label="Fechar"

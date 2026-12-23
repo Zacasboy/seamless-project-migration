@@ -102,9 +102,37 @@ describe("fotografias por cor", () => {
   it("reconhece a mesma fotografia noutro tamanho e junta as cores que faltam", () => {
     expect(photoKey(`${IMG}S1.jpg_640x640.jpg`)).toBe(photoKey(`${IMG}S1.jpg`));
     const photos = galleryPhotos(product, data);
-    expect(photos.map((p) => p.color)).toEqual(["Preto", undefined, "Bege"]);
+    // Uma de cada cor primeiro, para ficarem lado a lado; as restantes no fim.
+    expect(photos.map((p) => p.color)).toEqual(["Preto", "Bege", undefined]);
     expect(photoOfColor(photos, "Bege")?.src).toBe(`${IMG}S2.jpg`);
     expect(photoOfColor(photos, "Cinzento")).toBeUndefined();
+  });
+
+  it("a cor confirmada no painel vale mais do que a do fornecedor", () => {
+    const p = {
+      ...product,
+      photo_cutouts: {
+        [`${IMG}S1.jpg`]: {
+          tipo: "recorte",
+          estado: "aprovado",
+          url: "https://x.pt/a.png",
+          cor: "Bege",
+        },
+        [`${IMG}S9.jpg`]: {
+          tipo: "recorte",
+          estado: "rejeitado",
+          url: "https://x.pt/b.png",
+          cor: "preto",
+        },
+        [`${IMG}S8.jpg`]: { tipo: "fundo", estado: "aprovado", cor: "Cor que não existe" },
+      },
+    };
+    const photos = galleryPhotos(p, data);
+    expect(photos.map((x) => [x.src, x.color])).toEqual([
+      ["https://x.pt/a.png", "Bege"],
+      // Sem recorte aprovado, a cor vai buscar a fotografia original.
+      [`${IMG}S9.jpg`, "Preto"],
+    ]);
   });
 
   it("abre na cor da fotografia principal, ou sem cor quando não se sabe", () => {

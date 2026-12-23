@@ -3,6 +3,7 @@ import { FAMILY_INFO, familyOf } from "@/lib/color-palettes";
 import { photoOfColor, type OptionState } from "@/lib/variants";
 import type { ProductSelection } from "@/hooks/use-product-selection";
 import { cn } from "@/lib/utils";
+import { SwapText } from "./SwapText";
 import { Thumb } from "./Thumb";
 
 /** Acima disto, e sem fotografias, uma lista é mais fácil de usar do que dezenas de botões. */
@@ -34,7 +35,11 @@ export function ColorSelector({ s }: { s: ProductSelection }) {
       className="outline-none"
     >
       <legend className="text-sm text-muted-foreground">
-        Cor: <span className="font-medium text-foreground">{s.color ?? "escolha uma cor"}</span>
+        Cor:{" "}
+        <span className="font-medium text-foreground">
+          <span className="sr-only">{s.color ?? "escolha uma cor"}</span>
+          <SwapText text={s.color ?? "escolha uma cor"} />
+        </span>
       </legend>
       {!visual && colors.length >= COMPACT_FROM ? (
         <select

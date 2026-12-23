@@ -18,11 +18,12 @@ export function productPhotos(p: PhotoSource) {
  * Tratamento de cada fotografia (products.photo_cutouts), por endereço da fotografia original:
  * - recorte: PNG sem fundo; foto: imagem nova com fundo (ComfyUI); fundo: fica a original.
  * Nada aparece na loja sem estar "aprovado" (verificação no painel).
+ * - cor: a cor do produto que a fotografia mostra, confirmada à mão (vale mais do que a do fornecedor).
  * Valores antigos (texto) continuam válidos: "fundo" = original aprovada; endereço = recorte por rever.
  */
 export type PhotoKind = "recorte" | "foto" | "fundo";
 export type PhotoState = "pendente" | "aprovado" | "rejeitado";
-export type PhotoEntry = { url?: string; tipo: PhotoKind; estado: PhotoState; origem?: string };
+export type PhotoEntry = { url?: string; tipo: PhotoKind; estado: PhotoState; origem?: string; cor?: string };
 export type CutoutMap = Record<string, PhotoEntry>;
 export const KEEP_BACKGROUND = "fundo";
 
@@ -43,6 +44,7 @@ export function parseEntry(v: unknown): PhotoEntry | null {
     estado: o["estado"] as PhotoState,
     ...(url ? { url } : {}),
     ...(typeof o["origem"] === "string" ? { origem: o["origem"] } : {}),
+    ...(typeof o["cor"] === "string" && o["cor"] ? { cor: o["cor"] } : {}),
   };
 }
 

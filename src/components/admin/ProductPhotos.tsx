@@ -70,6 +70,7 @@ export function PhotoReviewCard({
       processProductPhoto(id, photo, { engine, force: "recorte", description: describe(product), onStatus: setBusy }),
     );
   const st = STATE_LABEL(entry);
+  const colors = (product["color_options"] as string[] | null) ?? [];
   const result = entry?.url;
 
   return (
@@ -131,6 +132,22 @@ export function PhotoReviewCard({
           </Button>
         )}
       </div>
+      {entry && colors.length > 1 && (
+        <label className="mt-2 flex items-center gap-2">
+          <span className="shrink-0 text-muted-foreground">Cor na fotografia</span>
+          <select
+            value={colors.includes(entry.cor ?? "") ? entry.cor : ""}
+            disabled={!!busy}
+            onChange={(e) => set({ ...entry, cor: e.target.value })}
+            className="h-8 min-w-0 flex-1 rounded border bg-card px-1"
+          >
+            <option value="">Não indicada</option>
+            {colors.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </label>
+      )}
       <details className="mt-1">
         <summary className="cursor-pointer select-none py-1 underline">Refazer ou criar imagem nova</summary>
         <div className="flex flex-col items-start gap-1 pt-1">
