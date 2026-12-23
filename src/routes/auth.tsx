@@ -149,7 +149,9 @@ function AuthPage() {
         <h1 className="text-4xl">{titles[mode]}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {mode === "in"
-            ? "Acompanhe as suas encomendas Pallessiani."
+            ? redirect === "/encomendar"
+              ? "Entre para concluir a encomenda. O carrinho fica guardado."
+              : "Acompanhe as suas encomendas Pallessiani."
             : mode === "up"
               ? "Uma conta permite encomendar e acompanhar os pedidos."
               : mode === "new"

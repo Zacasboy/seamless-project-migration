@@ -62,6 +62,12 @@ function Checkout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao entrar
   }, [hasItems]);
 
+  // Sem sessão, segue logo para a entrada e volta aqui depois. O carrinho fica guardado.
+  const needsLogin = session === "out" && hasItems;
+  useEffect(() => {
+    if (needsLogin) void nav({ to: "/auth", search: { redirect: "/encomendar" }, replace: true });
+  }, [needsLogin, nav]);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setFormError("");
@@ -113,7 +119,7 @@ function Checkout() {
     }
   }
 
-  if (session === "loading" || !cart.ready || leaving)
+  if (session === "loading" || !cart.ready || leaving || needsLogin)
     return (
       <StoreLayout>
         <p className="p-16 text-center text-muted-foreground" aria-busy="true">
@@ -129,23 +135,6 @@ function Checkout() {
           <h1 className="text-4xl">O carrinho está vazio</h1>
           <Button asChild className="mt-8">
             <Link to="/loja">Explorar a loja</Link>
-          </Button>
-        </div>
-      </StoreLayout>
-    );
-
-  if (session === "out")
-    return (
-      <StoreLayout>
-        <div className="mx-auto max-w-xl px-6 py-24 text-center">
-          <h1 className="text-4xl">Entre para concluir a encomenda</h1>
-          <p className="mt-3 text-muted-foreground">
-            Pedimos uma conta para poder acompanhar a encomenda consigo. O carrinho fica guardado.
-          </p>
-          <Button asChild className="mt-8">
-            <Link to="/auth" search={{ redirect: "/encomendar" }}>
-              Entrar ou criar conta
-            </Link>
           </Button>
         </div>
       </StoreLayout>

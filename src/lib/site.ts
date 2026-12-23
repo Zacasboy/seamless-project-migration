@@ -17,7 +17,7 @@ export const SITE = {
     postalCode: "2460-047",
     city: "Alcobaça",
     country: "Portugal",
-    email: "zantos.applauseai@gmail.com", // apoio ao cliente
+    email: "contacto.pallessiani@gmail.com", // apoio ao cliente
     phone: "+351 920 019 953",
     hours: "Segunda a sexta, 10h–18h",
   },
