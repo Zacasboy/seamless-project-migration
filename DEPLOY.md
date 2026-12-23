@@ -75,6 +75,24 @@ Em Supabase › Authentication › URL Configuration:
 Settings › Billing › Upgrade (necessário quando a loja começar a vender: o Hobby é só para uso pessoal ou não comercial).
 Depois: `VERCEL_CRON_SCHEDULE` = `*/15 * * * *` e novo deploy. Projeto, domínio e variáveis ficam iguais.
 
+## Pagamentos com a Stripe
+
+Sem `STRIPE_SECRET_KEY` a loja funciona como antes: regista a encomenda e o pagamento é combinado.
+
+1. Aplicar a migration `20261223160000_order_payments.sql` **antes** de publicar este código.
+2. Na Stripe, criar uma chave secreta com permissões limitadas: **Checkout Sessions: Write** e **Charges: Read**.
+3. Na Stripe, criar um webhook para `https://pallessiani.pt/api/stripe/webhook` com os eventos
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed` e `charge.refunded`.
+4. Na Vercel (Production, Sensitive): `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`. Fazer novo deploy.
+5. Ativar MB WAY e Multibanco em Stripe › Settings › Payment methods.
+6. `STRIPE_TAX=on` só depois de definir a sede e o registo de IVA em Stripe › Tax. Sem a sede, a Stripe recusa o pagamento.
+
+Enquanto a proteção da Vercel cobrir o domínio, o webhook da Stripe fica bloqueado (401). Nessa fase o estado
+é atualizado quando o cliente regressa à loja; o Multibanco só é confirmado com o webhook a funcionar.
+
+A chave pública (`pk_...`) não é usada, porque o cliente paga na página da Stripe.
+
 ## Testar o build da Vercel localmente
 
 ```bash

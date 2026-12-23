@@ -4,5 +4,5 @@
 - [ ] Storefront: filters (size/price), collections pages, SEO canonical, image fallback
 - [ ] Admin panel: overview, products, collections, customers, suppliers, channels, traffic, radar, users, settings
 - [ ] Outfit recommender + consent-based try-on with mannequin
-- [ ] Stripe checkout (blocked: needs paid plan)
+- [x] Stripe checkout (hosted page + webhook)
 - [ ] Real supplier/marketing API connections (blocked: credentials)

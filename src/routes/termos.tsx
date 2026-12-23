@@ -28,9 +28,15 @@ function Page() {
       <h2>Encomendas</h2>
       <p>
         Para encomendar precisa de uma conta. Depois de enviar a encomenda recebe uma referência. A
-        encomenda só fica confirmada quando validarmos a disponibilidade e combinarmos consigo o
-        pagamento e a entrega. Se um artigo não estiver disponível, informamos e não cobramos esse
-        artigo.
+        encomenda só fica confirmada quando validarmos a disponibilidade. Se um artigo não estiver
+        disponível, informamos e não cobramos esse artigo ou, se já o pagou, devolvemos o valor.
+      </p>
+
+      <h2>Pagamento</h2>
+      <p>
+        O pagamento online é feito na página segura da Stripe, com os métodos aí indicados. Quando o
+        pagamento online não estiver disponível, combinamos consigo o pagamento antes do envio. Não
+        guardamos os dados do seu cartão.
       </p>
 
       <h2>Preços</h2>

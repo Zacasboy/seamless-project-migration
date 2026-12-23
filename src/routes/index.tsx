@@ -42,7 +42,7 @@ import { outfitsQuery, approvedOutfitPhoto } from "@/lib/outfits.functions";
 const SERVICE: [string, string][] = [
   ["Entrega", "Portugal e União Europeia"],
   ["Devolução", "14 dias após a receção"],
-  ["Pagamento", "Combinado consigo depois de confirmarmos a encomenda"],
+  ["Pagamento", "Indicado antes de concluir a encomenda"],
 ];
 
 function Home() {

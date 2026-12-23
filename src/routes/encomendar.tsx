@@ -1,6 +1,7 @@
 import { track } from "@/lib/track";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { StoreLayout } from "@/components/StoreLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { euro, useCart } from "@/lib/cart";
 import { orderInputSchema, placeOrder } from "@/lib/orders.functions";
+import { paymentInfo, payOrder } from "@/lib/payments.functions";
 import { seo } from "@/lib/site";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -46,6 +48,9 @@ function Checkout() {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
+  const payments = useQuery({ queryKey: ["payment-info"], queryFn: () => paymentInfo() });
+  const online = !!payments.data?.enabled;
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setSession(data.session ? "in" : "out"));
@@ -61,7 +66,12 @@ function Checkout() {
     e.preventDefault();
     setFormError("");
     const input = {
-      items: cart.items.map((i) => ({ product_id: i.id, quantity: i.qty, size: i.size, color: i.color })),
+      items: cart.items.map((i) => ({
+        product_id: i.id,
+        quantity: i.qty,
+        size: i.size,
+        color: i.color,
+      })),
       shipping: { name: "", phone: "", address: "", postal_code: "", city: "", nif: "", ...form },
       notes,
       acceptTerms: accept,
@@ -84,6 +94,16 @@ function Checkout() {
     try {
       const { id } = await placeOrder({ data: input });
       track("order", { value: cart.total });
+      if (online) {
+        // Se a página de pagamento não abrir, a encomenda já existe: o cliente paga na página seguinte.
+        const pay = await payOrder({ data: { orderId: id } }).catch(() => null);
+        if (pay?.url) {
+          setLeaving(true);
+          cart.clear();
+          window.location.assign(pay.url);
+          return;
+        }
+      }
       cart.clear();
       await nav({ to: "/obrigado", search: { encomenda: id } });
     } catch (err) {
@@ -93,11 +113,11 @@ function Checkout() {
     }
   }
 
-  if (session === "loading" || !cart.ready)
+  if (session === "loading" || !cart.ready || leaving)
     return (
       <StoreLayout>
         <p className="p-16 text-center text-muted-foreground" aria-busy="true">
-          A preparar a encomenda…
+          {leaving ? "A abrir a página de pagamento…" : "A preparar a encomenda…"}
         </p>
       </StoreLayout>
     );
@@ -138,9 +158,15 @@ function Checkout() {
           <div>
             <h1 className="text-4xl md:text-5xl">Concluir encomenda</h1>
             <p className="mt-2 text-muted-foreground">
-              Sem pagamento online nesta fase. Depois de enviar, confirmamos a disponibilidade e
-              combinamos consigo o pagamento e a entrega.
+              {online
+                ? "Depois dos dados de entrega, segue para a página segura da Stripe para pagar."
+                : "Sem pagamento online nesta fase. Depois de enviar, confirmamos a disponibilidade e combinamos consigo o pagamento e a entrega."}
             </p>
+            {payments.data?.test && (
+              <p role="status" className="mt-3 border p-3 text-sm">
+                Modo de teste: nenhum pagamento é cobrado e os cartões reais não funcionam.
+              </p>
+            )}
           </div>
 
           {formError && (
@@ -215,8 +241,17 @@ function Checkout() {
             )}
           </div>
 
-          <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={busy}>
-            {busy ? "A enviar a encomenda…" : "Enviar encomenda"}
+          <Button
+            type="submit"
+            size="lg"
+            className="w-full sm:w-auto"
+            disabled={busy || payments.isLoading}
+          >
+            {busy
+              ? "A enviar a encomenda…"
+              : online
+                ? "Continuar para o pagamento"
+                : "Enviar encomenda"}
           </Button>
         </form>
 

@@ -14,6 +14,7 @@ import type { OrderStatus } from "@/integrations/supabase/types";
 import { euro } from "@/lib/cart";
 import {
   ORDER_STATUS,
+  PAYMENT_STATUS,
   dateTime,
   orderRef,
   shippingOf,
@@ -74,7 +75,7 @@ function Page() {
     <>
       <AdminHeader
         title="Encomendas"
-        intro="Confirme a disponibilidade, combine o pagamento com o cliente e acompanhe a entrega. Os totais foram calculados com os preços da base de dados."
+        intro="Confirme o pagamento e a disponibilidade e acompanhe a entrega. Os totais foram calculados com os preços da base de dados."
       />
       <div
         className="flex flex-wrap items-center gap-2"
@@ -128,6 +129,7 @@ function Page() {
                 <th className="px-4 py-2 font-medium">Cliente</th>
                 <th className="px-4 py-2 font-medium">Artigos</th>
                 <th className="px-4 py-2 text-right font-medium">Total</th>
+                <th className="px-4 py-2 font-medium">Pagamento</th>
                 <th className="px-4 py-2 font-medium">Estado</th>
               </tr>
             </thead>
@@ -158,6 +160,11 @@ function Page() {
                     </td>
                     <td className="num px-4 py-3">{qty}</td>
                     <td className="num px-4 py-3 text-right">{euro(Number(o.total))}</td>
+                    <td className="px-4 py-3">
+                      <StatusPill tone={PAYMENT_STATUS[o.payment_status].tone}>
+                        {PAYMENT_STATUS[o.payment_status].label}
+                      </StatusPill>
+                    </td>
                     <td className="px-4 py-3">
                       <StatusPill tone={statusTone(o.status)}>{statusLabel(o.status)}</StatusPill>
                     </td>
@@ -244,6 +251,18 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
             </ul>
 
             <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+              <dt className="text-muted-foreground">Pagamento</dt>
+              <dd>
+                {PAYMENT_STATUS[order.payment_status].label}
+                {order.paid_at && ` em ${dateTime(order.paid_at)}`}
+                {order.status === "cancelled" &&
+                  (order.payment_status === "paid" ||
+                    order.payment_status === "partially_refunded") && (
+                    <span className="block text-destructive">
+                      Encomenda cancelada mas paga. Devolva o valor no painel da Stripe.
+                    </span>
+                  )}
+              </dd>
               <dt className="text-muted-foreground">Nome</dt>
               <dd>{sh.name ?? "—"}</dd>
               <dt className="text-muted-foreground">Email</dt>

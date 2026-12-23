@@ -5,7 +5,8 @@ import { StatusPill } from "@/components/StatusPill";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { euro } from "@/lib/cart";
-import { dateTime, orderRef, statusLabel, statusTone } from "@/lib/orders";
+import { paymentInfo } from "@/lib/payments.functions";
+import { PAYMENT_STATUS, canPay, dateTime, orderRef, statusLabel, statusTone } from "@/lib/orders";
 import { seo } from "@/lib/site";
 
 export const Route = createFileRoute("/conta")({
@@ -27,7 +28,7 @@ function Account() {
       const [orders, admin] = await Promise.all([
         supabase
           .from("orders")
-          .select("id,status,total,created_at,order_items(title,quantity,size)")
+          .select("id,status,payment_status,total,created_at,order_items(title,quantity,size)")
           .eq("user_id", u.user.id)
           .order("created_at", { ascending: false })
           .limit(50),
@@ -37,6 +38,9 @@ function Account() {
       return { email: u.user.email ?? "", orders: orders.data, admin: !!admin.data };
     },
   });
+
+  const payments = useQuery({ queryKey: ["payment-info"], queryFn: () => paymentInfo() });
+  const online = !!payments.data?.enabled;
 
   async function signOut() {
     await supabase.auth.signOut();
@@ -105,7 +109,21 @@ function Account() {
                     </div>
                     <div className="text-right">
                       <StatusPill tone={statusTone(o.status)}>{statusLabel(o.status)}</StatusPill>
+                      {o.status !== "cancelled" && (online || o.payment_status !== "unpaid") && (
+                        <StatusPill tone={PAYMENT_STATUS[o.payment_status].tone} className="ml-1">
+                          {PAYMENT_STATUS[o.payment_status].label}
+                        </StatusPill>
+                      )}
                       <p className="num mt-1 font-display text-xl">{euro(Number(o.total))}</p>
+                      {online && canPay(o) && (
+                        <Link
+                          to="/obrigado"
+                          search={{ encomenda: o.id }}
+                          className="text-sm underline underline-offset-4"
+                        >
+                          Pagar agora
+                        </Link>
+                      )}
                     </div>
                   </li>
                 ))}

@@ -20,6 +20,13 @@ type Table<Row, Required extends keyof Row, R extends Rel[] = []> = {
 };
 
 export type AppRole = "admin" | "user";
+export type PaymentStatus =
+  | "unpaid"
+  | "processing"
+  | "paid"
+  | "failed"
+  | "partially_refunded"
+  | "refunded";
 export type OrderStatus = "pending" | "confirmed" | "shipped" | "delivered" | "cancelled";
 export type StockStatus = "in_stock" | "low_stock" | "out_of_stock" | "unknown";
 
@@ -236,6 +243,10 @@ export type OrderRow = {
   shipping: Json;
   notes: string | null;
   admin_notes: string | null;
+  payment_status: PaymentStatus;
+  stripe_session_id: string | null;
+  stripe_payment_intent_id: string | null;
+  paid_at: string | null;
   created_at: string;
   updated_at: string;
 };

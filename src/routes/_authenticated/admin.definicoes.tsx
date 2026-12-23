@@ -11,6 +11,7 @@ import { AdminHeader, Panel } from "@/components/admin/AdminHeader";
 import { StatusPill } from "@/components/StatusPill";
 import { useMigrationStatus } from "@/lib/admin-data";
 import { analyticsConfigured } from "@/lib/consent";
+import { paymentInfo } from "@/lib/payments.functions";
 import { SITE, missingCompanyFields } from "@/lib/site";
 
 export const Route = createFileRoute("/_authenticated/admin/definicoes")({ component: Page });
@@ -27,6 +28,7 @@ const LABELS: Record<string, string> = {
 
 function Page() {
   const mig = useMigrationStatus();
+  const payments = useQuery({ queryKey: ["payment-info"], queryFn: () => paymentInfo() });
   const missing = missingCompanyFields();
   const rows: { name: string; ok: boolean | undefined; detail: string }[] = [
     {
@@ -58,9 +60,12 @@ function Page() {
     },
     {
       name: "Pagamentos online",
-      ok: false,
-      detail:
-        "Ainda não ativos. As encomendas ficam por confirmar e o pagamento é combinado com o cliente. Ao ligar um fornecedor de pagamentos, os webhooks têm de ser verificados por assinatura no servidor.",
+      ok: !!payments.data?.enabled && !payments.data.test,
+      detail: !payments.data?.enabled
+        ? "Ainda não ativos. Defina STRIPE_SECRET_KEY e STRIPE_WEBHOOK_SECRET na Vercel (ver DEPLOY.md). Até lá, o pagamento é combinado com o cliente."
+        : payments.data.test
+          ? "Stripe ligada em modo de teste. Antes de abrir a loja, troque as chaves de teste pelas reais."
+          : "Stripe ligada com chaves reais.",
     },
     {
       name: "Fornecedores e canais",
