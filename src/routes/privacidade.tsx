@@ -20,48 +20,78 @@ function Page() {
     <LegalPage title="Política de privacidade">
       <h2>Quem é responsável pelos seus dados</h2>
       <p>
-        <Fill v={c.legalName} label="Nome" />, NIF <Fill v={c.nif} label="NIF" />,
-        com sede em <Fill v={c.address} label="Morada" />,{" "}
-        <Fill v={c.postalCode} label="Código postal" /> <Fill v={c.city} label="Localidade" />.
-        Contacto para assuntos de privacidade: <Fill v={c.email} label="Email" />.
+        <Fill v={c.legalName} label="Nome" />, NIF <Fill v={c.nif} label="NIF" />, com sede em{" "}
+        <Fill v={c.address} label="Morada" />, <Fill v={c.postalCode} label="Código postal" />{" "}
+        <Fill v={c.city} label="Localidade" />. Contacto para assuntos de privacidade:{" "}
+        <Fill v={c.email} label="Email" />.
       </p>
 
       <h2>Que dados tratamos e para quê</h2>
       <ul>
         <li>
-          <b>Conta</b>: email e palavra-passe cifrada, para lhe dar acesso às suas encomendas.
-          Fundamento: execução do contrato.
+          <b>Conta</b>: email e palavra-passe, guardada de forma cifrada, para lhe dar acesso às
+          suas encomendas. Se entrar com a Google, recebemos dela o seu email, nome e fotografia de
+          perfil. Fundamento: execução do contrato.
         </li>
         <li>
-          <b>Encomendas</b>: nome, telefone, morada, NIF opcional e artigos, para processar,
-          entregar e faturar. Fundamento: execução do contrato e obrigações legais e fiscais.
+          <b>Encomendas</b>: nome, telefone, morada, artigos, notas de entrega e NIF, se o indicar,
+          para processar, entregar e faturar. Fundamento: execução do contrato e obrigações legais e
+          fiscais.
         </li>
         <li>
-          <b>Comunicações de marketing</b>: só com o seu consentimento, que pode retirar a qualquer
-          momento.
+          <b>Pedidos de ajuda</b>: o que nos escrever por email, para lhe responder e tratar
+          devoluções e garantias. Fundamento: execução do contrato e obrigações legais.
         </li>
         <li>
-          <b>Estatísticas da loja</b>: páginas visitadas e página de origem, sem identificar quem
-          visita, para melhorar o catálogo. Fundamento: interesse legítimo.
+          <b>Estatísticas da loja</b>: páginas visitadas, ações na loja, como ir para o carrinho ou
+          encomendar, origem da visita, tipo de dispositivo e país. Não guardamos o endereço IP nem
+          ligamos estes dados à sua conta. Fundamento: interesse legítimo em melhorar a loja.
         </li>
       </ul>
+      <p>
+        Não enviamos newsletters nem publicidade por email. Os emails que recebe são sobre a sua
+        conta e as suas encomendas.
+      </p>
 
       <h2>Durante quanto tempo</h2>
       <p>
-        Dados da conta: enquanto a conta existir. Dados de faturação: durante o prazo legal de
-        conservação de documentos fiscais, de 10 anos. Estatísticas: até 24 meses.
+        Dados da conta: até nos pedir para a apagar, por email. Dados de encomendas e faturação:
+        durante o prazo legal de conservação de documentos fiscais, de 10 anos, mesmo que apague a
+        conta. As estatísticas não o identificam e servem para comparar a loja ao longo do tempo.
       </p>
 
       <h2>Com quem partilhamos</h2>
+      <p>Não vendemos dados pessoais. Para a loja funcionar, recebem dados:</p>
+      <ul>
+        <li>
+          <b>Fornecedores dos artigos</b>: nome, morada e telefone, para lhe enviarem a encomenda
+          diretamente. Compramos sobretudo através da AliExpress e também da CJDropshipping e da
+          Printful. Os vendedores podem estar fora da União Europeia, nomeadamente na China, que não
+          tem uma decisão de adequação da Comissão Europeia. Esta transferência é necessária para
+          cumprir o contrato consigo.
+        </li>
+        <li>
+          <b>Transportadoras</b>: nome, morada e telefone, para a entrega.
+        </li>
+        <li>
+          <b>Stripe</b>: email, artigos e dados de pagamento, com possível transferência para os
+          EUA. Os dados do cartão vão diretamente para a Stripe.
+        </li>
+        <li>
+          <b>Supabase e Vercel</b>: base de dados e alojamento da loja, com servidores em Londres,
+          no Reino Unido, país com decisão de adequação da Comissão Europeia.
+        </li>
+        <li>
+          <b>Google</b>: envio e receção de emails (Gmail), entrada com conta Google, se a usar,
+          tipos de letra das páginas (Google Fonts, que recebe o seu endereço IP) e, só se aceitar,
+          Google Analytics. Pode haver transferência para os EUA, ao abrigo do EU-US Data Privacy
+          Framework.
+        </li>
+      </ul>
       <p>
-        Com prestadores que nos ajudam a operar a loja, sempre com contrato de tratamento de dados:
-        alojamento e base de dados (Supabase, com servidores em Londres, no Reino Unido, país com
-        decisão de adequação da Comissão Europeia), pagamentos (Stripe, que recebe o email, os
-        artigos e os dados de pagamento, e pode transferi-los para os EUA), envio de emails sobre a
-        encomenda (Gmail, da Google Ireland, com possível transferência para os EUA), transportadoras
-        para entrega e, se aceitar
-        cookies de análise, Google Analytics (Google Ireland, com possível transferência para os EUA
-        ao abrigo do EU-US Data Privacy Framework). Não vendemos dados pessoais.
+        Algumas fotografias dos artigos são carregadas dos servidores dos fornecedores, que recebem
+        assim o seu endereço IP. A ligação para seguir a encomenda pode abrir o site da
+        transportadora ou o 17TRACK, com o número de seguimento.
       </p>
 
       <h2 id="cookies">Cookies</h2>
@@ -89,10 +119,6 @@ function Page() {
       <p>
         As ligações são cifradas (HTTPS), as palavras-passe nunca são guardadas em texto e o acesso
         aos dados é limitado por regras na base de dados: cada cliente só vê as suas encomendas.
-      </p>
-
-      <p className="text-sm text-muted-foreground">
-        Texto de base a validar por um jurista antes da publicação.
       </p>
     </LegalPage>
   );

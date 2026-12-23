@@ -6,6 +6,7 @@ import { productsQuery, type Product } from "@/lib/products.functions";
 import { ProductImage } from "@/components/ProductImage";
 import { seo } from "@/lib/site";
 import { euro } from "@/lib/cart";
+import { DELIVERY_MAX_DAYS } from "@/lib/shipping";
 import { useStoreTheme } from "@/lib/theme";
 import { storePhotos } from "@/lib/photos";
 import { ArrowRight } from "lucide-react";
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/")({
   head: () =>
     seo({
       description:
-        "Calçado, malhas, casacos, calças, malas e acessórios de estilo intemporal. Envio para Portugal e União Europeia.",
+        "Calçado, malhas, casacos, calças, malas e acessórios de estilo intemporal. Entrega em Portugal.",
       path: "/",
     }),
   loader: async ({ context }) => {
@@ -35,7 +36,7 @@ import { boardPieces } from "@/lib/outfits";
 import { outfitsQuery, approvedOutfitPhoto } from "@/lib/outfits.functions";
 
 const SERVICE: [string, string][] = [
-  ["Entrega", "Portugal e União Europeia"],
+  ["Entrega", `Portugal, até ${DELIVERY_MAX_DAYS} dias`],
   ["Devolução", "14 dias após a receção"],
   ["Pagamento", "Indicado antes de concluir a encomenda"],
 ];
@@ -176,8 +177,7 @@ function Banner() {
               Calçado, malhas e acessórios para durar.
             </h1>
             <p className="mt-5 max-w-[42ch] leading-relaxed opacity-80">
-              Pele, camurça e malha escolhidas para os meses frios, com envio para Portugal e para a
-              União Europeia.
+              Pele, camurça e malha escolhidas para os meses frios, com entrega em Portugal.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -271,8 +271,7 @@ function EditorialHero({ products }: { products: Product[] }) {
             Feito para durar
           </h1>
           <p className="mt-4 max-w-[44ch] text-[15px] leading-relaxed opacity-90 md:text-lg">
-            Calçado, malhas e acessórios em pele, camurça e malha, com envio para Portugal e para a
-            União Europeia.
+            Calçado, malhas e acessórios em pele, camurça e malha, com entrega em Portugal.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-4">
             <Link

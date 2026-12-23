@@ -54,7 +54,7 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
       </a>
       {/* Faixa de serviço: só aparece no tema editorial (ver .announce em styles.css). */}
       <p className="announce bg-foreground px-4 py-1.5 text-center text-[10px] uppercase tracking-[0.12em] text-background">
-        Envio para Portugal e União Europeia
+        Entrega em Portugal
         <span className="hidden sm:inline"> · Devolução em 14 dias</span>
       </p>
       <header className="site-header sticky top-0 z-30 border-b bg-card">
