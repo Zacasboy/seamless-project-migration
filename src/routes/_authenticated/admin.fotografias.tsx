@@ -104,7 +104,7 @@ function Page() {
                   setFilter(f.key);
                   setSelected(new Set());
                 }}
-                className={`border px-3 py-1.5 text-sm ${filter === f.key ? "border-foreground bg-foreground text-background" : "hover:border-foreground"}`}
+                className={`rounded border px-3 py-1.5 text-sm ${filter === f.key ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary"}`}
               >
                 {f.label} <span className="num opacity-70">{count(f.key)}</span>
               </button>

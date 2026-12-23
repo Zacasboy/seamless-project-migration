@@ -43,8 +43,8 @@ function useAccess() {
 function GlassRoot({ children }: { children: ReactNode }) {
   useEffect(() => {
     const el = document.documentElement;
-    el.classList.add("admin-glass", "dark");
-    return () => el.classList.remove("admin-glass", "dark");
+    el.classList.add("admin-glass");
+    return () => el.classList.remove("admin-glass");
   }, []);
   return (
     <MotionConfig reducedMotion="user">
@@ -163,7 +163,7 @@ function Shell({ email, onSignOut, onIdle }: { email: string; onSignOut: () => v
             Por segurança, o painel fecha após {IDLE_MINUTES} minutos sem atividade. Faltam <span className="num">{idle.left}</span> s.
           </p>
           <div className="mt-4 flex gap-2">
-            <button type="button" onClick={idle.keep} autoFocus className="rounded-lg bg-foreground px-3.5 py-2 text-sm text-background">
+            <button type="button" onClick={idle.keep} autoFocus className="rounded-lg bg-primary px-3.5 py-2 text-sm text-primary-foreground">
               Continuar
             </button>
             <button type="button" onClick={onSignOut} className="rounded-lg border px-3.5 py-2 text-sm">

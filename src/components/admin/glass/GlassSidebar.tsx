@@ -92,20 +92,20 @@ function NavLink({
         collapsed ? "h-11 w-11 justify-center" : "h-10 px-3",
         active
           ? "text-sidebar-primary-foreground"
-          : "text-sidebar-foreground/70 hover:text-sidebar-foreground",
+          : "text-sidebar-foreground/80 hover:text-sidebar-foreground",
       )}
     >
       {active && (
         <motion.span
           layoutId={`${layoutGroup}-active`}
           transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36 }}
-          className="absolute inset-0 rounded-xl border border-white/10 bg-white/[0.09] shadow-[0_1px_0_0_rgb(255_255_255/0.08)_inset,0_8px_24px_-10px_rgb(0_0_0/0.6)]"
+          className="absolute inset-0 rounded-xl border border-sidebar-border bg-sidebar-primary shadow-[0_6px_16px_-10px_rgb(30_60_44/0.45)]"
         >
-          <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-x-[1px] -translate-y-1/2 rounded-full bg-brand shadow-[0_0_12px_var(--brand-accent)]" />
+          <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-x-[1px] -translate-y-1/2 rounded-full bg-brand" />
         </motion.span>
       )}
       {!active && (
-        <span className="absolute inset-0 rounded-xl bg-white/0 transition-colors duration-200 group-hover:bg-white/[0.05]" />
+        <span className="absolute inset-0 rounded-xl transition-colors duration-200 group-hover:bg-sidebar-accent" />
       )}
       <span className="relative">
         <Icon
@@ -164,7 +164,7 @@ function NavList({
       {NAV.map((g) => (
         <div key={g.group} className={cn("flex flex-col gap-0.5", collapsed && "items-center")}>
           {collapsed ? (
-            <span aria-hidden className="mb-1.5 h-px w-6 bg-white/10 first:hidden" />
+            <span aria-hidden className="mb-1.5 h-px w-6 bg-sidebar-border first:hidden" />
           ) : (
             <span className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-sidebar-muted">
               {g.group}
@@ -228,13 +228,13 @@ function Profile({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-white/[0.08] bg-white/[0.04] p-2",
+        "rounded-2xl border border-sidebar-border bg-white/45 p-2",
         collapsed && "flex flex-col items-center gap-1",
       )}
     >
       <div className={cn("flex items-center gap-3", collapsed ? "justify-center py-1" : "p-1.5")}>
         <span
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#d9b39c] to-[#7a2e34] text-xs font-semibold text-[#1a1310] ring-1 ring-white/20"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#5b8b6f] to-[#3f6b53] text-xs font-semibold text-white ring-1 ring-white/60"
           title={email}
           aria-hidden
         >
@@ -252,7 +252,7 @@ function Profile({
       <div className={cn(collapsed ? "flex flex-col gap-1" : "mt-1 grid grid-cols-2 gap-1")}>
         {actions.map((a) => {
           const cls = cn(
-            "flex items-center gap-2 rounded-lg text-xs text-sidebar-foreground/70 transition-colors hover:bg-white/[0.06] hover:text-sidebar-foreground",
+            "flex items-center gap-2 rounded-lg text-xs text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
             collapsed ? "h-9 w-9 justify-center" : "px-2.5 py-2",
           );
           const node = a.el(
@@ -291,7 +291,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
       className="flex items-center gap-3 outline-none"
       aria-label="Pallessiani — painel"
     >
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/15 bg-gradient-to-br from-white/15 to-white/[0.02] font-display text-base text-brand shadow-[0_8px_20px_-8px_rgb(217_179_156/0.5)]">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-sidebar-border bg-white/70 font-display text-base font-semibold text-brand">
         P
       </span>
       {!collapsed && (
@@ -328,7 +328,7 @@ export function GlassSidebar({
         initial={false}
         animate={{ width: collapsed ? 76 : 264 }}
         transition={reduce ? { duration: 0 } : { duration: 0.35, ease: EASE }}
-        className="glass-strong sticky top-3 z-30 m-3 mr-0 hidden h-[calc(100vh-1.5rem)] shrink-0 flex-col overflow-hidden rounded-[28px] text-sidebar-foreground md:flex"
+        className="glass-strong glass-nav sticky top-3 z-30 m-3 mr-0 hidden h-[calc(100vh-1.5rem)] shrink-0 flex-col overflow-hidden rounded-[28px] text-sidebar-foreground md:flex"
       >
         <div
           className={cn(
@@ -342,7 +342,7 @@ export function GlassSidebar({
             onClick={onToggle}
             aria-expanded={!collapsed}
             aria-label={collapsed ? "Expandir a barra lateral" : "Recolher a barra lateral"}
-            className="grid h-8 w-8 place-items-center rounded-lg text-sidebar-muted transition-colors hover:bg-white/[0.06] hover:text-sidebar-foreground"
+            className="grid h-8 w-8 place-items-center rounded-lg text-sidebar-muted transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
           >
             {collapsed ? (
               <PanelLeftOpen className="h-4 w-4" />
@@ -397,7 +397,7 @@ export function GlassMobileNav({
 
   return (
     <TooltipProvider>
-      <header className="glass-strong sticky top-2 z-40 mx-2 mt-2 flex items-center justify-between rounded-2xl px-3 py-2 md:hidden">
+      <header className="glass-strong glass-nav sticky top-2 z-40 mx-2 mt-2 flex items-center justify-between rounded-2xl px-3 py-2 md:hidden">
         <Brand collapsed />
         <p className="min-w-0 flex-1 truncate px-3 text-sm font-medium">
           {current?.label ?? "Painel"}
@@ -408,7 +408,7 @@ export function GlassMobileNav({
           aria-label="Abrir o menu"
           aria-expanded={open}
           aria-controls="admin-mobile-menu"
-          className="grid h-10 w-10 place-items-center rounded-xl hover:bg-white/[0.06]"
+          className="grid h-10 w-10 place-items-center rounded-xl hover:bg-sidebar-accent"
         >
           <Menu className="h-5 w-5" />
         </button>
@@ -419,7 +419,7 @@ export function GlassMobileNav({
           <>
             <motion.div
               key="scrim"
-              className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[3px] md:hidden"
+              className="fixed inset-0 z-50 bg-[#1e2d25]/35 backdrop-blur-[3px] md:hidden"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -432,7 +432,7 @@ export function GlassMobileNav({
               role="dialog"
               aria-modal="true"
               aria-label="Menu do painel"
-              className="glass-strong fixed inset-y-2 left-2 z-50 flex w-[min(86vw,320px)] flex-col rounded-[26px] text-sidebar-foreground md:hidden"
+              className="glass-strong glass-nav fixed inset-y-2 left-2 z-50 flex w-[min(86vw,320px)] flex-col rounded-[26px] text-sidebar-foreground md:hidden"
               initial={reduce ? { opacity: 0 } : { x: "-105%" }}
               animate={reduce ? { opacity: 1 } : { x: 0 }}
               exit={reduce ? { opacity: 0 } : { x: "-105%" }}
@@ -445,7 +445,7 @@ export function GlassMobileNav({
                   onClick={() => setOpen(false)}
                   aria-label="Fechar o menu"
                   autoFocus
-                  className="grid h-9 w-9 place-items-center rounded-lg hover:bg-white/[0.06]"
+                  className="grid h-9 w-9 place-items-center rounded-lg hover:bg-sidebar-accent"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -469,7 +469,7 @@ export function GlassMobileNav({
 
       <nav
         aria-label="Atalhos"
-        className="glass-strong fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-40 flex items-center justify-around rounded-2xl px-1 py-1.5 md:hidden"
+        className="glass-strong glass-nav fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-40 flex items-center justify-around rounded-2xl px-1 py-1.5 md:hidden"
       >
         {ALL_ITEMS.filter((i) => i.dock).map((i) => {
           const active = isActive(path, i);
@@ -482,7 +482,7 @@ export function GlassMobileNav({
               aria-current={active ? "page" : undefined}
               className={cn(
                 "relative flex min-w-14 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[10px] transition-colors",
-                active ? "text-sidebar-foreground" : "text-sidebar-foreground/60",
+                active ? "text-sidebar-foreground" : "text-sidebar-foreground/80",
               )}
             >
               {active && (
@@ -491,7 +491,7 @@ export function GlassMobileNav({
                   transition={
                     reduce ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36 }
                   }
-                  className="absolute inset-0 rounded-xl bg-white/[0.09]"
+                  className="absolute inset-0 rounded-xl bg-sidebar-primary"
                 />
               )}
               <span className="relative">
@@ -511,7 +511,7 @@ export function GlassMobileNav({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex min-w-14 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[10px] text-sidebar-foreground/60"
+          className="flex min-w-14 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[10px] text-sidebar-foreground/80"
         >
           <Menu className="h-5 w-5" strokeWidth={1.75} aria-hidden />
           Mais

@@ -486,79 +486,79 @@
  * suave e desfocá-lo não muda nada além de custar GPU.
  * ========================================================================== */
 .admin-glass {
-  color-scheme: dark;
+  color-scheme: light;
   --radius: 0.875rem;
 
-  /* Superfícies: neutros quentes, quase pretos */
-  --background: #0c0b0a;
-  --foreground: #efeae4;
-  --card: rgb(255 255 255 / 0.06);
-  --card-foreground: #efeae4;
-  --popover: rgb(26 23 21 / 0.82);
-  --popover-foreground: #efeae4;
-  --primary: #efeae4;
-  --primary-foreground: #141210;
-  --secondary: rgb(255 255 255 / 0.07);
-  --secondary-foreground: #efeae4;
-  --muted: rgb(255 255 255 / 0.07);
-  --muted-foreground: #a89f96;
-  --accent: rgb(255 255 255 / 0.08);
-  --accent-foreground: #efeae4;
-  /* Acento champanhe-rosé: legível sobre o escuro, com texto escuro por cima */
-  --brand-accent: #d9b39c;
-  --brand-accent-foreground: #1a1310;
+  /* Superfícies: verde-salva claro, com texto verde muito escuro */
+  --background: #e8efe9;
+  --foreground: #1e2d25;
+  --card: rgb(255 255 255 / 0.78);
+  --card-foreground: #1e2d25;
+  --popover: rgb(250 253 250 / 0.94);
+  --popover-foreground: #1e2d25;
+  --primary: #3f6b53;
+  --primary-foreground: #ffffff;
+  --secondary: #dbe7dd;
+  --secondary-foreground: #1e2d25;
+  --muted: #dde8df;
+  --muted-foreground: #526259;
+  --accent: #d6e4d9;
+  --accent-foreground: #1e2d25;
+  /* Acento: verde-salva médio, legível sobre o claro e com texto branco por cima */
+  --brand-accent: #467459;
+  --brand-accent-foreground: #ffffff;
   --gold: var(--brand-accent);
-  --success: #86cfa0;
-  --warning: #e6b872;
-  --destructive: #f2877c;
-  --destructive-foreground: #1a0d0b;
-  --border: rgb(255 255 255 / 0.09);
-  --input: rgb(255 255 255 / 0.16);
-  --ring: #d9b39c;
+  --success: #2b6b45;
+  --warning: #80530f;
+  --destructive: #a33a32;
+  --destructive-foreground: #ffffff;
+  --border: rgb(38 74 54 / 0.15);
+  --input: rgb(38 74 54 / 0.28);
+  --ring: #467459;
 
-  --plate: rgb(255 255 255 / 0.06);
-  --plate-label: #c9c0b7;
+  --plate: #dfe9e1;
+  --plate-label: #44564b;
 
-  --pill-pass-bg: rgb(134 207 160 / 0.14);
-  --pill-pass-fg: #9fdcb5;
-  --pill-fail-bg: rgb(242 135 124 / 0.15);
-  --pill-fail-fg: #f6a299;
-  --pill-warn-bg: rgb(230 184 114 / 0.15);
-  --pill-warn-fg: #eec68a;
-  --pill-none-bg: rgb(255 255 255 / 0.07);
-  --pill-none-fg: #b9b0a7;
-  --notice-bg: rgb(230 184 114 / 0.1);
-  --notice-fg: #f0d3a4;
-  --notice-line: rgb(230 184 114 / 0.28);
+  --pill-pass-bg: #d3e9d9;
+  --pill-pass-fg: #235a39;
+  --pill-fail-bg: #f6dfdb;
+  --pill-fail-fg: #8c2d26;
+  --pill-warn-bg: #f6e8cb;
+  --pill-warn-fg: #6f470b;
+  --pill-none-bg: #e1e7e2;
+  --pill-none-fg: #4c5a52;
+  --notice-bg: #faf0da;
+  --notice-fg: #5c3c0a;
+  --notice-line: #e6d1a4;
 
-  --chart-1: #d9b39c;
-  --chart-2: #8fb3c9;
-  --chart-3: #86cfa0;
-  --chart-4: #b49be0;
-  --chart-5: #efeae4;
+  --chart-1: #467459;
+  --chart-2: #4b7f98;
+  --chart-3: #b07a25;
+  --chart-4: #7b66ab;
+  --chart-5: #1e2d25;
 
-  --sidebar: rgb(22 20 18 / 0.62);
-  --sidebar-foreground: #efeae4;
-  --sidebar-muted: #8f877f;
-  --sidebar-primary: rgb(255 255 255 / 0.1);
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: rgb(255 255 255 / 0.06);
-  --sidebar-accent-foreground: #efeae4;
-  --sidebar-border: rgb(255 255 255 / 0.1);
-  --sidebar-ring: #d9b39c;
+  --sidebar: #d3e2d7;
+  --sidebar-foreground: #1e2d25;
+  --sidebar-muted: #4d5f54;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #1e2d25;
+  --sidebar-accent: rgb(38 74 54 / 0.07);
+  --sidebar-accent-foreground: #1e2d25;
+  --sidebar-border: rgb(38 74 54 / 0.14);
+  --sidebar-ring: #467459;
 
   /* Tokens do vidro */
-  --glass-bg: rgb(255 255 255 / 0.07);
-  --glass-bg-strong: rgb(28 25 23 / 0.72);
-  --glass-line: rgb(255 255 255 / 0.12);
-  --glass-highlight: rgb(255 255 255 / 0.14);
+  --glass-bg: rgb(255 255 255 / 0.72);
+  --glass-bg-strong: rgb(250 253 250 / 0.92);
+  --glass-line: rgb(38 74 54 / 0.13);
+  --glass-highlight: rgb(70 116 89 / 0.38);
   --glass-blur: 18px;
   --glass-blur-strong: 28px;
-  --glass-shadow: 0 1px 0 0 rgb(255 255 255 / 0.06) inset, 0 10px 30px -12px rgb(0 0 0 / 0.55);
-  --glass-shadow-lift: 0 1px 0 0 rgb(255 255 255 / 0.08) inset,
-    0 24px 48px -18px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(217 179 156 / 0.18);
-  --glass-shadow-float: 0 1px 0 0 rgb(255 255 255 / 0.08) inset,
-    0 30px 60px -20px rgb(0 0 0 / 0.75);
+  --glass-shadow: 0 1px 0 0 rgb(255 255 255 / 0.8) inset, 0 8px 24px -16px rgb(30 60 44 / 0.28);
+  --glass-shadow-lift: 0 1px 0 0 rgb(255 255 255 / 0.9) inset,
+    0 20px 40px -22px rgb(30 60 44 / 0.4);
+  --glass-shadow-float: 0 1px 0 0 rgb(255 255 255 / 0.7) inset,
+    0 24px 50px -26px rgb(30 60 44 / 0.42);
   --ease-spatial: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --theme-display: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
@@ -569,18 +569,16 @@
   color: var(--foreground);
 }
 
-/* Luz ambiente: dois focos suaves fixos atrás de todo o painel. */
+/* Luz ambiente: focos suaves de verde fixos atrás de todo o painel. */
 .admin-ambient {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(64rem 44rem at 6% -8%, rgb(140 48 58 / 0.5), transparent 62%),
-    radial-gradient(56rem 40rem at 102% 108%, rgb(217 179 156 / 0.24), transparent 62%),
-    radial-gradient(46rem 34rem at 72% 18%, rgb(74 96 128 / 0.22), transparent 66%),
-    radial-gradient(36rem 28rem at 30% 85%, rgb(96 52 86 / 0.2), transparent 70%),
-    linear-gradient(180deg, #110e0d 0%, #0a0908 100%);
+    radial-gradient(60rem 42rem at 100% -10%, rgb(255 255 255 / 0.75), transparent 64%),
+    radial-gradient(56rem 40rem at 102% 108%, rgb(176 207 186 / 0.45), transparent 64%),
+    linear-gradient(180deg, #edf3ee 0%, #e4ede6 100%);
 }
 
 @layer components {
@@ -599,6 +597,11 @@
     box-shadow: var(--glass-shadow-float);
     backdrop-filter: blur(var(--glass-blur-strong)) saturate(150%);
     -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(150%);
+  }
+  /* Navegação do painel: bloco verde-salva, distinto do conteúdo */
+  .glass-nav {
+    background: var(--sidebar);
+    border-color: var(--sidebar-border);
   }
   /* Painel de conteúdo: translúcido, sem desfocagem */
   .glass-panel {
@@ -637,14 +640,14 @@
     position: relative;
     overflow: hidden;
     border-radius: var(--radius);
-    background: rgb(255 255 255 / 0.05);
+    background: rgb(38 74 54 / 0.08);
   }
   .skeleton-glass::after {
     content: "";
     position: absolute;
     inset: 0;
     transform: translateX(-100%);
-    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.07), transparent);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
     animation: glass-shimmer 1.6s infinite;
   }
   .notice-warn {
@@ -696,7 +699,7 @@
   -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(150%);
 }
 .admin-glass .bg-black\/80 {
-  background: rgb(6 5 4 / 0.55);
+  background: rgb(30 45 37 / 0.34);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
@@ -714,23 +717,23 @@
 .admin-glass input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
 .admin-glass select,
 .admin-glass textarea {
-  background-color: rgb(255 255 255 / 0.04);
+  background-color: rgb(255 255 255 / 0.8);
   border-radius: calc(var(--radius) - 4px);
 }
 .admin-glass select option {
-  background: #1a1715;
+  background: #ffffff;
   color: var(--foreground);
 }
 .admin-glass ::selection {
-  background: rgb(217 179 156 / 0.3);
-  color: #fff;
+  background: rgb(70 116 89 / 0.26);
+  color: var(--foreground);
 }
 .admin-glass ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 .admin-glass ::-webkit-scrollbar-thumb {
-  background: rgb(255 255 255 / 0.1);
+  background: rgb(38 74 54 / 0.22);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
@@ -739,8 +742,8 @@
 /* Sem suporte de backdrop-filter: superfícies mais opacas para manter a leitura */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .admin-glass {
-    --glass-bg: rgb(30 27 25 / 0.92);
-    --glass-bg-strong: rgb(30 27 25 / 0.97);
+    --glass-bg: rgb(252 254 252 / 0.96);
+    --glass-bg-strong: rgb(250 253 250 / 0.98);
   }
 }
 
@@ -767,7 +770,7 @@
 
 /* Tabelas técnicas do painel (BI, campanhas): cabeçalho monoespaçado, linhas finas. */
 .admin-glass table thead {
-  background: rgb(255 255 255 / 0.03);
+  background: rgb(70 116 89 / 0.08);
 }
 .admin-glass table thead th {
   font-family: var(--theme-mono);
@@ -781,5 +784,5 @@
   transition: background-color 0.2s;
 }
 .admin-glass table tbody tr:hover {
-  background: rgb(255 255 255 / 0.035);
+  background: rgb(70 116 89 / 0.06);
 }

@@ -429,7 +429,7 @@ function Decisao({
                 .map((t) => (
                   <span
                     key={t}
-                    className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs"
+                    className="flex items-center gap-1.5 rounded-full border border-primary/10 bg-primary/[0.04] px-2.5 py-1 text-xs"
                   >
                     <SignalDot tone={t} />
                     <span className="num">{counts[t]}</span> {STATUS[t]}
@@ -443,7 +443,7 @@ function Decisao({
                 key={i.a}
                 type="button"
                 onClick={() => go(i.tab)}
-                className="spatial-lift group flex flex-col gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5 text-left"
+                className="spatial-lift group flex flex-col gap-2 rounded-xl border border-primary/[0.08] bg-primary/[0.03] p-3.5 text-left"
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2 font-medium">
@@ -473,7 +473,7 @@ function Decisao({
               </span>
             }
           />
-          <ul className="w-full divide-y divide-white/[0.06] text-left text-sm">
+          <ul className="w-full divide-y divide-primary/[0.06] text-left text-sm">
             {coverage.map(([l, t, ok]) => (
               <li key={l}>
                 <button
@@ -500,11 +500,11 @@ function Decisao({
           {tows.map((t, i) => (
             <div
               key={t.id}
-              className="spatial-tilt relative flex flex-col gap-2 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.03] p-4"
+              className="spatial-tilt relative flex flex-col gap-2 overflow-hidden rounded-xl border border-primary/[0.08] bg-primary/[0.03] p-4"
             >
               <span
                 aria-hidden
-                className="num pointer-events-none absolute -right-1 -top-3 font-display text-6xl text-white/[0.05]"
+                className="num pointer-events-none absolute -right-1 -top-3 font-display text-6xl text-primary/[0.05]"
               >
                 {String(i + 1).padStart(2, "0")}
               </span>
@@ -512,7 +512,7 @@ function Decisao({
                 <StatusPill tone="info">{t.q}</StatusPill>
                 <TechLabel>Prioridade {t.score}</TechLabel>
               </div>
-              <div className="h-1 overflow-hidden rounded-full bg-white/[0.06]">
+              <div className="h-1 overflow-hidden rounded-full bg-primary/[0.06]">
                 <div className="h-full rounded-full bg-brand" style={{ width: `${t.score}%` }} />
               </div>
               <b className="block">{t.t}</b>
