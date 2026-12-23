@@ -9,6 +9,7 @@ import {
   parseDays,
   splitVariantName,
   toNumber,
+  variantImage,
   type SupplierShipping,
   type StockResult,
   type SupplierAdapter,
@@ -154,6 +155,7 @@ export function mapCjProduct(p: CjProduct): SupplierProduct {
         suggestedPrice: toNumber(v.variantSugSellPrice),
         stock,
         available: stock === null ? true : stock > 0,
+        ...variantImage(v.variantImage),
       };
     }),
   };

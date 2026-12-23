@@ -8,6 +8,7 @@ import {
   cheapestShipping,
   httpsOnly,
   toNumber,
+  variantImage,
   type SupplierShipping,
   type StockResult,
   type SupplierAdapter,
@@ -218,6 +219,7 @@ type AeSkuProp = {
   sku_property_name?: string;
   sku_property_value?: string;
   property_value_definition_name?: string;
+  sku_image?: string;
 };
 type AeSku = {
   id?: string | number;
@@ -260,6 +262,8 @@ export function mapAliExpressProduct(productId: string, r: AeResult): SupplierPr
       suggestedPrice: null,
       stock,
       available: online && (stock === null || stock > 0),
+      // A fotografia vem na propriedade da cor; algumas fichas põem-na noutra propriedade.
+      ...variantImage(color?.sku_image || props.find((p) => p.sku_image)?.sku_image),
     };
   });
   return {
@@ -405,7 +409,7 @@ export const aliexpressAdapter: SupplierAdapter = {
     for (const id of ids) {
       try {
         const p = await getProduct(id);
-        out.push({ externalId: id, variants: p.variants.map((v) => ({ id: v.id, sku: v.sku, stock: v.stock, available: v.available })) });
+        out.push({ externalId: id, variants: p.variants.map((v) => ({ id: v.id, sku: v.sku, stock: v.stock, available: v.available, ...variantImage(v.image) })) });
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         // Credenciais ou ligação: afeta todos os produtos, pára e avisa.

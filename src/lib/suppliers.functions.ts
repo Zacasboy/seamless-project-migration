@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireAdmin } from "@/lib/admin-guard";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, SupplierVariantRef } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // Funções do painel para fornecedores com API. Os módulos de servidor são carregados
@@ -236,6 +236,7 @@ export const importSupplierProduct = createServerFn({ method: "POST" })
       color: v.color,
       stock: v.stock,
       available: v.available,
+      ...(v.image ? { image: v.image } : {}),
     }));
     if (variants.length === 0) throw new Error("Escolha pelo menos uma variante.");
     const costs = p.variants.map((v) => v.cost).filter((c): c is number => c !== null);
@@ -451,7 +452,7 @@ export const refreshFromSupplier = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { data: link } = await db
       .from("product_supplier_links")
-      .select("external_product_id, suppliers(provider_key)")
+      .select("external_product_id, external_variants, suppliers(provider_key)")
       .eq("product_id", data.productId)
       .maybeSingle();
     const key = (link?.suppliers as unknown as { provider_key: string | null } | null)?.provider_key;
@@ -465,6 +466,18 @@ export const refreshFromSupplier = createServerFn({ method: "POST" })
     } catch (e) {
       throw new Error(friendly(e));
     }
+    // Fotografia de cada cor (a CJ só a dá aqui, não na sincronização diária de stock).
+    const saved = Array.isArray(link.external_variants) ? link.external_variants : [];
+    const images = new Map(p.variants.map((v) => [v.id, v.image]));
+    const withImages = (saved as unknown as SupplierVariantRef[]).map((v) => {
+      const image = images.get(v.id);
+      return image ? { ...v, image } : v;
+    });
+    if (JSON.stringify(withImages) !== JSON.stringify(saved))
+      await db
+        .from("product_supplier_links")
+        .update({ external_variants: withImages })
+        .eq("product_id", data.productId);
     const first = p.variants.find((v) => v.available) ?? p.variants[0];
     const ship = await lookupShipping(adapter, link.external_product_id, first?.id ?? null);
     if (ship.shipping || !ship.shippingNote?.startsWith("Portes por consultar"))

@@ -5,6 +5,7 @@ import {
   getJson,
   httpsOnly,
   toNumber,
+  variantImage,
   type StockResult,
   type SupplierAdapter,
   type SupplierProduct,
@@ -127,6 +128,9 @@ export function mapPrintful(
         suggestedPrice: toNumber(v.retail_price),
         stock: null, // impressão a pedido: não há unidades, só disponibilidade
         available,
+        ...variantImage(
+          (v.files ?? []).find((f) => f.type === "preview")?.preview_url ?? v.product?.image,
+        ),
       };
     }),
   };
@@ -183,6 +187,7 @@ export const printfulAdapter: SupplierAdapter = {
           sku: v.sku,
           stock: v.stock,
           available: v.available,
+          ...variantImage(v.image),
         })),
       });
     }

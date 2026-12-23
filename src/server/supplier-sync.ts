@@ -23,7 +23,7 @@ export function productStockStatus(variants: SupplierVariantRef[]) {
   return "in_stock" as const;
 }
 
-/** Junta o stock novo às variantes guardadas (mantém tamanho e cor). */
+/** Junta o stock novo às variantes guardadas (mantém tamanho e cor; a fotografia só muda se vier uma nova). */
 export function mergeStock(
   saved: SupplierVariantRef[],
   fresh: StockResult["variants"],
@@ -37,12 +37,13 @@ export function mergeStock(
       color: null,
       stock: v.stock,
       available: v.available,
+      ...(v.image ? { image: v.image } : {}),
     }));
   return saved.map((v) => {
     const f = byId.get(v.id);
     // Variante que o fornecedor deixou de devolver: deixou de existir.
     return f
-      ? { ...v, stock: f.stock, available: f.available }
+      ? { ...v, stock: f.stock, available: f.available, ...(f.image ? { image: f.image } : {}) }
       : { ...v, stock: 0, available: false };
   });
 }
