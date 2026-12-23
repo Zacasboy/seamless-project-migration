@@ -79,7 +79,7 @@ function Home() {
             return (
               <Link
                 key={cat}
-                to="/loja"
+                to="/shop"
                 search={{ categoria: cat }}
                 className="product-card group flex flex-col !text-left"
               >
@@ -115,7 +115,7 @@ function Home() {
         <section className="mx-auto max-w-[1440px] px-4 pt-14 md:px-10 md:pt-20">
           <div className="flex items-baseline justify-between gap-4 border-b border-foreground pb-3">
             <h2 className="section-title text-2xl md:text-3xl">Conjuntos completos</h2>
-            <Link to="/conjuntos" className="text-sm underline-offset-4 hover:underline">
+            <Link to="/outfits" className="text-sm underline-offset-4 hover:underline">
               Ver todos
             </Link>
           </div>
@@ -129,7 +129,7 @@ function Home() {
                   photo={approvedOutfitPhoto(b)}
                   hotspots={!!approvedOutfitPhoto(b)}
                 />
-                <Link to="/conjuntos" hash={b.slug} className="mt-3 block text-lg hover:underline">
+                <Link to="/outfits" hash={b.slug} className="mt-3 block text-lg hover:underline">
                   {b.title}
                 </Link>
               </div>
@@ -182,13 +182,13 @@ function Banner() {
           </div>
           <div className="flex flex-wrap gap-3">
             <Link
-              to="/loja"
+              to="/shop"
               className="inline-flex h-12 items-center bg-background px-7 text-[0.9375rem] tracking-[0.02em] text-foreground hover:bg-background/90"
             >
               Ver a coleção
             </Link>
             <Link
-              to="/loja"
+              to="/shop"
               search={{ categoria: "Calçado" }}
               className="inline-flex h-12 items-center border border-background/60 px-7 text-[0.9375rem] tracking-[0.02em] hover:bg-background/10"
             >
@@ -276,13 +276,13 @@ function EditorialHero({ products }: { products: Product[] }) {
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-4">
             <Link
-              to="/loja"
+              to="/shop"
               className="inline-flex h-11 items-center rounded-[4px] border border-white bg-white px-6 text-xs font-medium uppercase tracking-[0.08em] text-black hover:bg-white/90"
             >
               Ver a coleção
             </Link>
             <Link
-              to="/loja"
+              to="/shop"
               search={{ categoria: "Calçado" }}
               className="group inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.08em] text-white"
             >
@@ -311,7 +311,7 @@ function Section({
       <div className="mb-6 flex flex-wrap items-baseline justify-between gap-4 border-b border-foreground pb-3">
         <h2 className="section-title text-2xl md:text-3xl">{title}</h2>
         <Link
-          to="/loja"
+          to="/shop"
           search={link}
           className="num text-xs text-muted-foreground hover:text-foreground"
         >

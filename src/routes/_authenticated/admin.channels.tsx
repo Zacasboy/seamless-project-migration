@@ -5,7 +5,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { euro } from "@/lib/cart";
 import { ChannelInsights } from "@/components/admin/ChannelInsights";
 
-export const Route = createFileRoute("/_authenticated/admin/canais")({ component: Page });
+export const Route = createFileRoute("/_authenticated/admin/channels")({ component: Page });
 
 const PLATFORMS = ["Meta", "Google", "TikTok", "Pinterest", "Email"];
 const linked = (r: any) => r.last_sync_status === "connected";

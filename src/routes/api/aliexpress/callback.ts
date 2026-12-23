@@ -8,7 +8,7 @@ import { timingSafeEqual } from "node:crypto";
 const back = (origin: string, result: string) =>
   new Response(null, {
     status: 303,
-    headers: { Location: `${origin}/admin/importar?aliexpress=${result}` },
+    headers: { Location: `${origin}/admin/import?aliexpress=${result}` },
   });
 
 async function callback(request: Request) {

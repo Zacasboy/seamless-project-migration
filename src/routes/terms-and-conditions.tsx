@@ -4,13 +4,13 @@ import { euro } from "@/lib/cart";
 import { SHIPPING_COST } from "@/lib/shipping";
 import { SITE, seo } from "@/lib/site";
 
-export const Route = createFileRoute("/termos")({
+export const Route = createFileRoute("/terms-and-conditions")({
   head: () =>
     seo({
       title: "Termos e condições",
       description:
         "Condições de venda da Pallessiani: encomendas, preços, entregas, devoluções e resolução de litígios.",
-      path: "/termos",
+      path: "/terms-and-conditions",
     }),
   component: Page,
 });
@@ -84,7 +84,7 @@ function Page() {
       <h2>Dados pessoais</h2>
       <p>
         O tratamento dos seus dados segue a nossa{" "}
-        <Link to="/privacidade">política de privacidade</Link>.
+        <Link to="/privacy-policy">política de privacidade</Link>.
       </p>
 
       <p className="text-sm text-muted-foreground">

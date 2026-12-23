@@ -46,7 +46,7 @@ export function CookieBanner() {
           <p className="mt-1 text-muted-foreground">
             Usamos cookies necessários para o carrinho e a sessão. Com a sua autorização, usamos
             também cookies de análise para perceber que páginas são úteis. Saiba mais na{" "}
-            <Link to="/privacidade" hash="cookies" className="underline underline-offset-4">
+            <Link to="/privacy-policy" hash="cookies" className="underline underline-offset-4">
               política de privacidade
             </Link>
             .

@@ -7,7 +7,7 @@ import { MAX_QTY, euro, useCart } from "@/lib/cart";
 import { SHIPPING_COST } from "@/lib/shipping";
 import { seo } from "@/lib/site";
 
-export const Route = createFileRoute("/carrinho")({
+export const Route = createFileRoute("/cart")({
   head: () =>
     seo({
       title: "Carrinho",
@@ -33,7 +33,7 @@ function CartPage() {
           <div className="py-20 text-center">
             <p className="text-muted-foreground">O seu carrinho está vazio.</p>
             <Button asChild className="mt-6">
-              <Link to="/loja">Explorar a loja</Link>
+              <Link to="/shop">Explorar a loja</Link>
             </Button>
           </div>
         ) : (
@@ -50,7 +50,7 @@ function CartPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <Link
-                      to="/produto/$slug"
+                      to="/product/$slug"
                       params={{ slug: i.slug }}
                       className="font-display text-xl hover:underline"
                     >
@@ -105,7 +105,7 @@ function CartPage() {
                 <span className="num font-display text-3xl">{euro(total + SHIPPING_COST)}</span>
               </p>
               <Button asChild size="lg">
-                <Link to="/encomendar">Continuar para a encomenda</Link>
+                <Link to="/checkout">Continuar para a encomenda</Link>
               </Button>
             </div>
             <p className="mt-3 text-sm text-muted-foreground">
@@ -121,7 +121,7 @@ function CartPage() {
                   </span>
                 </p>
                 <Button asChild size="lg">
-                  <Link to="/encomendar">Encomendar</Link>
+                  <Link to="/checkout">Encomendar</Link>
                 </Button>
               </div>
             </div>

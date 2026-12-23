@@ -24,7 +24,7 @@ vi.mock("@/integrations/supabase/client", () => {
   };
 });
 
-import { Route } from "@/routes/_authenticated/admin.encomendas";
+import { Route } from "@/routes/_authenticated/admin.orders";
 
 beforeEach(() => {
   mocks.saveOrder.mockReset();

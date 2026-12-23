@@ -60,7 +60,7 @@ describe("Email de envio", () => {
     for (const body of [m.text, m.html]) {
       expect(body).toContain("Olá Maria,");
       expect(body).toContain("RR123456789PT");
-      expect(body).toContain("https://pallessiani.pt/conta");
+      expect(body).toContain("https://pallessiani.pt/account");
     }
     expect(m.text).toContain("2 × Camisa <script> (M)");
   });

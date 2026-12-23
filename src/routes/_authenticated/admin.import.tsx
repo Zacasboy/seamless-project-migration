@@ -24,7 +24,7 @@ import {
   type StoreCategory,
 } from "@/lib/import-products";
 
-export const Route = createFileRoute("/_authenticated/admin/importar")({ component: Page });
+export const Route = createFileRoute("/_authenticated/admin/import")({ component: Page });
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_PRODUCTS = 2000;
@@ -333,7 +333,7 @@ function Page() {
                 </details>
               )}
               <div className="mt-4 flex gap-4 text-sm">
-                <Link to="/admin/produtos" className="underline underline-offset-4">
+                <Link to="/admin/products" className="underline underline-offset-4">
                   Ver produtos
                 </Link>
                 <a

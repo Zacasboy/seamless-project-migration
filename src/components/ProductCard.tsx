@@ -41,7 +41,7 @@ export function ProductCard({ p, eager }: { p: Product; eager?: boolean }) {
         >
           {photos.length === 0 ? (
             <Link
-              to="/produto/$slug"
+              to="/product/$slug"
               params={{ slug: p.slug }}
               className="block h-full w-full shrink-0"
               aria-label={label}
@@ -52,7 +52,7 @@ export function ProductCard({ p, eager }: { p: Product; eager?: boolean }) {
             photos.map(({ src, cutout }, k) => (
               <Link
                 key={src}
-                to="/produto/$slug"
+                to="/product/$slug"
                 params={{ slug: p.slug }}
                 className="block h-full w-full shrink-0 snap-start"
                 tabIndex={k === 0 ? 0 : -1}
@@ -116,7 +116,7 @@ export function ProductCard({ p, eager }: { p: Product; eager?: boolean }) {
           ))}
         </div>
       )}
-      <Link to="/produto/$slug" params={{ slug: p.slug }} tabIndex={-1} className="mt-2 block">
+      <Link to="/product/$slug" params={{ slug: p.slug }} tabIndex={-1} className="mt-2 block">
         <h3 className="pcard-title font-sans text-[13px] font-medium uppercase leading-snug tracking-[0.08em] [text-wrap:pretty]">
           {p.title}
         </h3>

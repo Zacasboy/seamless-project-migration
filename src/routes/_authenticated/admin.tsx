@@ -146,7 +146,7 @@ function Shell({ email, onSignOut, onIdle }: { email: string; onSignOut: () => v
                 <b>A base de dados ainda não tem a atualização de 16/11.</b> Encomendas online,
                 Business Intelligence e alguns campos dos formulários ficam indisponíveis até ser aplicada.
               </span>
-              <Link to="/admin/definicoes" className="font-semibold underline underline-offset-4">
+              <Link to="/admin/settings" className="font-semibold underline underline-offset-4">
                 Ver detalhes
               </Link>
             </div>
@@ -187,7 +187,7 @@ function NoAccess({ email, onSignOut }: { email: string; onSignOut: () => void }
           proprietário da loja.
         </p>
         <div className="mt-6 flex justify-center gap-4 text-sm">
-          <Link to="/conta" className="underline underline-offset-4">
+          <Link to="/account" className="underline underline-offset-4">
             A minha conta
           </Link>
           <Link to="/" className="underline underline-offset-4">
