@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { euro } from "@/lib/cart";
 import type { Product } from "@/lib/products.functions";
-import { SHIPPING_COST } from "@/lib/shipping";
+import { DELIVERY_MAX_DAYS, SHIPPING_COST } from "@/lib/shipping";
 import { splitDescription } from "@/lib/variants";
 
 function Row({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
@@ -55,7 +55,7 @@ export function ProductDetails({ product: p }: { product: Product }) {
       <Row title="Entrega e devoluções">
         <List
           rows={[
-            ["Entrega", "Portugal e União Europeia"],
+            ["Entrega", `Portugal, até ${DELIVERY_MAX_DAYS} dias após a encomenda`],
             ["Portes", `${euro(SHIPPING_COST)} por encomenda`],
             ["Devolução", "14 dias após a receção"],
           ]}
