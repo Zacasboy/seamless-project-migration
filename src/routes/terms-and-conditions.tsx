@@ -94,9 +94,10 @@ function Page() {
       </p>
       <ol>
         <li>
-          <b>Avise-nos</b> por email para <a href={`mailto:${c.email}`}>{c.email}</a>, com a
-          referência da encomenda. Pode usar o modelo abaixo, mas não é obrigatório. Respondemos a
-          confirmar que recebemos o pedido.
+          <b>Avise-nos</b> em <Link to="/account">A minha conta</Link>, na encomenda, com a opção
+          «Desistir da compra». Não tem de dar motivo nem enviar vídeo, e recebe a confirmação por
+          email. Também pode escrever para <a href={`mailto:${c.email}`}>{c.email}</a>, com a
+          referência da encomenda. O modelo abaixo é opcional.
         </li>
         <li>
           <b>Envie os artigos</b> no prazo de 14 dias depois de nos avisar, para {c.legalName},{" "}
@@ -121,9 +122,11 @@ function Page() {
 
       <h2 id="problemas">Artigo com defeito, errado ou diferente</h2>
       <p>
-        Escreva para <a href={`mailto:${c.email}`}>{c.email}</a> com a referência da encomenda e, se
-        possível, fotografias do problema. Não tem de contactar o fornecedor nem de pagar o envio da
-        devolução.
+        Em <Link to="/account">A minha conta</Link>, abra a encomenda e escolha «Artigo com defeito
+        ou errado». Pedimos um vídeo da abertura da embalagem, que nos ajuda a resolver mais
+        depressa. Se não o tiver, pode enviar o pedido na mesma. Também pode escrever para{" "}
+        <a href={`mailto:${c.email}`}>{c.email}</a>. Não tem de contactar o fornecedor nem de pagar
+        o envio da devolução.
       </p>
       <ul>
         <li>

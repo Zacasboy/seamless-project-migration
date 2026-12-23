@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AdminHeader } from "@/components/admin/AdminHeader";
+import { OrderReturnsPanel } from "@/components/admin/OrderReturnsPanel";
 import { StatusPill } from "@/components/StatusPill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { checkOrderSupplierStock } from "@/lib/suppliers.functions";
-import type { OrderStatus } from "@/integrations/supabase/types";
+import type { OrderStatus, ReturnRequestRow } from "@/integrations/supabase/types";
 import { euro } from "@/lib/cart";
 import { saveOrder } from "@/lib/order-admin.functions";
 import { foreignCountry } from "@/lib/countries";
@@ -24,6 +25,7 @@ import {
   statusLabel,
   statusTone,
 } from "@/lib/orders";
+import { isReturnActive } from "@/lib/returns";
 
 export const Route = createFileRoute("/_authenticated/admin/orders")({ component: Page });
 
@@ -39,33 +41,49 @@ function useOrders() {
         .order("created_at", { ascending: false })
         .limit(500);
       if (error) throw new Error(error.message);
+      const { data: requests, error: returnsError } = await supabase
+        .from("return_requests")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (returnsError) throw new Error(returnsError.message);
+      const returns = new Map<string, ReturnRequestRow[]>();
+      for (const r of requests ?? [])
+        returns.set(r.order_id, [...(returns.get(r.order_id) ?? []), r]);
       const ids = [...new Set((data ?? []).map((o) => o.user_id))];
       const emails = new Map<string, string>();
       if (ids.length) {
         const { data: profiles } = await supabase.from("profiles").select("id,email").in("id", ids);
         for (const p of profiles ?? []) if (p.email) emails.set(p.id, p.email);
       }
-      return (data ?? []).map((o) => ({ ...o, email: emails.get(o.user_id) ?? "" }));
+      return (data ?? []).map((o) => ({
+        ...o,
+        email: emails.get(o.user_id) ?? "",
+        returns: returns.get(o.id) ?? [],
+      }));
     },
   });
 }
 
 type Order = NonNullable<ReturnType<typeof useOrders>["data"]>[number];
+const activeReturn = (o: Order) => o.returns.some((r) => isReturnActive(r.status));
 
 function Page() {
   const orders = useOrders();
-  const [filter, setFilter] = useState<OrderStatus | "all">("pending");
+  const [filter, setFilter] = useState<OrderStatus | "all" | "returns">("pending");
   const [q, setQ] = useState("");
-  const [open, setOpen] = useState<Order | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: orders.data?.length ?? 0 };
+    c["returns"] = (orders.data ?? []).filter(activeReturn).length;
     for (const o of orders.data ?? []) c[o.status] = (c[o.status] ?? 0) + 1;
     return c;
   }, [orders.data]);
 
   const list = (orders.data ?? []).filter((o) => {
-    if (filter !== "all" && o.status !== filter) return false;
+    if (filter === "returns" ? !activeReturn(o) : filter !== "all" && o.status !== filter)
+      return false;
     const s = q.trim().toLowerCase();
     if (!s) return true;
     const sh = shippingOf(o.shipping);
@@ -85,14 +103,14 @@ function Page() {
         role="group"
         aria-label="Filtrar por estado"
       >
-        {(["all", ...STATUSES] as const).map((s) => (
+        {(["all", ...STATUSES, "returns"] as const).map((s) => (
           <button
             key={s}
             onClick={() => setFilter(s)}
             aria-pressed={filter === s}
             className={`rounded border px-3 py-1.5 text-sm ${filter === s ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-primary"}`}
           >
-            {s === "all" ? "Todas" : ORDER_STATUS[s].label}{" "}
+            {s === "all" ? "Todas" : s === "returns" ? "Devoluções" : ORDER_STATUS[s].label}{" "}
             <span className="num opacity-70">{counts[s] ?? 0}</span>
           </button>
         ))}
@@ -144,12 +162,12 @@ function Page() {
                   <tr
                     key={o.id}
                     className="cursor-pointer border-t hover:bg-muted/50"
-                    onClick={() => setOpen(o)}
+                    onClick={() => setOpen(o.id)}
                   >
                     <td className="px-4 py-3">
                       <button
                         className="num font-semibold underline-offset-4 hover:underline"
-                        onClick={() => setOpen(o)}
+                        onClick={() => setOpen(o.id)}
                       >
                         {orderRef(o.id)}
                       </button>
@@ -170,6 +188,11 @@ function Page() {
                     </td>
                     <td className="px-4 py-3">
                       <StatusPill tone={statusTone(o.status)}>{statusLabel(o.status)}</StatusPill>
+                      {activeReturn(o) && (
+                        <StatusPill tone="warn" className="ml-1">
+                          Devolução
+                        </StatusPill>
+                      )}
                     </td>
                   </tr>
                 );
@@ -179,7 +202,7 @@ function Page() {
         )}
       </div>
 
-      <OrderDialog order={open} onClose={() => setOpen(null)} />
+      <OrderDialog order={orders.data?.find((o) => o.id === open) ?? null} onClose={() => setOpen(null)} />
     </>
   );
 }
@@ -342,6 +365,10 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
                 </>
               )}
             </dl>
+
+            {order.returns.map((r) => (
+              <OrderReturnsPanel key={`${r.id}-${r.updated_at}`} request={r} order={order} />
+            ))}
 
             <div className="border p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
