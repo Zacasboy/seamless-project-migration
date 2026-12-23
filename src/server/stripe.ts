@@ -1,6 +1,8 @@
 import Stripe from "stripe";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, OrderRow, PaymentStatus } from "@/integrations/supabase/types";
+import { shippingOf } from "@/lib/orders";
+import { taxRegion } from "@/lib/shipping";
 
 // Pagamentos com a página de pagamento da Stripe (Checkout). Só servidor.
 // O estado nunca vem do browser nem do conteúdo do aviso: é sempre lido de novo na Stripe.
@@ -8,7 +10,14 @@ import type { Database, OrderRow, PaymentStatus } from "@/integrations/supabase/
 type Admin = SupabaseClient<Database>;
 type PayableOrder = Pick<
   OrderRow,
-  "id" | "total" | "currency" | "status" | "payment_status" | "stripe_session_id"
+  | "id"
+  | "total"
+  | "shipping"
+  | "shipping_cost"
+  | "currency"
+  | "status"
+  | "payment_status"
+  | "stripe_session_id"
 >;
 type Line = {
   title: string;
@@ -54,12 +63,31 @@ export function statusFromSession(
   return asyncFailed ? "failed" : "processing"; // ex.: referência Multibanco emitida
 }
 
+/**
+ * IVA da sessão. A Stripe Tax não calcula a Madeira nem os Açores, por isso essas encomendas usam
+ * uma taxa fixa criada na Stripe. Sem essa taxa configurada, segue o cálculo automático.
+ */
+export function taxFor(postalCode: string | undefined): { automatic: boolean; rate?: string } {
+  if (process.env["STRIPE_TAX"]?.trim() !== "on") return { automatic: false };
+  const region = taxRegion(postalCode);
+  const rate =
+    region === "madeira"
+      ? process.env["STRIPE_TAX_RATE_MADEIRA"]?.trim()
+      : region === "acores"
+        ? process.env["STRIPE_TAX_RATE_ACORES"]?.trim()
+        : undefined;
+  return rate ? { automatic: false, rate } : { automatic: true };
+}
+
 export function sessionParams(
   order: PayableOrder,
   lines: Line[],
-  opts: { origin: string; email?: string | undefined; tax: boolean },
+  opts: { origin: string; email?: string | undefined },
 ): Stripe.Checkout.SessionCreateParams {
   const back = `${opts.origin}/obrigado?encomenda=${order.id}`;
+  const tax = taxFor(shippingOf(order.shipping).postal_code);
+  const rates = tax.rate ? { tax_rates: [tax.rate] } : {};
+  const shippingCents = toCents(order.shipping_cost);
   return {
     mode: "payment",
     ui_mode: "hosted_page",
@@ -74,19 +102,36 @@ export function sessionParams(
     },
     ...(opts.email ? { customer_email: opts.email } : {}),
     // Os preços da loja já incluem IVA, por isso o imposto nunca aumenta o total.
-    ...(opts.tax ? { automatic_tax: { enabled: true } } : {}),
-    line_items: lines.map((l) => {
-      const detail = [l.color, l.size].filter(Boolean).join(" · ");
-      return {
-        quantity: l.quantity,
-        price_data: {
-          currency: "eur",
-          unit_amount: toCents(l.unit_price),
-          tax_behavior: "inclusive" as const,
-          product_data: { name: l.title, ...(detail ? { description: detail } : {}) },
-        },
-      };
-    }),
+    ...(tax.automatic ? { automatic_tax: { enabled: true } } : {}),
+    line_items: [
+      ...lines.map((l) => {
+        const detail = [l.color, l.size].filter(Boolean).join(" · ");
+        return {
+          quantity: l.quantity,
+          ...rates,
+          price_data: {
+            currency: "eur",
+            unit_amount: toCents(l.unit_price),
+            tax_behavior: "inclusive" as const,
+            product_data: { name: l.title, ...(detail ? { description: detail } : {}) },
+          },
+        };
+      }),
+      ...(shippingCents > 0
+        ? [
+            {
+              quantity: 1,
+              ...rates,
+              price_data: {
+                currency: "eur",
+                unit_amount: shippingCents,
+                tax_behavior: "inclusive" as const,
+                product_data: { name: "Portes de envio" }, // mesmo IVA dos artigos
+              },
+            },
+          ]
+        : []),
+    ],
     success_url: back,
     cancel_url: back,
   };
@@ -171,7 +216,7 @@ export async function startPayment(
   }
 
   const session = await stripe().checkout.sessions.create(
-    sessionParams(order, lines, { ...opts, tax: process.env["STRIPE_TAX"]?.trim() === "on" }),
+    sessionParams(order, lines, opts),
     // Dois cliques seguidos dão a mesma sessão, nunca dois pagamentos.
     { idempotencyKey: `encomenda-${order.id}-${order.stripe_session_id ?? "1"}` },
   );

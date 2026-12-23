@@ -239,6 +239,7 @@ export type OrderRow = {
   user_id: string;
   status: string;
   total: number;
+  shipping_cost: number;
   currency: string;
   shipping: Json;
   notes: string | null;

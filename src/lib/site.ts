@@ -27,7 +27,7 @@ export const SITE = {
     url: "https://www.cniacc.pt",
   },
   complaintsBookUrl: "https://www.livroreclamacoes.pt",
-  legalUpdated: "19 de dezembro de 2026",
+  legalUpdated: "23 de dezembro de 2026",
 } as const;
 
 export const isPending = (v: string) => !v || v === PENDING;

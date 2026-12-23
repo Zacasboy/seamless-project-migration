@@ -4,6 +4,7 @@ import { StoreLayout } from "@/components/StoreLayout";
 import { Button } from "@/components/ui/button";
 import { ProductImage } from "@/components/ProductImage";
 import { MAX_QTY, euro, useCart } from "@/lib/cart";
+import { SHIPPING_COST } from "@/lib/shipping";
 import { seo } from "@/lib/site";
 
 export const Route = createFileRoute("/carrinho")({
@@ -57,7 +58,9 @@ function CartPage() {
                     </Link>
                     {(i.color || i.size) && (
                       <p className="text-sm text-muted-foreground">
-                        {[i.color && `Cor ${i.color}`, i.size && `Tamanho ${i.size}`].filter(Boolean).join(" · ")}
+                        {[i.color && `Cor ${i.color}`, i.size && `Tamanho ${i.size}`]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
                     )}
                     <p className="num text-sm text-muted-foreground">{euro(i.price)}</p>
@@ -98,20 +101,24 @@ function CartPage() {
             </ul>
             <div className="mt-6 hidden items-center justify-between md:flex">
               <p className="text-xl">
-                Total estimado: <span className="num font-display text-3xl">{euro(total)}</span>
+                Total estimado:{" "}
+                <span className="num font-display text-3xl">{euro(total + SHIPPING_COST)}</span>
               </p>
               <Button asChild size="lg">
                 <Link to="/encomendar">Continuar para a encomenda</Link>
               </Button>
             </div>
             <p className="mt-3 text-sm text-muted-foreground">
-              O preço final é confirmado no momento da encomenda, antes do pagamento.
+              Inclui {euro(SHIPPING_COST)} de portes de envio. O preço final é confirmado no momento
+              da encomenda, antes do pagamento.
             </p>
             <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
               <div className="flex items-center gap-3">
                 <p className="flex-1 text-sm">
-                  Total
-                  <span className="num block font-display text-xl">{euro(total)}</span>
+                  Total com portes
+                  <span className="num block font-display text-xl">
+                    {euro(total + SHIPPING_COST)}
+                  </span>
                 </p>
                 <Button asChild size="lg">
                   <Link to="/encomendar">Encomendar</Link>

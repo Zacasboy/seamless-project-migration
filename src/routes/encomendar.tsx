@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { euro, useCart } from "@/lib/cart";
+import { SHIPPING_COST } from "@/lib/shipping";
 import { orderInputSchema, placeOrder } from "@/lib/orders.functions";
 import { paymentInfo, payOrder } from "@/lib/payments.functions";
 import { seo } from "@/lib/site";
@@ -258,12 +259,16 @@ function Checkout() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 flex justify-between border-t pt-4">
+          <p className="flex justify-between border-t py-2 text-sm">
+            <span>Portes de envio</span>
+            <span className="num">{euro(SHIPPING_COST)}</span>
+          </p>
+          <p className="mt-2 flex justify-between border-t pt-4">
             <span>Total estimado</span>
-            <span className="num font-display text-2xl">{euro(cart.total)}</span>
+            <span className="num font-display text-2xl">{euro(cart.total + SHIPPING_COST)}</span>
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
-            O total final é calculado com os preços em vigor no momento da encomenda.
+            IVA incluído. O total final é calculado com os preços em vigor no momento da encomenda.
           </p>
         </aside>
       </div>
