@@ -1,4 +1,4 @@
-import type { OrderStatus, ShippingInfo } from "@/integrations/supabase/types";
+import type { OrderStatus, PaymentStatus, ShippingInfo } from "@/integrations/supabase/types";
 
 export const ORDER_STATUS: Record<OrderStatus, { label: string; tone: string }> = {
   pending: { label: "Por confirmar", tone: "warn" },
@@ -7,6 +7,18 @@ export const ORDER_STATUS: Record<OrderStatus, { label: string; tone: string }> 
   delivered: { label: "Entregue", tone: "pass" },
   cancelled: { label: "Cancelada", tone: "none" },
 };
+
+export const PAYMENT_STATUS: Record<PaymentStatus, { label: string; tone: string }> = {
+  unpaid: { label: "Por pagar", tone: "warn" },
+  processing: { label: "A aguardar pagamento", tone: "info" },
+  paid: { label: "Paga", tone: "pass" },
+  failed: { label: "Pagamento falhou", tone: "fail" },
+  partially_refunded: { label: "Reembolso parcial", tone: "info" },
+  refunded: { label: "Reembolsada", tone: "none" },
+};
+
+export const canPay = (o: { status: string; payment_status: PaymentStatus }) =>
+  o.status !== "cancelled" && (o.payment_status === "unpaid" || o.payment_status === "failed");
 
 export const statusLabel = (s: string) => ORDER_STATUS[s as OrderStatus]?.label ?? s;
 export const statusTone = (s: string) => ORDER_STATUS[s as OrderStatus]?.tone ?? "none";

@@ -43,6 +43,7 @@ import { Route as AuthenticatedAdminTrafegoRouteImport } from './routes/_authent
 import { Route as AuthenticatedAdminUtilizadoresRouteImport } from './routes/_authenticated/admin.utilizadores'
 import { Route as ApiAliexpressCallbackRouteImport } from './routes/api/aliexpress/callback'
 import { Route as ApiCronSyncStockRouteImport } from './routes/api/cron/sync-stock'
+import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhook'
 import { Route as ApiCronAgentsAgentRouteImport } from './routes/api/cron/agents.$agent'
 
 const IndexRoute = IndexRouteImport.update({
@@ -227,6 +228,11 @@ const ApiCronSyncStockRoute = ApiCronSyncStockRouteImport.update({
   path: '/api/cron/sync-stock',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
+  id: '/api/stripe/webhook',
+  path: '/api/stripe/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronAgentsAgentRoute = ApiCronAgentsAgentRouteImport.update({
   id: '/api/cron/agents/$agent',
   path: '/api/cron/agents/$agent',
@@ -266,6 +272,7 @@ export interface FileRoutesByFullPath {
   '/admin/utilizadores': typeof AuthenticatedAdminUtilizadoresRoute
   '/api/aliexpress/callback': typeof ApiAliexpressCallbackRoute
   '/api/cron/sync-stock': typeof ApiCronSyncStockRoute
+  '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/api/cron/agents/$agent': typeof ApiCronAgentsAgentRoute
 }
@@ -301,6 +308,7 @@ export interface FileRoutesByTo {
   '/admin/utilizadores': typeof AuthenticatedAdminUtilizadoresRoute
   '/api/aliexpress/callback': typeof ApiAliexpressCallbackRoute
   '/api/cron/sync-stock': typeof ApiCronSyncStockRoute
+  '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/api/cron/agents/$agent': typeof ApiCronAgentsAgentRoute
 }
@@ -339,6 +347,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/utilizadores': typeof AuthenticatedAdminUtilizadoresRoute
   '/api/aliexpress/callback': typeof ApiAliexpressCallbackRoute
   '/api/cron/sync-stock': typeof ApiCronSyncStockRoute
+  '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/api/cron/agents/$agent': typeof ApiCronAgentsAgentRoute
 }
@@ -377,6 +386,7 @@ export interface FileRouteTypes {
     | '/admin/utilizadores'
     | '/api/aliexpress/callback'
     | '/api/cron/sync-stock'
+    | '/api/stripe/webhook'
     | '/admin/'
     | '/api/cron/agents/$agent'
   fileRoutesByTo: FileRoutesByTo
@@ -412,6 +422,7 @@ export interface FileRouteTypes {
     | '/admin/utilizadores'
     | '/api/aliexpress/callback'
     | '/api/cron/sync-stock'
+    | '/api/stripe/webhook'
     | '/admin'
     | '/api/cron/agents/$agent'
   id:
@@ -449,6 +460,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/utilizadores'
     | '/api/aliexpress/callback'
     | '/api/cron/sync-stock'
+    | '/api/stripe/webhook'
     | '/_authenticated/admin/'
     | '/api/cron/agents/$agent'
   fileRoutesById: FileRoutesById
@@ -471,6 +483,7 @@ export interface RootRouteChildren {
   ProdutoSlugRoute: typeof ProdutoSlugRoute
   ApiAliexpressCallbackRoute: typeof ApiAliexpressCallbackRoute
   ApiCronSyncStockRoute: typeof ApiCronSyncStockRoute
+  ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   ApiCronAgentsAgentRoute: typeof ApiCronAgentsAgentRoute
 }
 
@@ -714,6 +727,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronSyncStockRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/stripe/webhook': {
+      id: '/api/stripe/webhook'
+      path: '/api/stripe/webhook'
+      fullPath: '/api/stripe/webhook'
+      preLoaderRoute: typeof ApiStripeWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/agents/$agent': {
       id: '/api/cron/agents/$agent'
       path: '/api/cron/agents/$agent'
@@ -794,6 +814,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProdutoSlugRoute: ProdutoSlugRoute,
   ApiAliexpressCallbackRoute: ApiAliexpressCallbackRoute,
   ApiCronSyncStockRoute: ApiCronSyncStockRoute,
+  ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   ApiCronAgentsAgentRoute: ApiCronAgentsAgentRoute,
 }
 export const routeTree = rootRouteImport
