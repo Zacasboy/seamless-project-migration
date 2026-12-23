@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { safeRedirect } from "@/routes/auth";
+import { COUNTRY_CODES, countryOf, postalCodeError } from "@/lib/countries";
 import { orderInputSchema } from "@/lib/orders.functions";
 import { computeChecks } from "@/lib/admin-data";
 import { CSP } from "@/lib/security-headers";
@@ -82,5 +83,43 @@ describe("cabeçalhos de segurança", () => {
   it("impede embutir o site e plugins", () => {
     expect(CSP).toContain("frame-ancestors 'none'");
     expect(CSP).toContain("object-src 'none'");
+  });
+});
+
+describe("morada noutro país", () => {
+  const parse = (over: Record<string, string>) =>
+    orderInputSchema.safeParse({
+      items: [{ product_id: "0b7c1c52-6a0e-4c55-9b0b-0d4b0f6f1a11", quantity: 1 }],
+      shipping: {
+        name: "Ana López",
+        phone: "+34612345678",
+        address: "Calle Mayor 1",
+        postal_code: "28001",
+        city: "Madrid",
+        country: "ES",
+        ...over,
+      },
+      acceptTerms: true,
+    });
+
+  it("sem país é Portugal; noutro país pede o código postal e o indicativo de lá", () => {
+    expect(parse({}).success).toBe(true);
+    expect(parse({ postal_code: "1000-100" }).success).toBe(false);
+    expect(parse({ phone: "612345678" }).success).toBe(false);
+    expect(parse({ country: "US" }).success).toBe(false);
+  });
+
+  it("cada país aceita o seu exemplo e recusa zonas fora do IVA da União", () => {
+    expect(COUNTRY_CODES).toHaveLength(27);
+    for (const c of COUNTRY_CODES) expect(postalCodeError(c, countryOf(c).example)).toBeNull();
+    for (const [c, cp] of [
+      ["ES", "35001"],
+      ["ES", "51001"],
+      ["FR", "97400"],
+      ["FI", "22100"],
+      ["IT", "23041"],
+      ["DE", "78266"],
+    ] as const)
+      expect(postalCodeError(c, cp)).toBe("Ainda não entregamos nesta zona.");
   });
 });

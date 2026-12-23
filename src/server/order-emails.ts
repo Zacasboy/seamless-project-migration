@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { paidEmail, type EmailOrder } from "@/lib/order-emails";
+import { foreignCountry } from "@/lib/countries";
 import { shippingOf } from "@/lib/orders";
 import { SITE } from "@/lib/site";
 import { emailConfigured, sendEmail, type Email } from "@/server/email";
@@ -73,7 +74,11 @@ export async function sendOrderEmail(
         name: sh.name ?? "",
         email: profile.email,
         phone: sh.phone ?? "",
-        address: [sh.address, [sh.postal_code, sh.city].filter(Boolean).join(" ")]
+        address: [
+          sh.address,
+          [sh.postal_code, sh.city].filter(Boolean).join(" "),
+          foreignCountry(sh.country),
+        ]
           .filter(Boolean)
           .join(", "),
         nif: sh.nif ?? "",

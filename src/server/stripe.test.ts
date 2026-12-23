@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import Stripe from "stripe";
-import { SHIPPING_COST } from "@/lib/shipping";
+import { COUNTRY_CODES } from "@/lib/countries";
+import { EU_MAX_GOODS, SHIPPING_COST } from "@/lib/shipping";
 import {
   applySession,
+  foreignTaxRate,
   handleWebhook,
   sessionParams,
   startPayment,
@@ -136,9 +138,73 @@ describe("sessionParams", () => {
     expect(at("9500-150").automatic_tax).toEqual({ enabled: true });
   });
 
-  it("os portes mostrados na loja são os que a base de dados cobra", () => {
-    const sql = readFileSync("supabase/migrations/20261223210000_order_shipping_cost.sql", "utf8");
-    expect(sql).toContain(`:= ${SHIPPING_COST};`);
+  it("os portes e o limite mostrados na loja são os que a base de dados cobra", () => {
+    const sql = readFileSync("supabase/migrations/20261224090000_shipping_countries.sql", "utf8");
+    expect(sql).toContain(`('PT', ${SHIPPING_COST}, 23, true)`);
+    expect(sql).toContain(`_total > ${EU_MAX_GOODS} then`);
+    for (const code of COUNTRY_CODES) expect(sql).toContain(`('${code}', `);
+  });
+});
+
+describe("IVA de outro país", () => {
+  const db = (vat_rate: number | null) =>
+    ({
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({
+              data: vat_rate === null ? null : { vat_rate },
+              error: null,
+            }),
+          }),
+        }),
+      }),
+    }) as unknown as Parameters<typeof foreignTaxRate>[0];
+  const list = (data: Row[]) =>
+    vi
+      .spyOn(stripe().taxRates, "list")
+      .mockResolvedValue({ data } as unknown as Awaited<ReturnType<Stripe["taxRates"]["list"]>>);
+
+  it("não mexe em Portugal nem com o IVA desligado", async () => {
+    const spy = list([]);
+    expect(await foreignTaxRate(db(21), "ES")).toBeUndefined();
+    vi.stubEnv("STRIPE_TAX", "on");
+    expect(await foreignTaxRate(db(23), "PT")).toBeUndefined();
+    expect(await foreignTaxRate(db(23), undefined)).toBeUndefined();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("reaproveita a taxa do país, cria a que falta e recusa um país sem taxa", async () => {
+    vi.stubEnv("STRIPE_TAX", "on");
+    list([
+      { id: "txr_velha", percentage: 20, metadata: { loja_pais: "ES" } },
+      { id: "txr_es", percentage: 21, metadata: { loja_pais: "ES" } },
+    ]);
+    const create = vi
+      .spyOn(stripe().taxRates, "create")
+      .mockResolvedValue({ id: "txr_nova" } as unknown as Awaited<
+        ReturnType<Stripe["taxRates"]["create"]>
+      >);
+    expect(await foreignTaxRate(db(21), "ES")).toBe("txr_es");
+    expect(create).not.toHaveBeenCalled();
+    expect(await foreignTaxRate(db(25.5), "FI")).toBe("txr_nova");
+    expect(create.mock.calls[0]?.[0]).toMatchObject({
+      country: "FI",
+      percentage: 25.5,
+      inclusive: true,
+    });
+    await expect(foreignTaxRate(db(null), "ES")).rejects.toThrow("Sem taxa de IVA");
+  });
+
+  it("a taxa vai em todas as linhas, portes incluídos, sem cálculo automático", () => {
+    vi.stubEnv("STRIPE_TAX", "on");
+    const p = sessionParams(
+      asOrder(row({ shipping: { country: "ES", postal_code: "28001" }, shipping_cost: 5 })),
+      LINES,
+      { origin: "https://x.pt", foreignRate: "txr_es" },
+    );
+    expect(p).not.toHaveProperty("automatic_tax");
+    expect(p.line_items?.map((l) => l.tax_rates)).toEqual([["txr_es"], ["txr_es"]]);
   });
 });
 

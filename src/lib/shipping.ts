@@ -1,5 +1,11 @@
-/** Portes fixos por encomenda, com IVA incluído. Quem cobra é a função place_order: mudar nos dois sítios. */
+/** Portes para Portugal, com IVA incluído. Quem cobra é a tabela shipping_countries: mudar nos dois sítios. */
 export const SHIPPING_COST = 2.99;
+
+/**
+ * Limite do regime IOSS (150 € em artigos por remessa). Acima disso o IVA é cobrado na alfândega ao
+ * cliente, por isso não aceitamos. A função place_order tem o mesmo limite.
+ */
+export const EU_MAX_GOODS = 150;
 
 /** Prazo máximo de entrega prometido nos termos, na página de produto e na página inicial. */
 export const DELIVERY_MAX_DAYS = 30;

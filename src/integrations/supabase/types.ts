@@ -28,6 +28,30 @@ export type PaymentStatus =
   | "partially_refunded"
   | "refunded";
 export type OrderStatus = "pending" | "confirmed" | "shipped" | "delivered" | "cancelled";
+export type ReturnKind = "withdrawal" | "defective" | "wrong_item";
+export type ReturnStatus =
+  | "open"
+  | "accepted"
+  | "received"
+  | "refunded"
+  | "replaced"
+  | "rejected";
+export type ReturnRequestRow = {
+  id: string;
+  order_id: string;
+  user_id: string;
+  kind: ReturnKind;
+  status: ReturnStatus;
+  customer_name: string;
+  items: Json;
+  description: string | null;
+  evidence: string[];
+  no_video: boolean;
+  reply: string | null;
+  receipt_email_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
 export type StockStatus = "in_stock" | "low_stock" | "out_of_stock" | "unknown";
 
 export type AgentSettingsRow = {
@@ -231,6 +255,8 @@ export type ShippingInfo = {
   address?: string;
   postal_code?: string;
   city?: string;
+  /** Código de duas letras. As encomendas antigas não têm: são de Portugal. */
+  country?: string;
   nif?: string;
 };
 
@@ -245,6 +271,7 @@ export type OrderRow = {
   notes: string | null;
   admin_notes: string | null;
   payment_status: PaymentStatus;
+  delivered_at: string | null;
   stripe_session_id: string | null;
   stripe_payment_intent_id: string | null;
   paid_at: string | null;
@@ -337,6 +364,14 @@ export type ProductSupplierLinkRow = {
   updated_at: string;
 };
 
+export type ShippingCountryRow = {
+  code: string;
+  cost: number | null;
+  vat_rate: number;
+  active: boolean;
+  updated_at: string;
+};
+
 export type StoreSettingRow = {
   key: string;
   value: Json;
@@ -368,11 +403,16 @@ export type Database = {
           },
         ]
       >;
+      return_requests: Table<
+        ReturnRequestRow,
+        "id" | "order_id" | "user_id" | "kind" | "customer_name" | "items"
+      >;
       page_views: Table<PageViewRow, "path">;
       profiles: Table<ProfileRow, "id">;
       user_roles: Table<UserRoleRow, "user_id" | "role">;
       opportunity_findings: Table<OpportunityRow, "title" | "source">;
       store_settings: Table<StoreSettingRow, "key" | "value">;
+      shipping_countries: Table<ShippingCountryRow, "code" | "vat_rate">;
       product_supplier_links: Table<ProductSupplierLinkRow, "product_id" | "supplier_id">;
       supplier_credentials: Table<SupplierCredentialRow, "provider" | "access_token">;
       agent_settings: Table<AgentSettingsRow, "agent">;

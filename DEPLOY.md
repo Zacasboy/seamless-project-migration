@@ -97,6 +97,16 @@ Sem `STRIPE_SECRET_KEY` a loja funciona como antes: regista a encomenda e o paga
 
 Portes: aplicar `20261223210000_order_shipping_cost.sql` **antes** de publicar o código que os mostra.
 
+### Entregas noutros países da União Europeia
+
+Estão preparadas mas fechadas. Os portes, o IVA e a abertura de cada país estão na tabela `shipping_countries`;
+os portes mudam-se em Painel › Definições. Para abrir, depois do registo IOSS:
+
+1. Juntar **Tax Rates: Write** à chave da Stripe. A loja cria sozinha a taxa de IVA de cada país. A página da
+   Stripe não aplica o IOSS a envios de fora da União, por isso não basta registá-lo em Stripe › Tax.
+2. Confirmar as taxas de IVA e os portes, e pôr `active = true` nos países a abrir, com uma migration.
+3. No mesmo PR, rever as frases que dizem "Portugal" na loja, os portes no carrinho e `DELIVERY_MAX_DAYS`.
+
 Enquanto a proteção da Vercel cobrir o domínio, o webhook da Stripe fica bloqueado (401). Nessa fase o estado
 é atualizado quando o cliente regressa à loja; o Multibanco só é confirmado com o webhook a funcionar.
 
@@ -123,6 +133,14 @@ Os dois primeiros precisam da migration `20261224000000_order_emails.sql`, aplic
 
 O Gmail permite cerca de 500 emails por dia. Para outro serviço: `SMTP_HOST`, `SMTP_PORT` (465 ou 587),
 `SMTP_USER` e, se o remetente for diferente do email de contacto, `EMAIL_FROM`.
+
+## Devoluções
+
+O cliente pede a devolução em **A minha conta**, dentro da encomenda; o pedido aparece em **Painel › Encomendas**,
+no filtro «Devoluções». Aplicar `20261223234500_return_requests.sql` **antes** de publicar este código.
+
+Os vídeos ficam no espaço privado `return-evidence` do Supabase, com 50 MB por ficheiro. O plano Free dá 1 GB no total,
+partilhado com as imagens da loja. O prazo de 14 dias conta a partir do momento em que a encomenda passa a «Entregue».
 
 ## Testar o build da Vercel localmente
 

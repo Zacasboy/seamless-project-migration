@@ -145,7 +145,7 @@ function purchaseDetails(o: EmailOrder): Block[] {
     },
     {
       kind: "small",
-      text: `Desistência: pode desistir da compra, sem indicar motivo, no prazo de 14 dias a contar do dia em que recebe o último artigo. Avise-nos por email para ${c.email} e envie os artigos para a morada do vendedor nos 14 dias seguintes ao aviso. Devolvemos o que pagou, incluindo os portes de envio se devolver a encomenda completa, no prazo de 14 dias depois do aviso; podemos esperar até recebermos os artigos ou a prova de envio. O custo de envio da devolução é pago por si, exceto se o artigo tiver defeito ou não for o que encomendou.`,
+      text: `Desistência: pode desistir da compra, sem indicar motivo, no prazo de 14 dias a contar do dia em que recebe o último artigo. Avise-nos em «A minha conta», com a opção «Desistir da compra», ou por email para ${c.email}, e envie os artigos para a morada do vendedor nos 14 dias seguintes ao aviso. Devolvemos o que pagou, incluindo os portes de envio se devolver a encomenda completa, no prazo de 14 dias depois do aviso; podemos esperar até recebermos os artigos ou a prova de envio. O custo de envio da devolução é pago por si, exceto se o artigo tiver defeito ou não for o que encomendou.`,
     },
     {
       kind: "small",

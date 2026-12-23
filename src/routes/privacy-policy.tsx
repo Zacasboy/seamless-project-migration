@@ -39,8 +39,10 @@ function Page() {
           fiscais.
         </li>
         <li>
-          <b>Pedidos de ajuda</b>: o que nos escrever por email, para lhe responder e tratar
-          devoluções e garantias. Fundamento: execução do contrato e obrigações legais.
+          <b>Pedidos de ajuda e devoluções</b>: o que nos escrever e os vídeos e fotografias que
+          juntar ao pedido, para lhe responder e tratar devoluções e garantias. Os vídeos e as
+          fotografias ficam num espaço privado do Supabase e só servem para tratar o pedido.
+          Fundamento: execução do contrato e obrigações legais.
         </li>
         <li>
           <b>Estatísticas da loja</b>: páginas visitadas, ações na loja, como ir para o carrinho ou

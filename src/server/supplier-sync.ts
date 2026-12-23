@@ -2,6 +2,7 @@
 // Recebe um cliente Supabase com permissões de escrita (sessão de administrador ou service role).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, SupplierVariantRef } from "@/integrations/supabase/types";
+import { countryName } from "@/lib/countries";
 import { chunks, groupBy, runLimited } from "./batch";
 import { canon, variantsFor } from "./variant-match";
 import { ADAPTERS, type ProviderKey, type StockResult } from "./suppliers";
@@ -467,4 +468,94 @@ export function orderBlockMessage(checks: LineCheck[]): string | null {
     ? "Tente de novo dentro de alguns minutos."
     : "Reveja o carrinho antes de continuar.";
   return `${parts.join(" ")} ${next}`;
+}
+
+/** Primeira variante disponível (ou a primeira que houver), para consultar os portes. */
+const sampleVariant = (l: Link) => {
+  const variants = Array.isArray(l.external_variants)
+    ? (l.external_variants as SupplierVariantRef[])
+    : [];
+  return (variants.find((v) => v.available && v.id) ?? variants.find((v) => v.id))?.id ?? null;
+};
+
+/** Artigos que o fornecedor não entrega no país, em mensagem para o cliente; null = todos entregam. */
+export async function undeliverableMessage(
+  db: Db,
+  items: { product_id: string }[],
+  country: string,
+): Promise<string | null> {
+  const { data, error } = await db
+    .from("product_supplier_links")
+    .select(LINK_COLUMNS)
+    .not("external_product_id", "is", null)
+    .in("product_id", [...new Set(items.map((i) => i.product_id))]);
+  if (error) throw new Error(error.message);
+  const byProduct = groupBy((data ?? []) as Link[], (l) => l.product_id);
+  const refused = await Promise.all(
+    [...byProduct.values()].map(async (links) => {
+      for (const l of links) {
+        const key = providerOf(l);
+        const adapter = key ? ADAPTERS[key] : null;
+        // Fornecedor sem consulta de portes: não há como saber, por isso não se aceita.
+        if (!adapter?.fetchShipping || !adapter.configured()) continue;
+        if (await adapter.fetchShipping(l.external_product_id!, sampleVariant(l), country))
+          return null;
+      }
+      return `«${titleOf(links[0]!)}»`;
+    }),
+  );
+  const names = refused.filter(Boolean);
+  if (names.length === 0) return null;
+  return `${names.join(", ")} não ${names.length === 1 ? "pode" : "podem"} ser ${names.length === 1 ? "entregue" : "entregues"} em ${countryName(country)}. Reveja o carrinho antes de continuar.`;
+}
+
+export type CountryQuote = {
+  title: string;
+  cost: number | null; // null = o fornecedor não entrega lá
+  currency: string | null;
+  daysMax: number | null;
+};
+
+/** Custo de envio de cada produto publicado para um país, para decidir os portes a cobrar. */
+export async function quoteCountry(
+  db: Db,
+  country: string,
+  timeoutMs = 240_000,
+): Promise<{ quotes: CountryQuote[]; failed: number }> {
+  const { data, error } = await db
+    .from("product_supplier_links")
+    .select(
+      "id, product_id, external_product_id, external_variants, availability_status, last_checked_at, suppliers(provider_key), products!inner(title,published)",
+    )
+    .eq("products.published", true)
+    .not("external_product_id", "is", null);
+  if (error) throw new Error(error.message);
+  const deadline = Date.now() + timeoutMs;
+  const quotes: CountryQuote[] = [];
+  let failed = 0;
+  const links = ((data ?? []) as unknown as Link[]).filter((l) => providerOf(l));
+  await Promise.all(
+    [...groupBy(links, (l) => providerOf(l)!)].map(async ([key, list]) => {
+      const adapter = ADAPTERS[key as ProviderKey];
+      for (const l of list) {
+        if (!adapter.fetchShipping || !adapter.configured() || Date.now() > deadline) {
+          failed++;
+          continue;
+        }
+        try {
+          const s = await adapter.fetchShipping(l.external_product_id!, sampleVariant(l), country);
+          quotes.push({
+            title: titleOf(l),
+            cost: s?.cost ?? null,
+            currency: s?.currency ?? null,
+            daysMax: s?.daysMax ?? null,
+          });
+        } catch (e) {
+          failed++;
+          console.error(`[portes ${country}] ${adapter.name}:`, (e as Error).message);
+        }
+      }
+    }),
+  );
+  return { quotes, failed };
 }

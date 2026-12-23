@@ -1,12 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { StoreLayout } from "@/components/StoreLayout";
+import { OrderReturns } from "@/components/OrderReturns";
 import { StatusPill } from "@/components/StatusPill";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { euro } from "@/lib/cart";
 import { paymentInfo } from "@/lib/payments.functions";
-import { canPay, customerStatuses, dateTime, orderRef } from "@/lib/orders";
+import { canPay, customerStatuses, dateTime, orderRef, shippingOf } from "@/lib/orders";
 import { seo } from "@/lib/site";
 import { trackingLink } from "@/lib/tracking";
 
@@ -61,19 +62,30 @@ function Account() {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) return null;
       // As regras da base de dados só devolvem as encomendas deste utilizador.
-      const [orders, admin] = await Promise.all([
+      const [orders, admin, returns] = await Promise.all([
         supabase
           .from("orders")
           .select(
-            "id,status,payment_status,total,shipping_cost,created_at,carrier,tracking_number,tracking_url,order_items(title,quantity,size)",
+            "id,status,payment_status,total,shipping_cost,created_at,carrier,tracking_number,tracking_url,shipping,delivered_at,order_items(id,title,quantity,size,color)",
           )
           .eq("user_id", u.user.id)
           .order("created_at", { ascending: false })
           .limit(50),
         supabase.rpc("has_role", { _user_id: u.user.id, _role: "admin" }),
+        supabase
+          .from("return_requests")
+          .select("id,order_id,kind,status,items,reply,created_at")
+          .eq("user_id", u.user.id)
+          .order("created_at"),
       ]);
       if (orders.error) throw new Error(orders.error.message);
-      return { email: u.user.email ?? "", orders: orders.data, admin: !!admin.data };
+      if (returns.error) throw new Error(returns.error.message);
+      return {
+        email: u.user.email ?? "",
+        orders: orders.data,
+        admin: !!admin.data,
+        returns: returns.data,
+      };
     },
   });
 
@@ -168,6 +180,12 @@ function Account() {
                         </Link>
                       )}
                     </div>
+                    <OrderReturns
+                      order={o}
+                      requests={q.data!.returns.filter((r) => r.order_id === o.id)}
+                      email={q.data!.email}
+                      name={shippingOf(o.shipping).name ?? ""}
+                    />
                   </li>
                 ))}
               </ul>
