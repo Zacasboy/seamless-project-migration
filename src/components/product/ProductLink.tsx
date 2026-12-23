@@ -1,5 +1,6 @@
 import type { ComponentProps, MouseEvent } from "react";
 import { Link } from "@tanstack/react-router";
+import { rememberOpening } from "./opening";
 import { useQuickView } from "./quick-view-state";
 
 /** Clique simples, sem teclas: tudo o resto (novo separador, copiar ligação) fica com o navegador. */
@@ -29,6 +30,7 @@ export function ProductLink({ slug, color, children, ...rest }: Props) {
       onClick={(e: MouseEvent) => {
         if (!isPlainClick(e)) return;
         e.preventDefault();
+        rememberOpening(e.currentTarget as HTMLElement);
         open({ slug, ...(color ? { color } : {}) });
       }}
     >

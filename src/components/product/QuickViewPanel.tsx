@@ -42,12 +42,13 @@ function Content({ product: p, target }: { product: Product; target: QuickViewTa
         alt={alt}
         eager
         globalKeys
+        opens
         note={photoNote(s)}
         className="lg:h-full lg:px-10 lg:pb-8"
         stageClassName="h-[56svh] lg:h-auto lg:min-h-0 lg:flex-1"
       />
       <div className="flex flex-col px-5 pb-4 pt-6 md:px-10 lg:overflow-y-auto lg:pb-10 lg:pl-4 lg:pr-12 lg:pt-20">
-        <div className="mx-auto w-full max-w-md lg:my-auto">
+        <div className="cascade mx-auto w-full max-w-md lg:my-auto">
           <p className="spec">{SITE.name}</p>
           <DialogPrimitive.Title className="mt-2 text-[clamp(1.75rem,2.6vw,2.6rem)] !font-semibold leading-[1.05]">
             {p.title}

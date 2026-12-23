@@ -4,13 +4,16 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireAdmin } from "@/lib/admin-guard";
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { parseEntry } from "@/lib/photos";
 import { readLimited, safeFetch, safeUrl } from "@/server/safe-fetch";
 
 // Recortes (fotografias sem fundo) para os quadros dos conjuntos.
 // O recorte é feito no navegador do administrador; aqui só se lê a fotografia original
 // (os sites dos fornecedores não deixam o navegador lê-la diretamente) e se guarda o PNG final.
 
-type StoredEntry = string | { tipo: string; estado: string; url?: string; origem?: string };
+type StoredEntry =
+  | string
+  | { tipo: string; estado: string; url?: string; origem?: string; cor?: string };
 export type StoredMap = Record<string, StoredEntry>;
 
 export const CUTOUT_BUCKET = "outfit-cutouts";
@@ -90,6 +93,7 @@ export const setPhotoTreatment = createServerFn({ method: "POST" })
               estado: z.enum(["pendente", "aprovado", "rejeitado"]),
               url: z.string().regex(/^https:\/\/\S+$/).max(2000).optional(),
               origem: z.enum(["replicate", "navegador", "comfyui", "comfyui-nova", "original"]).optional(),
+              cor: z.string().trim().max(80).optional(),
             })
             .refine((v) => v.tipo === "fundo" || !!v.url, "Falta o endereço da imagem."),
         ]),
@@ -110,7 +114,15 @@ export const setPhotoTreatment = createServerFn({ method: "POST" })
     if (!cur.data) throw new Error("Produto não encontrado.");
     const map = { ...((cur.data as { photo_cutouts?: Record<string, unknown> }).photo_cutouts ?? {}) };
     if (data.value === null) delete map[data.photo];
-    else map[data.photo] = data.value;
+    else {
+      // Refazer ou aprovar um recorte não apaga a cor já confirmada; cor vazia retira-a.
+      const cor =
+        typeof data.value === "object" && data.value.cor !== undefined
+          ? data.value.cor
+          : parseEntry(map[data.photo])?.cor;
+      const { cor: _, ...entry } = parseEntry(data.value)!;
+      map[data.photo] = cor ? { ...entry, cor } : entry;
+    }
     const up = await db.from("products").update({ photo_cutouts: map }).eq("id", data.productId);
     if (up.error) throw new Error("Não foi possível guardar.");
     return { photo_cutouts: map as StoredMap };

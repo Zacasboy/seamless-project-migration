@@ -1,130 +1,14 @@
-import { useEffect, useRef, useState, type PointerEvent, type TouchEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { ArrowLeft, ArrowRight, ZoomIn, ZoomOut } from "lucide-react";
 import type { VariantPhoto } from "@/lib/variants";
 import { cn } from "@/lib/utils";
+import { OrbitStage } from "./OrbitStage";
+import { SwapText } from "./SwapText";
 import { Thumb } from "./Thumb";
 
 const two = (n: number) => String(n).padStart(2, "0");
-const TRANSITION_MS = 380;
-
-type Layer = { photo: VariantPhoto; id: number };
-
 /**
- * Fotografia principal. A imagem nova só entra depois de carregada, por cima da anterior, que sai
- * com um ligeiro desfoque. Trocas rápidas: conta sempre o último pedido.
- */
-function Stage({
-  photo,
-  alt,
-  dir,
-  zoom,
-  eager,
-}: {
-  photo: VariantPhoto;
-  alt: string;
-  dir: 1 | -1;
-  zoom: boolean;
-  eager?: boolean | undefined;
-}) {
-  const [layers, setLayers] = useState<Layer[]>([{ photo, id: 0 }]);
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
-  const current = layers[layers.length - 1];
-
-  useEffect(() => {
-    if (current?.photo.src === photo.src) {
-      setLoading(false);
-      return;
-    }
-    let live = true;
-    const slow = setTimeout(() => live && setLoading(true), 150);
-    const done = (fn: () => void) => () => {
-      if (!live) return;
-      clearTimeout(slow);
-      setLoading(false);
-      fn();
-    };
-    const img = new Image();
-    img.onload = done(() => {
-      setFailed(null);
-      setLayers((l) => [...l.slice(-1), { photo, id: (l[l.length - 1]?.id ?? 0) + 1 }]);
-    });
-    // Nunca deixa ficar a fotografia de outra cor no lugar da que falhou.
-    img.onerror = done(() => {
-      setFailed(photo.src);
-      setLayers([]);
-    });
-    img.src = photo.src;
-    return () => {
-      live = false;
-      clearTimeout(slow);
-    };
-  }, [photo, current?.photo.src]);
-
-  useEffect(() => {
-    if (layers.length < 2) return;
-    const t = setTimeout(() => setLayers((l) => l.slice(-1)), TRANSITION_MS + 60);
-    return () => clearTimeout(t);
-  }, [layers]);
-
-  const drop = (src: string, id: number) => {
-    setFailed(src);
-    setLayers((l) => l.filter((y) => y.id !== id));
-  };
-
-  return (
-    <div
-      className="absolute inset-0"
-      aria-busy={loading || undefined}
-      style={{ "--stage-dir": dir } as React.CSSProperties}
-    >
-      {layers.map(({ photo: x, id }, i) => {
-        const top = i === layers.length - 1;
-        return (
-          <div
-            key={id}
-            aria-hidden={top ? undefined : true}
-            className={cn("absolute inset-0", !top ? "stage-out" : id > 0 && "stage-in")}
-          >
-            <img
-              src={x.src}
-              alt={top ? alt : ""}
-              draggable={false}
-              loading={eager ? "eager" : "lazy"}
-              fetchPriority={eager ? "high" : "auto"}
-              // O ref apanha a falha que aconteceu antes de a página ficar ativa, que o onError já não vê.
-              ref={(img) => {
-                if (img?.complete && !img.naturalWidth) drop(x.src, id);
-              }}
-              onError={() => drop(x.src, id)}
-              className={cn("h-full w-full select-none object-contain", x.cutout && "p-[6%]")}
-              style={{
-                ...(x.cutout ? { filter: "drop-shadow(0 18px 18px rgb(0 0 0 / 0.14))" } : {}),
-                ...(top && zoom
-                  ? { scale: "2.2", transformOrigin: "var(--zx, 50%) var(--zy, 50%)" }
-                  : {}),
-              }}
-            />
-          </div>
-        );
-      })}
-      {loading && (
-        <span aria-hidden className="stage-loading absolute inset-x-[30%] bottom-3 h-px" />
-      )}
-      {failed === photo.src && (
-        <p
-          role="status"
-          className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-muted-foreground"
-        >
-          Não foi possível carregar esta fotografia.
-        </p>
-      )}
-    </div>
-  );
-}
-
-/**
- * Galeria com setas, contador, miniaturas, teclado, deslizar com o dedo e ampliação.
+ * Galeria em arco, com setas, contador, miniaturas, teclado, deslizar com o dedo e ampliação.
  * globalKeys: as setas do teclado funcionam sem ser preciso focar a galeria (vista rápida).
  */
 export function ProductGallery({
@@ -136,6 +20,7 @@ export function ProductGallery({
   className,
   eager,
   globalKeys,
+  opens,
   note,
 }: {
   photos: VariantPhoto[];
@@ -146,26 +31,17 @@ export function ProductGallery({
   className?: string;
   eager?: boolean;
   globalKeys?: boolean;
+  /** Vista rápida: a fotografia abre a partir do cartão. */
+  opens?: boolean;
   note?: string | undefined;
 }) {
-  // Sentido do movimento: o da seta usada ou, ao saltar, o da posição na galeria.
-  const [seen, setSeen] = useState<{ index: number; dir: 1 | -1 }>({ index, dir: 1 });
-  const arrowDir = useRef<1 | -1 | null>(null);
-  const dir = seen.index === index ? seen.dir : (arrowDir.current ?? (index > seen.index ? 1 : -1));
-  useEffect(() => {
-    setSeen((x) => (x.index === index ? x : { index, dir }));
-    arrowDir.current = null;
-    setZoom(false);
-  }, [index, dir]);
   const [zoom, setZoom] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const thumbs = useRef<HTMLUListElement>(null);
-  const touch = useRef<{ x: number; y: number } | null>(null);
   const n = photos.length;
 
   const step = (d: 1 | -1) => {
     if (n < 2) return;
-    arrowDir.current = d;
     onIndex((index + d + n) % n);
   };
   const stepRef = useRef(step);
@@ -187,15 +63,7 @@ export function ProductGallery({
     return () => document.removeEventListener("keydown", onKey);
   }, [globalKeys]);
 
-  // Prepara só as fotografias vizinhas.
-  const next = photos[(index + 1) % Math.max(1, n)]?.src;
-  const previous = photos[(index - 1 + n) % Math.max(1, n)]?.src;
-  useEffect(() => {
-    const t = setTimeout(() => {
-      for (const src of new Set([next, previous])) if (src) new Image().src = src;
-    }, 300);
-    return () => clearTimeout(t);
-  }, [next, previous]);
+  useEffect(() => setZoom(false), [index]);
 
   // A miniatura ativa fica visível sem mexer no deslocamento da página.
   useEffect(() => {
@@ -212,16 +80,6 @@ export function ProductGallery({
     e.currentTarget.style.setProperty("--zx", `${((e.clientX - r.left) / r.width) * 100}%`);
     e.currentTarget.style.setProperty("--zy", `${((e.clientY - r.top) / r.height) * 100}%`);
   };
-  const onTouchEnd = (e: TouchEvent) => {
-    const from = touch.current;
-    touch.current = null;
-    const to = e.changedTouches[0];
-    if (!from || !to || zoom) return;
-    const dx = to.clientX - from.x;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(to.clientY - from.y) * 1.3)
-      step(dx < 0 ? 1 : -1);
-  };
-
   const photo = photos[index];
   if (!photo)
     return (
@@ -255,24 +113,39 @@ export function ProductGallery({
         onPointerMove={aim}
         onPointerDown={aim}
         onPointerLeave={(e) => e.pointerType === "mouse" && setZoom(false)}
-        onTouchStart={(e) => {
-          const t = e.touches[0];
-          touch.current = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY } : null;
-        }}
-        onTouchEnd={onTouchEnd}
         className={cn(
-          "relative overflow-hidden",
+          "relative",
+          // Na vista rápida o arco pode passar das margens do palco; ampliada, a fotografia não.
+          zoom || !opens ? "overflow-hidden" : "",
           zoom ? "touch-none" : "touch-pan-y",
           stageClassName,
         )}
       >
-        <Stage photo={photo} alt={label} dir={dir} zoom={zoom} eager={eager} />
+        <OrbitStage
+          photos={photos}
+          index={index}
+          onIndex={onIndex}
+          label={label}
+          zoom={zoom}
+          eager={eager}
+          opens={opens}
+        />
+        {photo.color && !zoom && (
+          <p
+            className={cn(
+              "pointer-events-none absolute left-4 top-4 z-30 max-w-[34%] text-[clamp(1.375rem,3vw,2.75rem)] font-semibold leading-[0.95] tracking-[-0.03em]",
+              opens ? "md:left-0 md:top-10" : "md:left-6 md:top-6",
+            )}
+          >
+            <SwapText text={photo.color} />
+          </p>
+        )}
         <button
           type="button"
           aria-pressed={zoom}
           aria-label={zoom ? "Reduzir a fotografia" : "Ampliar a fotografia"}
           onClick={() => setZoom((z) => !z)}
-          className="absolute bottom-3 right-3 grid size-11 place-items-center rounded-full bg-card/85 text-foreground transition-colors duration-200 hover:bg-foreground hover:text-background"
+          className="absolute bottom-3 right-3 z-30 grid size-11 place-items-center rounded-full bg-card/85 text-foreground transition-colors duration-200 hover:bg-foreground hover:text-background"
         >
           {zoom ? <ZoomOut className="size-4" /> : <ZoomIn className="size-4" />}
         </button>
