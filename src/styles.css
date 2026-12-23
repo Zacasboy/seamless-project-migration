@@ -472,6 +472,75 @@
   display: none;
 }
 
+/* Galeria do produto: a fotografia nova entra por cima da anterior, que sai desfocada.
+ * --stage-dir (1 ou -1) dá o sentido do movimento. */
+.stage-in {
+  animation: stage-in 380ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+.stage-out {
+  animation: stage-out 300ms ease-out both;
+}
+@keyframes stage-in {
+  from {
+    opacity: 0;
+    filter: blur(12px);
+    transform: translateX(calc(var(--stage-dir, 1) * 4%)) scale(0.985);
+  }
+}
+@keyframes stage-out {
+  to {
+    opacity: 0;
+    filter: blur(12px);
+    transform: translateX(calc(var(--stage-dir, 1) * -4%)) scale(0.985);
+  }
+}
+.stage-loading {
+  background: linear-gradient(90deg, transparent, var(--foreground), transparent) 0 0 / 50% 100%
+    no-repeat;
+  animation: stage-loading 900ms ease-in-out infinite alternate;
+}
+@keyframes stage-loading {
+  to {
+    background-position: 100% 0;
+  }
+}
+/* Opção sem stock ou que não existe: esbatida e riscada na diagonal (não só pela cor). */
+.option-off {
+  cursor: not-allowed;
+  color: var(--muted-foreground);
+  background-image: linear-gradient(
+    to top right,
+    transparent calc(50% - 0.5px),
+    var(--input) calc(50% - 0.5px) calc(50% + 0.5px),
+    transparent calc(50% + 0.5px)
+  );
+}
+.option-off:hover {
+  border-color: var(--border);
+}
+.option-off > * {
+  opacity: 0.45;
+}
+/* Vista rápida: abre a subir ligeiramente e fecha mais depressa. */
+.quick-view[data-state="open"] {
+  animation: quick-view-in 380ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+.quick-view[data-state="closed"] {
+  animation: quick-view-out 220ms ease-in both;
+}
+@keyframes quick-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+@keyframes quick-view-out {
+  to {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 /* ==========================================================================
  * Painel — sistema de design "vidro" (Glassmorphism + Spatial UI)
  *

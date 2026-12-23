@@ -307,6 +307,8 @@ export type SupplierVariantRef = {
   color: string | null;
   stock: number | null;
   available: boolean;
+  /** Fotografia da variante no fornecedor (uma por cor). */
+  image?: string;
 };
 
 export type ProductSupplierLinkRow = {
