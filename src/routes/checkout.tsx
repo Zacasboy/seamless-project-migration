@@ -8,7 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { euro, useCart } from "@/lib/cart";
+import { HOME_COUNTRY, countryName, countryOf } from "@/lib/countries";
 import { SHIPPING_COST } from "@/lib/shipping";
+import { useDeliveryCountries } from "@/lib/delivery-countries";
 import { orderInputSchema, placeOrder } from "@/lib/orders.functions";
 import { paymentInfo, payOrder } from "@/lib/payments.functions";
 import { seo } from "@/lib/site";
@@ -35,7 +37,7 @@ const FIELDS = [
   { key: "phone", label: "Telefone", auto: "tel", type: "tel" },
   { key: "nif", label: "NIF (opcional, para fatura)", auto: "off", inputMode: "numeric" },
   { key: "address", label: "Morada", auto: "street-address", span: true },
-  { key: "postal_code", label: "Código postal", auto: "postal-code", placeholder: "0000-000" },
+  { key: "postal_code", label: "Código postal", auto: "postal-code" },
   { key: "city", label: "Localidade", auto: "address-level2" },
 ] as const;
 
@@ -44,6 +46,10 @@ function Checkout() {
   const nav = useNavigate();
   const [session, setSession] = useState<"loading" | "in" | "out">("loading");
   const [form, setForm] = useState<Record<string, string>>({});
+  const [country, setCountry] = useState(HOME_COUNTRY);
+  const countries = useDeliveryCountries();
+  const shippingCost = countries.find((c) => c.code === country)?.cost ?? SHIPPING_COST;
+  const abroad = country !== HOME_COUNTRY;
   const [notes, setNotes] = useState("");
   const [accept, setAccept] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
@@ -79,7 +85,16 @@ function Checkout() {
         size: i.size,
         color: i.color,
       })),
-      shipping: { name: "", phone: "", address: "", postal_code: "", city: "", nif: "", ...form },
+      shipping: {
+        name: "",
+        phone: "",
+        address: "",
+        postal_code: "",
+        city: "",
+        ...form,
+        nif: abroad ? "" : (form["nif"] ?? ""),
+        country,
+      },
       notes,
       acceptTerms: accept,
     };
@@ -170,7 +185,29 @@ function Checkout() {
 
           <fieldset className="grid gap-4 sm:grid-cols-2">
             <legend className="mb-2 font-display text-2xl">Entrega</legend>
-            {FIELDS.map((f) => (
+            {countries.length > 1 && (
+              <div className="sm:col-span-2">
+                <Label htmlFor="c-country">País</Label>
+                <select
+                  id="c-country"
+                  autoComplete="country"
+                  value={country}
+                  onChange={(e) => {
+                    const next = countries.find((c) => c.code === e.target.value);
+                    if (next) setCountry(next.code);
+                    setErrors({});
+                  }}
+                  className="mt-1 h-10 w-full border bg-card px-3"
+                >
+                  {countries.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {countryName(c.code)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {FIELDS.filter((f) => f.key !== "nif" || !abroad).map((f) => (
               <div key={f.key} className={"span" in f && f.span ? "sm:col-span-2" : ""}>
                 <Label htmlFor={`c-${f.key}`}>{f.label}</Label>
                 <Input
@@ -178,7 +215,13 @@ function Checkout() {
                   type={"type" in f ? f.type : "text"}
                   autoComplete={f.auto}
                   inputMode={"inputMode" in f ? f.inputMode : undefined}
-                  placeholder={"placeholder" in f ? f.placeholder : undefined}
+                  placeholder={
+                    f.key === "postal_code"
+                      ? countryOf(country).example
+                      : f.key === "phone" && abroad
+                        ? "Com indicativo do país"
+                        : undefined
+                  }
                   value={form[f.key] ?? ""}
                   onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
                   aria-invalid={!!errors[f.key]}
@@ -261,11 +304,11 @@ function Checkout() {
           </ul>
           <p className="flex justify-between border-t py-2 text-sm">
             <span>Portes de envio</span>
-            <span className="num">{euro(SHIPPING_COST)}</span>
+            <span className="num">{euro(shippingCost)}</span>
           </p>
           <p className="mt-2 flex justify-between border-t pt-4">
             <span>Total estimado</span>
-            <span className="num font-display text-2xl">{euro(cart.total + SHIPPING_COST)}</span>
+            <span className="num font-display text-2xl">{euro(cart.total + shippingCost)}</span>
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
             IVA incluído. O total final é calculado com os preços em vigor no momento da encomenda.

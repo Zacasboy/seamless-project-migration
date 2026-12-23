@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { foreignCountry } from "@/lib/countries";
 import { shippingOf } from "@/lib/orders";
 import { shippedEmail, type OrderUpdate } from "@/lib/tracking";
 import type { Email } from "@/server/email";
@@ -67,7 +68,11 @@ export async function updateOrder(
         tracking_number: input.tracking_number,
         tracking_url: input.tracking_url,
         name: sh.name ?? "",
-        address: [sh.address, [sh.postal_code, sh.city].filter(Boolean).join(" ")]
+        address: [
+          sh.address,
+          [sh.postal_code, sh.city].filter(Boolean).join(" "),
+          foreignCountry(sh.country),
+        ]
           .filter(Boolean)
           .join(", "),
         items: order.order_items ?? [],

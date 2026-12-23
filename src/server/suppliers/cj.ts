@@ -214,7 +214,7 @@ export const cjAdapter: SupplierAdapter = {
     if (!p?.pid) throw new SupplierError("Produto não encontrado na CJ", "cj", 404);
     return mapCjProduct(p);
   },
-  async fetchShipping(pid, vid) {
+  async fetchShipping(pid, vid, country = "PT") {
     // A consulta de portes pede uma variante; sem ela, usa a primeira do produto.
     let variant = vid;
     if (!variant) {
@@ -224,7 +224,7 @@ export const cjAdapter: SupplierAdapter = {
     if (!variant) return null;
     const options = await cj<CjFreight[]>("/logistic/freightCalculate", {
       startCountryCode: "CN",
-      endCountryCode: "PT",
+      endCountryCode: country,
       products: [{ quantity: 1, vid: variant }],
     });
     return mapCjFreight(options);

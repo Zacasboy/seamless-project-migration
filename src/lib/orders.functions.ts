@@ -1,27 +1,38 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { COUNTRY_CODES, HOME_COUNTRY, postalCodeError } from "@/lib/countries";
+import { EU_MAX_GOODS } from "@/lib/shipping";
 
 // Validação partilhada pelo formulário (browser) e pelo servidor.
-export const shippingSchema = z.object({
-  name: z.string().trim().min(2, "Indique o nome completo.").max(120, "Nome demasiado longo."),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^\+?[0-9 ]{9,16}$/, "Indique um telefone com 9 dígitos, ou com indicativo."),
-  address: z.string().trim().min(5, "Indique a morada de entrega.").max(200),
-  postal_code: z
-    .string()
-    .trim()
-    .regex(/^\d{4}-\d{3}$/, "Use o formato 0000-000."),
-  city: z.string().trim().min(2, "Indique a localidade.").max(80),
-  nif: z
-    .string()
-    .trim()
-    .regex(/^(\d{9})?$/, "O NIF tem 9 dígitos.")
-    .optional()
-    .default(""),
-});
+export const shippingSchema = z
+  .object({
+    country: z.enum(COUNTRY_CODES, { error: "Escolha o país de entrega." }).default(HOME_COUNTRY),
+    name: z.string().trim().min(2, "Indique o nome completo.").max(120, "Nome demasiado longo."),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9 ]{9,16}$/, "Indique um telefone com 9 dígitos, ou com indicativo."),
+    address: z.string().trim().min(5, "Indique a morada de entrega.").max(200),
+    postal_code: z.string().trim().max(12, "Código postal demasiado longo."),
+    city: z.string().trim().min(2, "Indique a localidade.").max(80),
+    nif: z
+      .string()
+      .trim()
+      .regex(/^(\d{9})?$/, "O NIF tem 9 dígitos.")
+      .optional()
+      .default(""),
+  })
+  .superRefine((s, ctx) => {
+    const postal = postalCodeError(s.country, s.postal_code);
+    if (postal) ctx.addIssue({ code: "custom", path: ["postal_code"], message: postal });
+    if (s.country !== HOME_COUNTRY && !s.phone.startsWith("+"))
+      ctx.addIssue({
+        code: "custom",
+        path: ["phone"],
+        message: "Indique o telefone com indicativo do país, por exemplo +34.",
+      });
+  });
 
 export const orderInputSchema = z.object({
   items: z
@@ -49,6 +60,8 @@ const MESSAGES: Record<string, string> = {
   product_unavailable: "Um dos artigos deixou de estar disponível. Reveja o carrinho.",
   invalid_quantity: "Quantidade inválida. Cada artigo aceita de 1 a 10 unidades.",
   invalid_shipping: "Os dados de entrega não são válidos. Reveja o formulário.",
+  country_unavailable: "Ainda não entregamos neste país.",
+  over_country_limit: `Fora de Portugal, cada encomenda pode ter até ${EU_MAX_GOODS} € em artigos.`,
   invalid_items: "O carrinho está vazio ou tem demasiados artigos.",
   not_authenticated: "A sua sessão terminou. Entre novamente para concluir.",
 };
@@ -60,12 +73,17 @@ export const placeOrder = createServerFn({ method: "POST" })
     // Nenhuma encomenda é registada sem confirmar, no fornecedor e neste momento, que cada artigo
     // existe na cor e no tamanho escolhidos e que há unidades. Sem resposta, não se aceita.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { verifyLines, orderBlockMessage } = await import("@/server/supplier-sync");
+    const { verifyLines, orderBlockMessage, undeliverableMessage } =
+      await import("@/server/supplier-sync");
+    const { country } = data.shipping;
     let blocked: string | null;
     try {
       blocked = orderBlockMessage(
         await verifyLines(supabaseAdmin, data.items, { requirePublished: true }),
       );
+      // O stock confirma-se para Portugal: para outro país falta saber se o fornecedor lá entrega.
+      if (!blocked && country !== HOME_COUNTRY)
+        blocked = await undeliverableMessage(supabaseAdmin, data.items, country);
     } catch (e) {
       console.error("[placeOrder] verificar stock", (e as Error).message);
       blocked =

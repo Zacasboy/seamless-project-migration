@@ -59,10 +59,14 @@ export interface SupplierAdapter {
   fetchProduct(externalId: string): Promise<SupplierProduct>;
   fetchStock(externalIds: string[]): Promise<StockResult[]>;
   /**
-   * Custo de envio para Portugal de 1 unidade (opção mais barata). null = o fornecedor não
-   * indica ou não envia para Portugal. Só alguns fornecedores têm esta consulta.
+   * Custo de envio de 1 unidade para o país (Portugal, se não for dito), a opção mais barata.
+   * null = o fornecedor não indica ou não envia para lá. Só alguns fornecedores têm esta consulta.
    */
-  fetchShipping?(externalId: string, variantId: string | null): Promise<SupplierShipping | null>;
+  fetchShipping?(
+    externalId: string,
+    variantId: string | null,
+    country?: string,
+  ): Promise<SupplierShipping | null>;
   /** Pedido leve para confirmar que as credenciais funcionam (pode devolver um detalhe, ex.: a loja). */
   ping(): Promise<void | string | undefined>;
 }
