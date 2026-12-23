@@ -1,5 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { googleEnabledQuery } from "@/lib/auth-providers";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,6 +63,7 @@ function AuthPage() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
+  const googleOn = useQuery(googleEnabledQuery).data === true;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -251,7 +254,7 @@ function AuthPage() {
             {busy ? "A processar…" : mode === "reset" ? "Enviar ligação" : titles[mode]}
           </Button>
         </form>
-        {(mode === "in" || mode === "up") && (
+        {googleOn && (mode === "in" || mode === "up") && (
           <Button variant="outline" className="mt-3 w-full" onClick={google} disabled={busy}>
             Continuar com Google
           </Button>
