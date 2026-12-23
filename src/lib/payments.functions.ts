@@ -86,6 +86,10 @@ export const orderPayment = createServerFn({ method: "POST" })
         const session = await stripe().checkout.sessions.retrieve(order.stripe_session_id);
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         status = (await applySession(supabaseAdmin, session)) ?? status;
+        if (status === "paid") {
+          const { confirmPurchase } = await import("@/server/order-emails");
+          await confirmPurchase(supabaseAdmin, order.id);
+        }
       } catch (e) {
         console.error("[orderPayment]", (e as Error).message);
       }

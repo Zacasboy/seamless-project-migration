@@ -1,10 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireAdmin } from "@/lib/admin-guard";
-import { SITE } from "@/lib/site";
 import { orderUpdateSchema } from "@/lib/tracking";
 
-/** Painel: guarda estado, notas e seguimento e envia o email de envio ao cliente. */
+/** Painel: guarda estado, notas e seguimento e envia ao cliente o email de processamento ou de envio. */
 export const saveOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => {
@@ -15,11 +14,6 @@ export const saveOrder = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
     const { updateOrder } = await import("@/server/order-shipping");
-    const { emailConfigured, sendEmail } = await import("@/server/email");
-    const { getRequestUrl } = await import("@tanstack/react-start/server");
-    return updateOrder(context.supabase, data, {
-      configured: emailConfigured(),
-      siteUrl: SITE.url || getRequestUrl().origin,
-      send: sendEmail,
-    });
+    const { shopMailer } = await import("@/server/order-emails");
+    return updateOrder(context.supabase, data, shopMailer());
   });

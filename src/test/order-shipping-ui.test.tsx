@@ -50,6 +50,8 @@ beforeEach(() => {
     tracking_url: null,
     shipped_at: null,
     shipped_email_at: null,
+    processing_email_at: null,
+    paid_email_at: null,
     order_items: [],
   };
 });
@@ -66,7 +68,7 @@ it("ao marcar como enviada pede o seguimento e envia o email por omissão", asyn
   expect(screen.queryByLabelText("Número de seguimento")).toBeNull();
 
   fireEvent.change(screen.getByLabelText("Estado"), { target: { value: "shipped" } });
-  fireEvent.change(screen.getByLabelText("Transportadora"), { target: { value: "CTT" } });
+  fireEvent.change(screen.getByLabelText(/Transportadora/), { target: { value: "CTT" } });
   fireEvent.change(screen.getByLabelText("Número de seguimento"), {
     target: { value: "RR123456789PT" },
   });

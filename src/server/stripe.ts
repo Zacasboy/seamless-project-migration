@@ -238,6 +238,7 @@ export async function startPayment(
 export async function handleWebhook(
   request: Request,
   getAdmin: () => Promise<Admin>,
+  onPaid?: (admin: Admin, orderId: string) => Promise<void>,
 ): Promise<number> {
   const secret = process.env["STRIPE_WEBHOOK_SECRET"]?.trim();
   if (!secret || !stripeConfig().enabled) return 503;
@@ -256,11 +257,15 @@ export async function handleWebhook(
       case "checkout.session.async_payment_succeeded":
       case "checkout.session.async_payment_failed": {
         const session = await stripe().checkout.sessions.retrieve(event.data.object.id);
-        await applySession(
-          await getAdmin(),
+        const admin = await getAdmin();
+        const status = await applySession(
+          admin,
           session,
           event.type === "checkout.session.async_payment_failed",
         );
+        const orderId = session.metadata?.["order_id"];
+        // O pagamento já está gravado: se o email falhar, o 500 faz a Stripe repetir o aviso.
+        if (status === "paid" && orderId) await onPaid?.(admin, orderId);
         break;
       }
       case "charge.refunded":

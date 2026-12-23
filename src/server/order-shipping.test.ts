@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { orderUpdateSchema } from "@/lib/tracking";
 import { smtpOptions } from "./email";
+import { confirmPurchase } from "./order-emails";
 import { updateOrder } from "./order-shipping";
 
 type Row = Record<string, unknown>;
@@ -44,7 +45,13 @@ const newOrder = (): Row => ({
   shipping: { name: "Maria Silva", address: "Rua A 1", postal_code: "1000-001", city: "Lisboa" },
   shipped_at: null,
   shipped_email_at: null,
-  order_items: [{ title: "Camisa", quantity: 1, size: "M", color: null }],
+  processing_email_at: null,
+  paid_email_at: null,
+  payment_status: "paid",
+  created_at: "2026-12-23T10:00:00Z",
+  total: 52.89,
+  shipping_cost: 2.99,
+  order_items: [{ title: "Camisa", quantity: 1, unit_price: 49.9, size: "M", color: null }],
 });
 const input = (over: Row = {}) =>
   orderUpdateSchema.parse({
@@ -113,6 +120,58 @@ describe("Guardar o envio de uma encomenda", () => {
     expect(await updateOrder(fakeDb(newOrder(), null), input(), mailer())).toEqual({
       email: "no_address",
     });
+  });
+});
+
+describe("Email de processamento", () => {
+  it("sai ao confirmar, com o número da encomenda, e só uma vez por omissão", async () => {
+    const order = newOrder();
+    const m = mailer();
+    const confirm = input({ status: "confirmed", carrier: "", tracking_number: "" });
+    expect(await updateOrder(fakeDb(order), confirm, m)).toEqual({ email: "sent" });
+    expect(m.send).toHaveBeenCalledWith(
+      expect.objectContaining({ subject: "A sua encomenda 0B7C1C52 está em processamento" }),
+    );
+    expect(order["processing_email_at"]).toBeTruthy();
+    expect(order["shipped_email_at"]).toBeNull();
+  });
+
+  it("se não saiu, as condições da compra vão no email de envio", async () => {
+    const withoutFirst = mailer();
+    await updateOrder(fakeDb(newOrder()), input(), withoutFirst);
+    const after = mailer();
+    const order = { ...newOrder(), processing_email_at: "2026-12-23T11:00:00Z" };
+    await updateOrder(fakeDb(order), input(), after);
+    const text = (m: typeof after) =>
+      (m.send.mock.calls[0] as unknown as [{ text: string }])[0].text;
+    expect(text(withoutFirst)).toContain("Desistência");
+    expect(text(after)).not.toContain("Desistência");
+  });
+});
+
+describe("Email de confirmação da compra", () => {
+  it("sai uma só vez, mesmo com avisos repetidos ou simultâneos", async () => {
+    const db = fakeDb(newOrder());
+    const m = mailer();
+    const both = await Promise.all([confirmPurchase(db, ID, m), confirmPurchase(db, ID, m)]);
+    expect(both.sort()).toEqual(["sent", "skipped"]);
+    expect(await confirmPurchase(db, ID, m)).toBe("skipped");
+    expect(m.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("não sai sem pagamento nem numa encomenda cancelada", async () => {
+    const m = mailer();
+    for (const over of [{ payment_status: "processing" }, { status: "cancelled" }])
+      expect(await confirmPurchase(fakeDb({ ...newOrder(), ...over }), ID, m)).toBe("skipped");
+    expect(m.send).not.toHaveBeenCalled();
+  });
+
+  it("depois de falhar pode ser repetido", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const db = fakeDb(newOrder());
+    const bad = mailer(vi.fn(async () => Promise.reject(new Error("recusado"))));
+    expect(await confirmPurchase(db, ID, bad)).toBe("failed");
+    expect(await confirmPurchase(db, ID, mailer())).toBe("sent");
   });
 });
 
