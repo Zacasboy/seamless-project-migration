@@ -1,19 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { StoreLayout } from "@/components/StoreLayout";
 import { ProductCard } from "@/components/ProductCard";
-import { listProducts, type Product } from "@/lib/products.functions";
+import { productsQuery, type Product } from "@/lib/products.functions";
 import { ProductImage } from "@/components/ProductImage";
 import { seo } from "@/lib/site";
 import { euro } from "@/lib/cart";
 import { useStoreTheme } from "@/lib/theme";
 import { storePhotos } from "@/lib/photos";
 import { ArrowRight } from "lucide-react";
-
-export const productsQuery = queryOptions({
-  queryKey: ["products"],
-  queryFn: () => listProducts(),
-});
 
 export const Route = createFileRoute("/")({
   head: () =>

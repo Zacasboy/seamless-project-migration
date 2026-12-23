@@ -156,14 +156,19 @@ export async function applyOperation(
   if (o.op === "update") {
     const touched = Object.keys(values);
     if (!touched.length) throw new Error("Nada para alterar.");
+    let now: Row | null = prev;
     if (Object.keys(cols).length) {
-      const { error } = await db.from(o.entity).update(cols).eq(key, o.id);
+      // A própria escrita devolve o registo já alterado: evita voltar a lê-lo.
+      const { data, error } = await db.from(o.entity).update(cols).eq(key, o.id).select("*").maybeSingle();
       if (error) throw new Error(error.message);
+      now = data as Row | null;
     }
-    if (o.entity === "collections" && product_ids) await setCollectionItems(db, o.id, product_ids);
+    if (o.entity === "collections") {
+      if (product_ids) await setCollectionItems(db, o.id, product_ids);
+      now = await snapshot(db, o.entity, o.id);
+    }
     const before: Row = {};
     const after: Row = {};
-    const now = await snapshot(db, o.entity, o.id);
     for (const k of touched) {
       before[k] = prev[k] ?? null;
       after[k] = now?.[k] ?? null;

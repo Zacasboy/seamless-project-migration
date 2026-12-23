@@ -271,6 +271,12 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
                   <span className="num">{euro(Number(i.unit_price) * i.quantity)}</span>
                 </li>
               ))}
+              {Number(order.shipping_cost) > 0 && (
+                <li className="flex justify-between py-2">
+                  <span>Portes de envio</span>
+                  <span className="num">{euro(Number(order.shipping_cost))}</span>
+                </li>
+              )}
               <li className="flex justify-between py-2 font-semibold">
                 <span>Total</span>
                 <span className="num">{euro(Number(order.total))}</span>

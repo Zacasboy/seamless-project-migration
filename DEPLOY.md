@@ -87,6 +87,11 @@ Sem `STRIPE_SECRET_KEY` a loja funciona como antes: regista a encomenda e o paga
 4. Na Vercel (Production, Sensitive): `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`. Fazer novo deploy.
 5. Ativar MB WAY e Multibanco em Stripe › Settings › Payment methods.
 6. `STRIPE_TAX=on` só depois de definir a sede e o registo de IVA em Stripe › Tax. Sem a sede, a Stripe recusa o pagamento.
+7. A Stripe Tax não calcula a Madeira nem os Açores. Criar duas taxas com IVA incluído em Stripe › Tax rates (22% e 16%)
+   e guardar os IDs `txr_...` em `STRIPE_TAX_RATE_MADEIRA` e `STRIPE_TAX_RATE_ACORES`. Os IDs de teste e os reais são diferentes.
+   Sem estas variáveis, essas encomendas usam o cálculo automático.
+
+Portes: aplicar `20261223210000_order_shipping_cost.sql` **antes** de publicar o código que os mostra.
 
 Enquanto a proteção da Vercel cobrir o domínio, o webhook da Stripe fica bloqueado (401). Nessa fase o estado
 é atualizado quando o cliente regressa à loja; o Multibanco só é confirmado com o webhook a funcionar.
@@ -99,7 +104,7 @@ Em **Painel › Encomendas**, ao passar uma encomenda a «Enviada» indicam-se a
 seguimento. O cliente recebe um email e vê o seguimento em **A minha conta**. Sem `SMTP_PASSWORD` tudo é guardado
 na mesma, mas o email não sai e o painel avisa.
 
-1. Aplicar a migration `20261223210000_order_tracking.sql` **antes** de publicar este código.
+1. Aplicar a migration `20261223220000_order_tracking.sql` **antes** de publicar este código.
 2. Na conta Google `contacto.pallessiani@gmail.com`, ativar a verificação em dois passos e criar uma
    palavra-passe de aplicação em https://myaccount.google.com/apppasswords.
 3. Na Vercel (Production, Sensitive): `SMTP_PASSWORD` com essa palavra-passe. Fazer novo deploy.

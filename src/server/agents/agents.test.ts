@@ -46,8 +46,10 @@ function fakeDb(tables: Tables) {
         return { data: list[0] ? rows.find((r) => r[keyOf(t)] === (list[0]![keyOf(t)] ?? rows.at(-1)![keyOf(t)])) : null, error: null };
       }
       if (op.kind === "update") {
-        rows.filter(match).forEach((r) => Object.assign(r, op.payload));
-        return { data: null, error: null };
+        const hit = rows.filter(match);
+        hit.forEach((r) => Object.assign(r, op.payload));
+        const copy = hit.map((r) => ({ ...r }));
+        return { data: one ? (copy[0] ?? null) : copy, error: null };
       }
       if (op.kind === "delete") {
         tables[t] = rows = rows.filter((r) => !match(r));

@@ -1,3 +1,4 @@
+import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -42,6 +43,16 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
   return data as unknown as Product[];
+});
+
+/** Durante este tempo, as páginas da loja reutilizam os dados já lidos em vez de os pedirem de novo. */
+export const STORE_STALE_MS = 60_000;
+
+/** Catálogo publicado: uma só consulta, partilhada pelo menu e por todas as páginas da loja. */
+export const productsQuery = queryOptions({
+  queryKey: ["products"],
+  queryFn: () => listProducts(),
+  staleTime: STORE_STALE_MS,
 });
 
 export const getProduct = createServerFn({ method: "GET" })

@@ -6,7 +6,7 @@ import { euro } from "@/lib/cart";
 import { outfitsQuery, approvedOutfitPhoto } from "@/lib/outfits.functions";
 import { boardPieces } from "@/lib/outfits";
 import { seo } from "@/lib/site";
-import { productsQuery } from "./index";
+import { productsQuery } from "@/lib/products.functions";
 
 export const Route = createFileRoute("/conjuntos")({
   head: () =>

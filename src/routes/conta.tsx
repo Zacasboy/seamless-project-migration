@@ -65,7 +65,7 @@ function Account() {
         supabase
           .from("orders")
           .select(
-            "id,status,payment_status,total,created_at,carrier,tracking_number,tracking_url,order_items(title,quantity,size)",
+            "id,status,payment_status,total,shipping_cost,created_at,carrier,tracking_number,tracking_url,order_items(title,quantity,size)",
           )
           .eq("user_id", u.user.id)
           .order("created_at", { ascending: false })
@@ -153,6 +153,11 @@ function Account() {
                         </StatusPill>
                       ))}
                       <p className="num mt-1 font-display text-xl">{euro(Number(o.total))}</p>
+                      {Number(o.shipping_cost) > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          Inclui {euro(Number(o.shipping_cost))} de portes
+                        </p>
+                      )}
                       {online && canPay(o) && (
                         <Link
                           to="/obrigado"

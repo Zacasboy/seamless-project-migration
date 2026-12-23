@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import Stripe from "stripe";
+import { SHIPPING_COST } from "@/lib/shipping";
 import {
   applySession,
   handleWebhook,
@@ -8,6 +10,7 @@ import {
   statusFromSession,
   stripe,
   stripeConfig,
+  toCents,
 } from "./stripe";
 
 const ORDER = "11111111-2222-3333-4444-555555555555";
@@ -42,6 +45,8 @@ function fakeAdmin(row: Row) {
 const row = (over: Row = {}): Row => ({
   id: ORDER,
   total: 59.9,
+  shipping: { postal_code: "1100-048" },
+  shipping_cost: 0,
   currency: "EUR",
   status: "pending",
   payment_status: "unpaid",
@@ -85,17 +90,55 @@ describe("configuração", () => {
 });
 
 describe("sessionParams", () => {
+  const opts = { origin: "https://x.pt" };
+
   it("usa cêntimos, preços com IVA incluído e nenhum método de pagamento fixo", () => {
-    const p = sessionParams(asOrder(row()), LINES, { origin: "https://x.pt", tax: false });
+    const p = sessionParams(asOrder(row()), LINES, opts);
     expect(p.line_items?.[0]).toMatchObject({
       quantity: 2,
       price_data: { currency: "eur", unit_amount: 2995, tax_behavior: "inclusive" },
     });
+    expect(p.line_items).toHaveLength(1);
     expect(p).not.toHaveProperty("payment_method_types");
     expect(p).not.toHaveProperty("automatic_tax");
-    expect(
-      sessionParams(asOrder(row()), LINES, { origin: "https://x.pt", tax: true }).automatic_tax,
-    ).toEqual({ enabled: true });
+  });
+
+  it("junta os portes e a soma das linhas é o total da encomenda", () => {
+    const order = asOrder(row({ total: 62.89, shipping_cost: SHIPPING_COST }));
+    const items = sessionParams(order, LINES, opts).line_items ?? [];
+    const sum = items.reduce((t, i) => t + (i.quantity ?? 0) * (i.price_data?.unit_amount ?? 0), 0);
+    expect(items[1]?.price_data?.product_data?.name).toBe("Portes de envio");
+    expect(sum).toBe(toCents(order.total));
+  });
+
+  it("usa a taxa das ilhas pelo código postal e a Stripe Tax no continente", () => {
+    vi.stubEnv("STRIPE_TAX", "on");
+    vi.stubEnv("STRIPE_TAX_RATE_MADEIRA", "txr_m");
+    vi.stubEnv("STRIPE_TAX_RATE_ACORES", "txr_a");
+    const at = (postal_code: string) =>
+      sessionParams(
+        asOrder(row({ shipping: { postal_code }, shipping_cost: SHIPPING_COST })),
+        LINES,
+        opts,
+      );
+    expect(at("1100-048").automatic_tax).toEqual({ enabled: true });
+    expect(at("1100-048").line_items?.some((l) => "tax_rates" in l)).toBe(false);
+    for (const [cp, rate] of [
+      ["9000-064", "txr_m"],
+      ["9400-162", "txr_m"],
+      ["9500-150", "txr_a"],
+      ["9980-024", "txr_a"],
+    ] as const) {
+      expect(at(cp)).not.toHaveProperty("automatic_tax");
+      expect(at(cp).line_items?.map((l) => l.tax_rates)).toEqual([[rate], [rate]]);
+    }
+    vi.stubEnv("STRIPE_TAX_RATE_ACORES", "");
+    expect(at("9500-150").automatic_tax).toEqual({ enabled: true });
+  });
+
+  it("os portes mostrados na loja são os que a base de dados cobra", () => {
+    const sql = readFileSync("supabase/migrations/20261223210000_order_shipping_cost.sql", "utf8");
+    expect(sql).toContain(`:= ${SHIPPING_COST};`);
   });
 });
 

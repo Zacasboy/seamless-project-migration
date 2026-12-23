@@ -5,7 +5,7 @@ const json = (o: unknown, status = 200) =>
 
 type Write = {
   op: string;
-  values?: Record<string, unknown> | undefined;
+  values?: Record<string, unknown> | Record<string, unknown>[] | undefined;
   filters: [string, ...unknown[]][];
 };
 
@@ -22,7 +22,7 @@ function fakeDb(existing: { id: string; external_account_id: string }[] = []) {
     c["then"] = (r: (v: unknown) => unknown) => Promise.resolve(result).then(r);
     return c;
   };
-  const write = (op: string, values?: Record<string, unknown>) => {
+  const write = (op: string, values?: Write["values"]) => {
     const w: Write = { op, values, filters: [] };
     writes.push(w);
     return chain({ error: null }, w);
@@ -30,7 +30,8 @@ function fakeDb(existing: { id: string; external_account_id: string }[] = []) {
   const db = {
     from: () => ({
       select: () => chain({ data: existing, error: null }),
-      insert: (v: Record<string, unknown>) => write("insert", v),
+      insert: (v: Record<string, unknown>[]) => write("insert", v),
+      upsert: (v: Record<string, unknown>[]) => write("upsert", v),
       update: (v: Record<string, unknown>) => write("update", v),
       delete: () => write("delete"),
     }),
@@ -112,7 +113,8 @@ describe("Meta Ads", () => {
     expect(auth.every((a) => a === "Bearer tok")).toBe(true);
     expect(writes).toHaveLength(1);
     expect(writes[0]!.op).toBe("insert");
-    expect(writes[0]!.values).toMatchObject({
+    expect(writes[0]!.values).toHaveLength(1);
+    expect((writes[0]!.values as Record<string, unknown>[])[0]).toMatchObject({
       name: "Natal",
       platform: "Meta",
       status: "Ativo",
@@ -137,8 +139,8 @@ describe("Meta Ads", () => {
       { id: "ra", external_account_id: "act_123" },
     ]);
     await syncMetaAds(db);
-    expect(writes.map((w) => w.op)).toEqual(["update", "update", "delete"]);
-    expect(writes[0]!.filters).toEqual([["eq", "id", "r1"]]);
+    expect(writes.map((w) => w.op)).toEqual(["upsert", "update", "delete"]);
+    expect(writes[0]!.values).toMatchObject([{ id: "r1", external_account_id: "c1" }]);
     expect(writes[1]!.filters).toEqual([["in", "external_account_id", ["c9"]]]);
     expect(writes[1]!.values).toMatchObject({ spend: 0, status: "Pausado" });
     expect(writes[2]!.filters).toEqual([["eq", "id", "ra"]]);

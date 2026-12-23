@@ -6,12 +6,11 @@ import { toast } from "sonner";
 import { StoreLayout } from "@/components/StoreLayout";
 import { ProductCard } from "@/components/ProductCard";
 import { Button } from "@/components/ui/button";
-import { getProduct } from "@/lib/products.functions";
+import { getProduct, productsQuery, STORE_STALE_MS } from "@/lib/products.functions";
 import { ProductImage } from "@/components/ProductImage";
 import { productImage } from "@/lib/images";
 import { euro, useCart } from "@/lib/cart";
 import { seo } from "@/lib/site";
-import { productsQuery } from "./index";
 import { trackView } from "@/lib/track";
 import { prefersReducedMotion, storePhotos } from "@/lib/photos";
 import { OutfitBoard } from "@/components/OutfitBoard";
@@ -20,7 +19,11 @@ import { boardPieces } from "@/lib/outfits";
 import { SizeGuide } from "@/components/SizeGuide";
 
 const productQuery = (slug: string) =>
-  queryOptions({ queryKey: ["product", slug], queryFn: () => getProduct({ data: { slug } }) });
+  queryOptions({
+    queryKey: ["product", slug],
+    queryFn: () => getProduct({ data: { slug } }),
+    staleTime: STORE_STALE_MS,
+  });
 
 const STOCK_LABEL: Record<string, string> = {
   in_stock: "Em stock",
@@ -30,13 +33,19 @@ const STOCK_LABEL: Record<string, string> = {
 
 export const Route = createFileRoute("/produto/$slug")({
   loader: async ({ context, params }) => {
-    const p = await context.queryClient.ensureQueryData(productQuery(params.slug));
-    if (!p) throw notFound();
-    await Promise.all([
-      context.queryClient.ensureQueryData(productsQuery),
+    const qc = context.queryClient;
+    // Vindo de outra página da loja, o artigo já está no catálogo em memória (mesmas colunas).
+    const list = qc.getQueryState(productsQuery.queryKey);
+    const known = list?.data?.find((x) => x.slug === params.slug);
+    if (known && !qc.getQueryData(productQuery(params.slug).queryKey))
+      qc.setQueryData(productQuery(params.slug).queryKey, known, { updatedAt: list!.dataUpdatedAt });
+    const [p] = await Promise.all([
+      qc.ensureQueryData(productQuery(params.slug)),
+      qc.ensureQueryData(productsQuery),
       // Conjuntos são um extra: se falharem, a página do produto abre na mesma.
-      context.queryClient.ensureQueryData(outfitsQuery),
+      qc.ensureQueryData(outfitsQuery),
     ]);
+    if (!p) throw notFound();
     return {
       title: p.meta_title || p.title,
       description: (p.meta_description || p.description || p.title).slice(0, 160),

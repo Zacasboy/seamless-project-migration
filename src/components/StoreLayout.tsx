@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 import { CATEGORIES } from "@/lib/taxonomy";
 import { useQuery } from "@tanstack/react-query";
-import { listProducts } from "@/lib/products.functions";
+import { productsQuery } from "@/lib/products.functions";
 
 // Menu da loja: categorias (com subcategorias) por esta ordem; "Coordenados" fica em Ver tudo.
 const ALL_SHOP = CATEGORIES.filter((c) => c.name !== "Coordenados").map((c) => ({
@@ -33,7 +33,7 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
   const [open, setOpen] = useState(false);
   const c = SITE.company;
   // Só categorias (e subcategorias) com artigos; a mesma consulta das páginas, partilhada em cache.
-  const { data: products } = useQuery({ queryKey: ["products"], queryFn: () => listProducts() });
+  const { data: products } = useQuery(productsQuery);
   const SHOP = products
     ? ALL_SHOP.filter((s) => products.some((p) => p.category === s.categoria)).map((s) => ({
         ...s,

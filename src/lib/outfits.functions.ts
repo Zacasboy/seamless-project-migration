@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
-import { publicClient } from "@/lib/products.functions";
+import { publicClient, STORE_STALE_MS } from "@/lib/products.functions";
 import type { Layout } from "@/lib/outfits";
 
 export type OutfitItemRow = {
@@ -57,6 +57,7 @@ export const listOutfits = createServerFn({ method: "GET" }).handler(async (): P
 export const outfitsQuery = queryOptions({
   queryKey: ["outfits"],
   queryFn: () => listOutfits().catch((): OutfitRow[] => []),
+  staleTime: STORE_STALE_MS,
 });
 
 /** Fotografia do conjunto para a loja: só a gerada e aprovada na verificação. */

@@ -131,7 +131,7 @@ export async function syncMetaAds(db: Db): Promise<MetaSyncResult> {
     const rowOf = new Map((existing ?? []).map((r) => [r.external_account_id!, r.id]));
 
     let spend = 0;
-    for (const c of keep) {
+    const rows = keep.map((c) => {
       const i = byId.get(c.id);
       const values = {
         name: c.name.slice(0, 120),
@@ -148,13 +148,16 @@ export async function syncMetaAds(db: Db): Promise<MetaSyncResult> {
         is_demo: false,
       };
       spend += values.spend;
-      const id = rowOf.get(c.id);
-      must(
-        id
-          ? await db.from("ad_channels").update(values).eq("id", id)
-          : await db.from("ad_channels").insert(values),
-      );
-    }
+      return values;
+    });
+    // Uma escrita para as campanhas já gravadas e outra para as novas.
+    const known = rows.flatMap((r) => {
+      const id = rowOf.get(r.external_account_id);
+      return id ? [{ ...r, id }] : [];
+    });
+    const fresh = rows.filter((r) => !rowOf.has(r.external_account_id));
+    if (known.length) must(await db.from("ad_channels").upsert(known, { onConflict: "id" }));
+    if (fresh.length) must(await db.from("ad_channels").insert(fresh));
 
     // Campanhas sincronizadas antes que já não correm nem tiveram resultados: zera os números.
     const gone = [...rowOf.keys()].filter(
