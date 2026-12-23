@@ -2,6 +2,7 @@
 // Recebe um cliente Supabase com permissões de escrita (sessão de administrador ou service role).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, SupplierVariantRef } from "@/integrations/supabase/types";
+import { chunks, groupBy, runLimited } from "./batch";
 import { ADAPTERS, SupplierError, type ProviderKey, type StockResult } from "./suppliers";
 
 type Db = SupabaseClient<Database>;
@@ -49,6 +50,29 @@ export function mergeStock(
 /** Estado da ligação quando o fornecedor deixou de vender o produto. */
 export const DISCONTINUED = "discontinued";
 
+type Tables = Database["public"]["Tables"];
+type LinkWrite = { id: string; values: Tables["product_supplier_links"]["Update"] };
+type ProductWrite = { id: string; values: Tables["products"]["Update"] };
+
+/**
+ * Grava o resultado da sincronização: um pedido por cada conjunto de valores iguais, em vez de
+ * dois por produto. Só as ligações cujas variantes mudaram têm valores próprios.
+ */
+async function saveStock(db: Db, links: LinkWrite[], products: ProductWrite[]) {
+  const grouped = <T extends { id: string; values: object }>(rows: T[]) =>
+    [...groupBy(rows, (r) => JSON.stringify(r.values)).values()].flatMap((g) =>
+      chunks(g.map((r) => r.id)).map((ids) => ({ values: g[0]!.values as T["values"], ids })),
+    );
+  await runLimited([
+    ...grouped(links).map(
+      ({ values, ids }) => () => db.from("product_supplier_links").update(values).in("id", ids),
+    ),
+    ...grouped(products).map(
+      ({ values, ids }) => () => db.from("products").update(values).in("id", ids),
+    ),
+  ]);
+}
+
 export async function syncSupplierStock(db: Db, onlyProductIds?: string[]): Promise<SyncSummary> {
   let q = db
     .from("product_supplier_links")
@@ -92,17 +116,17 @@ export async function syncSupplierStock(db: Db, onlyProductIds?: string[]): Prom
       continue;
     }
     const now = new Date().toISOString();
+    const byExternalId = new Map(results.map((r) => [r.externalId, r]));
+    const linkWrites: LinkWrite[] = [];
+    const productWrites: ProductWrite[] = [];
     for (const l of list) {
-      const r = results.find((x) => x.externalId === l.external_product_id);
+      const r = byExternalId.get(l.external_product_id!);
       if (!r) continue;
       const title = (l.products as unknown as { title?: string } | null)?.title ?? l.external_product_id;
       if (r.error) {
         // Só este produto falhou: mantém o stock anterior e segue para os outros.
         summary.errors.push({ provider: adapter.name, message: `${title}: ${r.error}` });
-        await db
-          .from("product_supplier_links")
-          .update({ last_error: r.error.slice(0, 500), last_checked_at: now })
-          .eq("id", l.id);
+        linkWrites.push({ id: l.id, values: { last_error: r.error.slice(0, 500), last_checked_at: now } });
         continue;
       }
       // Deixou de estar à venda: todas as variantes ficam esgotadas.
@@ -120,21 +144,24 @@ export async function syncSupplierStock(db: Db, onlyProductIds?: string[]): Prom
         });
       summary.checked++;
       if (status === "out_of_stock") summary.outOfStock++;
-      await db
-        .from("product_supplier_links")
-        .update({
-          external_variants: merged,
+      const same = JSON.stringify(merged) === JSON.stringify(l.external_variants);
+      linkWrites.push({
+        id: l.id,
+        values: {
+          // Variantes iguais às guardadas não se voltam a gravar.
+          ...(same ? {} : { external_variants: merged }),
           availability_status: r.gone ? DISCONTINUED : status,
           last_checked_at: now,
           last_error: r.gone ? "Deixou de estar à venda no fornecedor (Portugal)." : null,
-        })
-        .eq("id", l.id);
+        },
+      });
       // Retirado pelo fornecedor: sai da loja (despublicado) e fica para o administrador decidir.
-      await db
-        .from("products")
-        .update(r.gone ? { stock_status: status, published: false } : { stock_status: status })
-        .eq("id", l.product_id);
+      productWrites.push({
+        id: l.product_id,
+        values: r.gone ? { stock_status: status, published: false } : { stock_status: status },
+      });
     }
+    await saveStock(db, linkWrites, productWrites);
     await db
       .from("suppliers")
       .update({ last_synced_at: now, last_sync_error: null })

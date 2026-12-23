@@ -161,8 +161,14 @@ function RootComponent() {
   const path = useRouterState({ select: (s) => s.location.pathname });
 
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
+    let user: string | null | undefined;
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      const previous = user;
+      user = session?.user.id ?? null;
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      // O Supabase repete SIGNED_IN sempre que se volta a este separador. Com a mesma conta nada
+      // mudou: sem isto, a página e todas as consultas abertas eram pedidas outra vez.
+      if (event === "SIGNED_IN" && user === previous) return;
       router.invalidate();
       if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
     });

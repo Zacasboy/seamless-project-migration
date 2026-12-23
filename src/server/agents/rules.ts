@@ -351,7 +351,11 @@ const MAX_RULE_WRITES = 300;
 
 export async function loadRulesConfig(db: Db): Promise<RulesConfig> {
   const { data } = await db.from("agent_settings").select("config").eq("agent", "regras").maybeSingle();
-  const c = (data?.config ?? {}) as Partial<RulesConfig>;
+  return parseRulesConfig(data?.config);
+}
+
+function parseRulesConfig(config: unknown): RulesConfig {
+  const c = (config ?? {}) as Partial<RulesConfig>;
   return { rules: c.rules ?? {}, product_language: c.product_language ?? "manter" };
 }
 
@@ -365,9 +369,9 @@ export async function runRules(
     hints?: Record<string, string[]>;
   },
 ) {
-  const { data: settings } = await db.from("agent_settings").select("enabled, autonomy").eq("agent", "regras").maybeSingle();
+  const { data: settings } = await db.from("agent_settings").select("enabled, autonomy, config").eq("agent", "regras").maybeSingle();
   if (settings && !settings.enabled && opts.trigger !== "manual") return { skipped: true as const };
-  const cfg = await loadRulesConfig(db);
+  const cfg = parseRulesConfig(settings?.config);
   const { data: run, error } = await db
     .from("agent_runs")
     .insert({ agent: "regras", trigger: opts.trigger, started_by: opts.userId ?? null })
@@ -426,13 +430,20 @@ export async function runRules(
     if (!opts.productIds?.length) {
       if (ruleOn(cfg, "colecoes")) {
         const { data: cols } = await db.from("collections").select("id, title").eq("status", "published").eq("is_demo", false);
+        // Peças publicadas de todas as coleções numa só consulta.
+        const live = new Map<string, number>();
+        if (cols?.length) {
+          const { data: items, error: ie } = await db
+            .from("collection_items")
+            .select("collection_id, products!inner(published)")
+            .in("collection_id", cols.map((c) => c.id))
+            .eq("products.published", true);
+          // Sem esta leitura todas pareceriam vazias e seriam arquivadas.
+          if (ie) throw new Error(ie.message);
+          for (const i of items ?? []) live.set(i.collection_id, (live.get(i.collection_id) ?? 0) + 1);
+        }
         for (const c of cols ?? []) {
-          const { data: items } = await db.from("collection_items").select("product_id").eq("collection_id", c.id).not("product_id", "is", null);
-          const ids = (items ?? []).map((i) => i.product_id as string);
-          const { data: live } = ids.length
-            ? await db.from("products").select("id").in("id", ids).eq("published", true)
-            : { data: [] as { id: string }[] };
-          if ((live ?? []).length < 2) {
+          if ((live.get(c.id) ?? 0) < 2) {
             await write(ctx, { entity: "collections", op: "update", id: c.id, values: { status: "archived" }, label: `Coleção ${c.title}: arquivar`, reason: "Rotina automática: coleção publicada com menos de 2 produtos publicados." }).catch((e) => failed.push(`${c.title}: ${(e as Error).message}`));
             archivedCollections++;
           }

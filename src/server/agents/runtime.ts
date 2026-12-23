@@ -15,28 +15,30 @@ const siteUrl = () =>
   (process.env["VITE_SITE_URL"] || process.env["SITE_URL"] || "https://pallessiani.vercel.app").replace(/\/$/, "");
 
 async function kickoff(db: Db, agent: AgentKey, instructions: string) {
-  const { data: prev } = await db
-    .from("agent_runs")
-    .select("started_at, summary, status")
-    .eq("agent", agent)
-    .neq("status", "running")
-    .order("started_at", { ascending: false })
-    .limit(3);
-  const { count: pending } = await db
-    .from("agent_actions")
-    .select("id", { count: "exact", head: true })
-    .eq("agent", agent)
-    .eq("status", "proposed");
-  const { data: undone } = await db
-    .from("agent_actions")
-    .select("label, reason")
-    .eq("agent", agent)
-    .in("status", ["undone", "rejected"])
-    .order("decided_at", { ascending: false })
-    .limit(8);
-  const today = new Date().toLocaleDateString("pt-PT", { dateStyle: "full", timeZone: "Europe/Lisbon" });
   const { loadRulesConfig } = await import("./rules");
-  const lang = (await loadRulesConfig(db)).product_language;
+  const [{ data: prev }, { count: pending }, { data: undone }, { product_language: lang }] = await Promise.all([
+    db
+      .from("agent_runs")
+      .select("started_at, summary, status")
+      .eq("agent", agent)
+      .neq("status", "running")
+      .order("started_at", { ascending: false })
+      .limit(3),
+    db
+      .from("agent_actions")
+      .select("id", { count: "exact", head: true })
+      .eq("agent", agent)
+      .eq("status", "proposed"),
+    db
+      .from("agent_actions")
+      .select("label, reason")
+      .eq("agent", agent)
+      .in("status", ["undone", "rejected"])
+      .order("decided_at", { ascending: false })
+      .limit(8),
+    loadRulesConfig(db),
+  ]);
+  const today = new Date().toLocaleDateString("pt-PT", { dateStyle: "full", timeZone: "Europe/Lisbon" });
   const langRule = {
     manter: "manter (melhora na língua em que o texto já está, sem traduzir)",
     pt: "pt (português europeu)",

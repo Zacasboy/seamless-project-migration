@@ -245,13 +245,16 @@ const verColecoes = tool({
   schema: z.object({}),
   agents: "all",
   async run(ctx) {
-    const { data } = await ctx.db.from("collections").select("id, slug, title, description, campaign, season, status, is_demo").order("created_at");
-    const out = [];
-    for (const c of data ?? []) {
-      const s = await snapshot(ctx.db, "collections", c.id);
-      out.push({ ...c, description: clip(c.description, 400), product_ids: s?.["product_ids"] ?? [] });
-    }
-    return out;
+    const { data } = await ctx.db
+      .from("collections")
+      .select("id, slug, title, description, campaign, season, status, is_demo, collection_items(product_id, position)")
+      .order("created_at")
+      .order("position", { referencedTable: "collection_items" });
+    return (data ?? []).map(({ collection_items, ...c }) => ({
+      ...c,
+      description: clip(c.description, 400),
+      product_ids: (collection_items ?? []).flatMap((i) => (i.product_id ? [i.product_id] : [])),
+    }));
   },
 });
 
