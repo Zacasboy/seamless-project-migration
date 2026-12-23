@@ -10,6 +10,7 @@ import { getProduct, productsQuery, STORE_STALE_MS } from "@/lib/products.functi
 import { ProductImage } from "@/components/ProductImage";
 import { productImage } from "@/lib/images";
 import { euro, useCart } from "@/lib/cart";
+import { DELIVERY_MAX_DAYS } from "@/lib/shipping";
 import { seo } from "@/lib/site";
 import { trackView } from "@/lib/track";
 import { prefersReducedMotion, storePhotos } from "@/lib/photos";
@@ -245,7 +246,7 @@ function ProductPage() {
               ["Categoria", [p.category, p.garment_type].filter(Boolean).join(" · ")],
               ["Para", p.gender === "homem" ? "Homem" : p.gender === "mulher" ? "Mulher" : "Todos"],
               ["Disponibilidade", STOCK_LABEL[p.stock_status] ?? "Confirmada após a encomenda"],
-              ["Entrega", "Portugal e União Europeia"],
+              ["Entrega", `Portugal, até ${DELIVERY_MAX_DAYS} dias após a encomenda`],
               ["Devolução", "14 dias após a receção"],
             ].map(([k, v]) => (
               <div key={k} className="contents">
