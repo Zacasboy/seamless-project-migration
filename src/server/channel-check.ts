@@ -85,10 +85,15 @@ export async function runChannelCheck(db: Db, opts: { write: boolean }): Promise
             : "csv";
       const values = {
         api_connection_status: status,
-        last_sync_error:
-          verdict.state === "fail" || verdict.state === "warn"
-            ? verdict.message.slice(0, 500)
-            : null,
+        // Com a API a responder, o erro que está gravado é o da sincronização: não se apaga aqui.
+        ...(ch.method === "api" && api?.ok
+          ? {}
+          : {
+              last_sync_error:
+                verdict.state === "fail" || verdict.state === "warn"
+                  ? verdict.message.slice(0, 500)
+                  : null,
+            }),
       };
       return { check, values };
     }),

@@ -325,10 +325,37 @@ export const importSupplierProduct = createServerFn({ method: "POST" })
 
 export const syncSuppliersNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .validator((d: unknown) =>
+    z.object({ productIds: z.array(z.string().uuid()).max(100).optional() }).parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { syncSupplierStock } = await import("@/server/supplier-sync");
-    return syncSupplierStock(context.supabase);
+    return syncSupplierStock(context.supabase, data.productIds);
+  });
+
+/** Artigos à venda cujo stock não está confirmado, e porquê. */
+export const getStockHealth = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const [products, links] = await Promise.all([
+      context.supabase
+        .from("products")
+        .select("id, title, stock_status, size_options, color_options")
+        .eq("published", true)
+        .order("title")
+        .limit(1000),
+      context.supabase
+        .from("product_supplier_links")
+        .select("product_id, external_variants, last_checked_at, last_error, suppliers(name)")
+        .not("external_product_id", "is", null)
+        .limit(1000),
+    ]);
+    const error = products.error ?? links.error;
+    if (error) throw new Error(error.message);
+    const { stockHealth } = await import("@/server/stock-health");
+    return stockHealth(products.data ?? [], links.data ?? []);
   });
 
 export const checkOrderSupplierStock = createServerFn({ method: "POST" })
@@ -339,32 +366,23 @@ export const checkOrderSupplierStock = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { data: items, error } = await db
       .from("order_items")
-      .select("product_id, size, title")
+      .select("id, product_id, size, color, quantity, title")
       .eq("order_id", data.orderId);
     if (error) throw new Error(error.message);
-    const lines = (items ?? []).filter((i) => i.product_id) as {
-      product_id: string;
-      size: string | null;
-      title: string;
-    }[];
-    if (lines.length === 0)
-      return { linked: 0, problems: [] as string[], unverified: [] as string[] };
-    const { data: refs, error: e2 } = await db.rpc("order_supplier_refs", {
-      _product_ids: lines.map((l) => l.product_id),
-    });
-    if (e2) throw new Error("Falta aplicar a atualização da base de dados dos fornecedores.");
-    const { checkLinesWithSuppliers, syncSupplierStock } = await import("@/server/supplier-sync");
-    const res = await checkLinesWithSuppliers(refs ?? [], lines);
-    if ((refs ?? []).length)
-      await syncSupplierStock(
-        db,
-        lines.map((l) => l.product_id),
-      ).catch(() => undefined);
-    const title = (id: string) => lines.find((l) => l.product_id === id)?.title ?? id;
+    const { verifyLines } = await import("@/server/supplier-sync");
+    const lines = (items ?? []).flatMap((i) =>
+      i.product_id ? [{ ...i, product_id: i.product_id }] : [],
+    );
+    const checks = lines.length ? await verifyLines(db, lines) : [];
+    const byItem = new Map(lines.map((l, n) => [l.id, checks[n]!]));
     return {
-      linked: (refs ?? []).length,
-      problems: [...new Set(res.problems.map((p) => title(p.product_id)))],
-      unverified: [...new Set(res.unverified.map(title))],
+      checkedAt: new Date().toISOString(),
+      // Artigo apagado da loja: já não há nada que o confirme.
+      items: (items ?? []).map((i) => ({
+        id: i.id,
+        state: byItem.get(i.id)?.state ?? ("missing" as const),
+        available: byItem.get(i.id)?.available ?? null,
+      })),
     };
   });
 

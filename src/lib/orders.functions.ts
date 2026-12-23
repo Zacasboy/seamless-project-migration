@@ -57,36 +57,35 @@ export const placeOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => orderInputSchema.parse(d))
   .handler(async ({ data, context }) => {
-    // Antes de registar, confirma no fornecedor (quando o produto está ligado por API)
-    // que o artigo e o tamanho continuam disponíveis.
-    const ids = [...new Set(data.items.map((i) => i.product_id))];
-    const { data: refs, error: refsError } = await context.supabase.rpc("order_supplier_refs", {
-      _product_ids: ids,
-    });
-    if (!refsError && refs && refs.length > 0) {
-      const { checkLinesWithSuppliers } = await import("@/server/supplier-sync");
-      const { problems } = await checkLinesWithSuppliers(
-        refs,
-        data.items.map((i) => ({ product_id: i.product_id, size: i.size ?? null })),
+    // Nenhuma encomenda é registada sem confirmar, no fornecedor e neste momento, que cada artigo
+    // existe na cor e no tamanho escolhidos e que há unidades. Sem resposta, não se aceita.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { verifyLines, orderBlockMessage } = await import("@/server/supplier-sync");
+    let blocked: string | null;
+    try {
+      blocked = orderBlockMessage(
+        await verifyLines(supabaseAdmin, data.items, { requirePublished: true }),
       );
-      if (problems.length > 0) {
-        const { data: names } = await context.supabase
-          .from("products")
-          .select("title")
-          .in("id", [...new Set(problems.map((p) => p.product_id))]);
-        const list = (names ?? []).map((n) => n.title).join(", ");
-        throw new Error(
-          `Esgotou entretanto no fornecedor: ${list || "um dos artigos"}. Retire-o do carrinho ou escolha outro tamanho.`,
-        );
-      }
+    } catch (e) {
+      console.error("[placeOrder] verificar stock", (e as Error).message);
+      blocked =
+        "Não conseguimos confirmar agora a disponibilidade dos artigos. Tente de novo dentro de alguns minutos.";
     }
+    if (blocked) throw new Error(blocked);
 
     // O preço nunca vem do browser: a função place_order lê-o da tabela products.
-    const { data: id, error } = await context.supabase.rpc("place_order", {
+    const order = {
       _items: data.items,
       _shipping: data.shipping,
       _notes: data.notes || null,
+    };
+    let { data: id, error } = await supabaseAdmin.rpc("place_verified_order", {
+      _user_id: context.userId,
+      ...order,
     });
+    // Base de dados sem a migration 20261223230000: usa a função anterior, com a sessão do cliente.
+    if (error?.code === "PGRST202")
+      ({ data: id, error } = await context.supabase.rpc("place_order", order));
     if (error) {
       const key = Object.keys(MESSAGES).find((k) => error.message.includes(k));
       if (!key) console.error("[place_order]", error.message);

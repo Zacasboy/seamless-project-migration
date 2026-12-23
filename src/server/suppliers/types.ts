@@ -95,6 +95,33 @@ export const toNumber = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
+/**
+ * Consulta o stock produto a produto: a falha de um não impede os outros.
+ * `fatal` diz que erros afetam a conta toda (credenciais) e param a consulta.
+ */
+export async function stockEach(
+  ids: string[],
+  one: (id: string) => Promise<StockResult>,
+  opts: { fatal?: (message: string) => boolean; gone?: (message: string) => boolean } = {},
+): Promise<StockResult[]> {
+  const out: StockResult[] = [];
+  for (const id of ids) {
+    try {
+      out.push(await one(id));
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      const status = e instanceof SupplierError ? e.status : undefined;
+      if (status === 401 || status === 403 || opts.fatal?.(message)) throw e;
+      out.push({
+        externalId: id,
+        variants: [],
+        ...(opts.gone?.(message) ? { gone: true } : { error: message }),
+      });
+    }
+  }
+  return out;
+}
+
 /** Opção mais barata (portes grátis primeiro); em empate, a mais rápida. */
 export function cheapestShipping(options: SupplierShipping[]): SupplierShipping | null {
   const ok = options.filter((o) => Number.isFinite(o.cost) && o.cost >= 0);

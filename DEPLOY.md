@@ -47,7 +47,11 @@ Definida em `vite.config.ts` e gerada no build: `GET /api/cron/sync-stock`, com
 - **Hobby:** uma vez por dia (`0 5 * * *`, entre as 5h00 e as 5h59 UTC). Mais do que isso falha no deploy.
 - **Pro:** definir `VERCEL_CRON_SCHEDULE` = `*/15 * * * *` e fazer novo deploy.
 
-Entre execuções, o checkout confirma sempre o stock no fornecedor e o painel tem «Sincronizar stock agora».
+O checkout confirma sempre no fornecedor a cor, o tamanho e a quantidade; sem resposta do fornecedor, a
+encomenda não é aceite. O painel tem «Sincronizar stock agora» e a lista dos artigos por confirmar.
+
+Depois de publicar esta versão, aplicar `supabase/migrations/20261223230000_place_verified_order.sql`
+(nunca antes: o código anterior precisa da permissão que ela retira).
 
 ## 4b. Ligar a Meta Ads (Facebook + Instagram)
 

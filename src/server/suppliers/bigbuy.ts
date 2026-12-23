@@ -7,8 +7,8 @@ import {
   getJson,
   httpsOnly,
   splitVariantName,
+  stockEach,
   toNumber,
-  type StockResult,
   type SupplierAdapter,
   type SupplierProduct,
 } from "./types";
@@ -158,11 +158,10 @@ export const bigbuyAdapter: SupplierAdapter = {
     if (!t) throw new SupplierError("Defina BIGBUY_TAXONOMIES", "bigbuy");
     await bb<unknown>(`/rest/catalog/products.json?parentTaxonomy=${t}`);
   },
-  async fetchStock(refs) {
-    const out: StockResult[] = [];
-    for (const ref of refs) {
+  fetchStock(refs) {
+    return stockEach(refs, async (ref) => {
       const p = await this.fetchProduct(ref);
-      out.push({
+      return {
         externalId: ref,
         variants: p.variants.map((v) => ({
           id: v.id,
@@ -170,8 +169,7 @@ export const bigbuyAdapter: SupplierAdapter = {
           stock: v.stock,
           available: v.available,
         })),
-      });
-    }
-    return out;
+      };
+    });
   },
 };
