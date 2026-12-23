@@ -87,6 +87,11 @@ Sem `STRIPE_SECRET_KEY` a loja funciona como antes: regista a encomenda e o paga
 4. Na Vercel (Production, Sensitive): `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`. Fazer novo deploy.
 5. Ativar MB WAY e Multibanco em Stripe › Settings › Payment methods.
 6. `STRIPE_TAX=on` só depois de definir a sede e o registo de IVA em Stripe › Tax. Sem a sede, a Stripe recusa o pagamento.
+7. A Stripe Tax não calcula a Madeira nem os Açores. Criar duas taxas com IVA incluído em Stripe › Tax rates (22% e 16%)
+   e guardar os IDs `txr_...` em `STRIPE_TAX_RATE_MADEIRA` e `STRIPE_TAX_RATE_ACORES`. Os IDs de teste e os reais são diferentes.
+   Sem estas variáveis, essas encomendas usam o cálculo automático.
+
+Portes: aplicar `20261223210000_order_shipping_cost.sql` **antes** de publicar o código que os mostra.
 
 Enquanto a proteção da Vercel cobrir o domínio, o webhook da Stripe fica bloqueado (401). Nessa fase o estado
 é atualizado quando o cliente regressa à loja; o Multibanco só é confirmado com o webhook a funcionar.

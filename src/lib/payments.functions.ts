@@ -5,7 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 const orderIdSchema = z.object({ orderId: z.string().uuid() });
 
 const ORDER_COLUMNS =
-  "id,user_id,total,currency,status,payment_status,stripe_session_id,order_items(title,quantity,unit_price,size,color)";
+  "id,user_id,total,shipping,shipping_cost,currency,status,payment_status,stripe_session_id,order_items(title,quantity,unit_price,size,color)";
 
 /** Diz à loja se o pagamento online está ligado. Não devolve chaves. */
 export const paymentInfo = createServerFn({ method: "GET" }).handler(async () => {

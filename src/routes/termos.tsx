@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Fill, LegalPage } from "@/components/LegalPage";
+import { euro } from "@/lib/cart";
+import { SHIPPING_COST } from "@/lib/shipping";
 import { SITE, seo } from "@/lib/site";
 
 export const Route = createFileRoute("/termos")({
@@ -42,7 +44,8 @@ function Page() {
       <h2>Preços</h2>
       <p>
         Os preços estão em euros e incluem IVA à taxa legal. O preço aplicável é o que está em vigor
-        no momento em que envia a encomenda. Os portes são indicados antes da confirmação.
+        no momento em que envia a encomenda. Cada encomenda tem portes fixos de{" "}
+        {euro(SHIPPING_COST)}, com IVA incluído, que são somados ao total antes do pagamento.
       </p>
 
       <h2>Entrega</h2>
