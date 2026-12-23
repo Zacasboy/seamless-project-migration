@@ -98,6 +98,20 @@ Enquanto a proteção da Vercel cobrir o domínio, o webhook da Stripe fica bloq
 
 A chave pública (`pk_...`) não é usada, porque o cliente paga na página da Stripe.
 
+## Email de envio e número de seguimento
+
+Em **Painel › Encomendas**, ao passar uma encomenda a «Enviada» indicam-se a transportadora e o número de
+seguimento. O cliente recebe um email e vê o seguimento em **A minha conta**. Sem `SMTP_PASSWORD` tudo é guardado
+na mesma, mas o email não sai e o painel avisa.
+
+1. Aplicar a migration `20261223220000_order_tracking.sql` **antes** de publicar este código.
+2. Na conta Google `contacto.pallessiani@gmail.com`, ativar a verificação em dois passos e criar uma
+   palavra-passe de aplicação em https://myaccount.google.com/apppasswords.
+3. Na Vercel (Production, Sensitive): `SMTP_PASSWORD` com essa palavra-passe. Fazer novo deploy.
+
+O Gmail permite cerca de 500 emails por dia. Para outro serviço: `SMTP_HOST`, `SMTP_PORT` (465 ou 587),
+`SMTP_USER` e, se o remetente for diferente do email de contacto, `EMAIL_FROM`.
+
 ## Testar o build da Vercel localmente
 
 ```bash

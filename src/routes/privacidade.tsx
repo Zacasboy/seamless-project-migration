@@ -57,7 +57,9 @@ function Page() {
         Com prestadores que nos ajudam a operar a loja, sempre com contrato de tratamento de dados:
         alojamento e base de dados (Supabase, com servidores em Londres, no Reino Unido, país com
         decisão de adequação da Comissão Europeia), pagamentos (Stripe, que recebe o email, os
-        artigos e os dados de pagamento, e pode transferi-los para os EUA), transportadoras para entrega e, se aceitar
+        artigos e os dados de pagamento, e pode transferi-los para os EUA), envio de emails sobre a
+        encomenda (Gmail, da Google Ireland, com possível transferência para os EUA), transportadoras
+        para entrega e, se aceitar
         cookies de análise, Google Analytics (Google Ireland, com possível transferência para os EUA
         ao abrigo do EU-US Data Privacy Framework). Não vendemos dados pessoais.
       </p>

@@ -8,6 +8,7 @@ import { euro } from "@/lib/cart";
 import { paymentInfo } from "@/lib/payments.functions";
 import { canPay, customerStatuses, dateTime, orderRef } from "@/lib/orders";
 import { seo } from "@/lib/site";
+import { trackingLink } from "@/lib/tracking";
 
 export const Route = createFileRoute("/conta")({
   ssr: false,
@@ -15,6 +16,41 @@ export const Route = createFileRoute("/conta")({
     seo({ title: "A minha conta", description: "As suas encomendas Pallessiani.", noindex: true }),
   component: Account,
 });
+
+function Tracking({
+  order: o,
+}: {
+  order: {
+    status: string;
+    carrier: string | null;
+    tracking_number: string | null;
+    tracking_url: string | null;
+  };
+}) {
+  if (o.status !== "shipped" && o.status !== "delivered") return null;
+  const link = trackingLink(o);
+  if (!link && !o.carrier) return null;
+  return (
+    <p className="mt-2 text-sm">
+      {o.carrier && <>{o.carrier} · </>}
+      {o.tracking_number && (
+        <>
+          Seguimento <span className="num break-all font-medium">{o.tracking_number}</span>{" "}
+        </>
+      )}
+      {link && (
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-4"
+        >
+          Seguir encomenda
+        </a>
+      )}
+    </p>
+  );
+}
 
 function Account() {
   const nav = useNavigate();
@@ -29,7 +65,7 @@ function Account() {
         supabase
           .from("orders")
           .select(
-            "id,status,payment_status,total,shipping_cost,created_at,order_items(title,quantity,size)",
+            "id,status,payment_status,total,shipping_cost,created_at,carrier,tracking_number,tracking_url,order_items(title,quantity,size)",
           )
           .eq("user_id", u.user.id)
           .order("created_at", { ascending: false })
@@ -108,6 +144,7 @@ function Account() {
                           .map((i) => `${i.quantity} × ${i.title}${i.size ? ` (${i.size})` : ""}`)
                           .join(", ")}
                       </p>
+                      <Tracking order={o} />
                     </div>
                     <div className="text-right">
                       {customerStatuses(o, online).map((st) => (
