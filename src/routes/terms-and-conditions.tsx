@@ -37,13 +37,15 @@ function Page() {
 
       <h2>Encomendas e disponibilidade</h2>
       <p>
-        Para encomendar precisa de uma conta. Quando envia a encomenda, a loja consulta o stock do
-        fornecedor. Se o artigo estiver esgotado, a encomenda não é registada. Se o fornecedor não
-        responder nesse momento, a encomenda é registada e confirmamos a disponibilidade depois.
+        Para encomendar precisa de uma conta. Antes de registar a encomenda, a loja confirma com o
+        fornecedor que cada artigo existe na cor, no tamanho e na quantidade que pediu. Se estiver
+        esgotado, ou se o fornecedor não responder, a encomenda não é aceite e nada é cobrado. Se
+        abrir o pagamento mais de 15 minutos depois de encomendar, confirmamos o stock outra vez.
       </p>
       <p>
-        Se um artigo já pago não estiver afinal disponível, avisamos e devolvemos o valor desse
-        artigo. Se não restar nenhum artigo para enviar, devolvemos também os portes.
+        Esta confirmação não reserva o artigo, que ainda pode esgotar antes de o comprarmos ao
+        fornecedor. Se isso acontecer, avisamos e devolvemos o valor desse artigo. Se não restar
+        nenhum artigo para enviar, devolvemos também os portes.
       </p>
       <p>
         Recebe uma referência no fim da compra e pode acompanhar a encomenda em{" "}
