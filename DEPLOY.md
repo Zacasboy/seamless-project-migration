@@ -123,6 +123,14 @@ na mesma, mas o email não sai e o painel avisa.
    palavra-passe de aplicação em https://myaccount.google.com/apppasswords.
 3. Na Vercel (Production, Sensitive): `SMTP_PASSWORD` com essa palavra-passe. Fazer novo deploy.
 
+Emails ao cliente:
+- **Compra confirmada:** automático, quando a Stripe confirma o pagamento. Só artigos e dados do cliente.
+- **Em processamento:** ao passar a encomenda a «Confirmada». Número, valores, transportadora (se já houver) e as
+  condições da compra exigidas pelo Decreto-Lei n.º 24/2014, art. 6.º.
+- **Enviada:** ao passar a «Enviada». Se o de processamento não tiver saído, leva também as condições.
+
+Os dois primeiros precisam da migration `20261224000000_order_emails.sql`, aplicada **antes** de publicar.
+
 O Gmail permite cerca de 500 emails por dia. Para outro serviço: `SMTP_HOST`, `SMTP_PORT` (465 ou 587),
 `SMTP_USER` e, se o remetente for diferente do email de contacto, `EMAIL_FROM`.
 

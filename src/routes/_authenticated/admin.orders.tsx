@@ -229,7 +229,8 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
   const [carrier, setCarrier] = useState("");
   const [tracking, setTracking] = useState("");
   const [trackingUrl, setTrackingUrl] = useState("");
-  const [notify, setNotify] = useState(false);
+  // null = por omissão: envia se o email deste estado ainda não saiu.
+  const [notifyChoice, setNotify] = useState<boolean | null>(null);
   const [key, setKey] = useState("");
   if (order && key !== order.id) {
     setKey(order.id);
@@ -238,8 +239,15 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
     setCarrier(order.carrier ?? "");
     setTracking(order.tracking_number ?? "");
     setTrackingUrl(order.tracking_url ?? "");
-    setNotify(!order.shipped_email_at);
+    setNotify(null);
   }
+  const mailedAt =
+    status === "confirmed"
+      ? order?.processing_email_at
+      : status === "shipped"
+        ? order?.shipped_email_at
+        : null;
+  const notify = notifyChoice ?? !mailedAt;
 
   const save = useMutation({
     mutationFn: async () => {
@@ -337,6 +345,16 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
                     </span>
                   )}
               </dd>
+              {order.payment_status === "paid" && (
+                <>
+                  <dt className="text-muted-foreground">Confirmação</dt>
+                  <dd>
+                    {order.paid_email_at
+                      ? `Email enviado em ${dateTime(order.paid_email_at)}`
+                      : "Email de compra por enviar"}
+                  </dd>
+                </>
+              )}
               <dt className="text-muted-foreground">Nome</dt>
               <dd>{sh.name ?? "—"}</dd>
               <dt className="text-muted-foreground">Email</dt>
@@ -430,7 +448,10 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
                 <select
                   id="o-status"
                   value={status}
-                  onChange={(e) => setStatus(e.target.value)}
+                  onChange={(e) => {
+                    setStatus(e.target.value);
+                    setNotify(null);
+                  }}
                   className="mt-1 h-10 w-full rounded border bg-card px-3 text-sm"
                 >
                   {STATUSES.map((s) => (
@@ -440,12 +461,12 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
                   ))}
                 </select>
               </div>
-              {(status === "shipped" || status === "delivered") && (
+              {["confirmed", "shipped", "delivered"].includes(status) && (
                 <fieldset className="space-y-3 border p-3">
                   <legend className="px-1 text-sm text-muted-foreground">Envio</legend>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <Label htmlFor="o-carrier">Transportadora</Label>
+                      <Label htmlFor="o-carrier">Transportadora (distribuidor)</Label>
                       <Input
                         id="o-carrier"
                         list="o-carriers"
@@ -487,22 +508,24 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
                       Sem ligação, o cliente segue o número no 17TRACK.
                     </p>
                   </div>
-                  {status === "shipped" && (
-                    <label className="flex items-start gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={notify}
-                        onChange={(e) => setNotify(e.target.checked)}
-                        className="mt-1"
-                      />
-                      <span>
-                        {order.shipped_email_at
-                          ? `Enviar o email outra vez (enviado em ${dateTime(order.shipped_email_at)})`
-                          : "Enviar email ao cliente a avisar do envio"}
-                      </span>
-                    </label>
-                  )}
                 </fieldset>
+              )}
+              {(status === "confirmed" || status === "shipped") && (
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={notify}
+                    onChange={(e) => setNotify(e.target.checked)}
+                    className="mt-1"
+                  />
+                  <span>
+                    {mailedAt
+                      ? `Enviar o email outra vez (enviado em ${dateTime(mailedAt)})`
+                      : status === "confirmed"
+                        ? "Enviar ao cliente o email de processamento"
+                        : "Enviar email ao cliente a avisar do envio"}
+                  </span>
+                </label>
               )}
               <div>
                 <Label htmlFor="o-notes">Notas internas</Label>

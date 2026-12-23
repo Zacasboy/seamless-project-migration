@@ -306,6 +306,26 @@ describe("webhook", () => {
     expect(r["payment_status"]).toBe("paid");
   });
 
+  it("pede a confirmação da compra só depois de paga e repete o aviso se ela falhar", async () => {
+    const r = row();
+    const retrieve = vi.spyOn(stripe().checkout.sessions, "retrieve");
+    const onPaid = vi.fn(async () => {});
+    const hook = async (paid: () => Promise<void>) =>
+      handleWebhook(
+        await send("checkout.session.completed", { id: "cs_1" }),
+        async () => fakeAdmin(r),
+        paid,
+      );
+    retrieve.mockResolvedValue(session({ payment_status: "unpaid" }) as never);
+    expect(await hook(onPaid)).toBe(200);
+    expect(onPaid).not.toHaveBeenCalled();
+    retrieve.mockResolvedValue(session() as never);
+    expect(await hook(async () => Promise.reject(new Error("email")))).toBe(500);
+    expect(r["payment_status"]).toBe("paid");
+    expect(await hook(onPaid)).toBe(200);
+    expect(onPaid).toHaveBeenCalledWith(expect.anything(), ORDER);
+  });
+
   it("regista reembolsos e devolve 500 quando a gravação falha, para a Stripe repetir", async () => {
     const r = row({ payment_status: "paid" });
     vi.spyOn(stripe().charges, "retrieve").mockResolvedValue({

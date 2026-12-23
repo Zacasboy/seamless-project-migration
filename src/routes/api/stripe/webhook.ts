@@ -10,6 +10,11 @@ export const Route = createFileRoute("/api/stripe/webhook")({
         const status = await handleWebhook(
           request,
           async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin,
+          async (admin, orderId) => {
+            const { confirmPurchase } = await import("@/server/order-emails");
+            if ((await confirmPurchase(admin, orderId)) === "failed")
+              throw new Error(`Email de confirmação por enviar (${orderId})`);
+          },
         );
         return new Response(null, { status });
       },

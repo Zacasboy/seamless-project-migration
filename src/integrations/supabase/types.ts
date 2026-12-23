@@ -280,6 +280,8 @@ export type OrderRow = {
   tracking_url: string | null;
   shipped_at: string | null;
   shipped_email_at: string | null;
+  paid_email_at: string | null;
+  processing_email_at: string | null;
   created_at: string;
   updated_at: string;
 };
