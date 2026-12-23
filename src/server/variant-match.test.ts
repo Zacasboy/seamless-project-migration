@@ -9,19 +9,31 @@ const pairs = (options: string[], raws: string[]) => Object.fromEntries(matchCol
 describe("cores da loja e do fornecedor", () => {
   it("liga nomes traduzidos, com códigos e em pinyin (casos reais do catálogo)", () => {
     expect(
-      pairs(["Damasco", "Café", "Azul-marinho"], ["PSM8502-Apricot", "PSM8502-Coffee", "PSM8502-Navy"]),
+      pairs(
+        ["Damasco", "Café", "Azul-marinho"],
+        ["PSM8502-Apricot", "PSM8502-Coffee", "PSM8502-Navy"],
+      ),
     ).toEqual({
       Damasco: ["PSM8502-Apricot"],
       Café: ["PSM8502-Coffee"],
       "Azul-marinho": ["PSM8502-Navy"],
     });
-    expect(pairs(["Preto", "Caqui"], ["heise", "kase"])).toEqual({ Preto: ["heise"], Caqui: ["kase"] });
-    expect(pairs(["Kd503", "Kd502"], ["KD502", "KD503"])).toEqual({ Kd503: ["KD503"], Kd502: ["KD502"] });
+    expect(pairs(["Preto", "Caqui"], ["heise", "kase"])).toEqual({
+      Preto: ["heise"],
+      Caqui: ["kase"],
+    });
+    expect(pairs(["Kd503", "Kd502"], ["KD502", "KD503"])).toEqual({
+      Kd503: ["KD503"],
+      Kd502: ["KD502"],
+    });
     expect(pairs(["Azul-acinzentado", "Preto-acinzentado"], ["blue grey", "grey black"])).toEqual({
       "Azul-acinzentado": ["blue grey"],
       "Preto-acinzentado": ["grey black"],
     });
-    expect(pairs(["Damasco", "Caqui"], ["Apricot color", "Cáqui", "KHAKI"])["Caqui"]).toEqual(["Cáqui", "KHAKI"]);
+    expect(pairs(["Damasco", "Caqui"], ["Apricot color", "Cáqui", "KHAKI"])["Caqui"]).toEqual([
+      "Cáqui",
+      "KHAKI",
+    ]);
   });
 
   it("por eliminação só quando sobra uma de cada lado", () => {
@@ -58,7 +70,10 @@ describe("respostas dos fornecedores", () => {
       { vid: "1", inventory: [{ countryCode: "CN", totalInventory: 4 }] },
       { vid: "2", inventory: [] },
     ]);
-    expect(r.variants.map((v) => [v.stock, v.available])).toEqual([[4, true], [0, false]]);
+    expect(r.variants.map((v) => [v.stock, v.available])).toEqual([
+      [4, true],
+      [0, false],
+    ]);
   });
 });
 
@@ -73,7 +88,9 @@ describe("quadro do stock confirmado", () => {
   });
   const link = (product_id: string, extra: object = {}) => ({
     product_id,
-    external_variants: [{ id: "1", sku: null, size: "M", color: "Black", stock: 1, available: true }],
+    external_variants: [
+      { id: "1", sku: null, size: "M", color: "Black", stock: 1, available: true },
+    ],
     last_checked_at: "2026-12-23T05:48:00Z",
     last_error: null,
     suppliers: { name: "AliExpress" },
@@ -81,7 +98,12 @@ describe("quadro do stock confirmado", () => {
   });
   it("conta e explica o que não está confirmado", () => {
     const h = stockHealth(
-      [product("bom"), product("antigo"), product("erro"), { ...product("cor"), color_options: ["Preto", "Rosa"] }],
+      [
+        product("bom"),
+        product("antigo"),
+        product("erro"),
+        { ...product("cor"), color_options: ["Preto", "Rosa"] },
+      ],
       [
         link("bom"),
         link("antigo", { last_checked_at: "2026-12-16T00:00:00Z" }),

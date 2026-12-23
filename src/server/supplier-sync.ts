@@ -433,7 +433,12 @@ export async function verifyLines(
     };
     const best = mine
       .map((l) =>
-        checkLine(wanted, p, (l.external_variants as SupplierVariantRef[]) ?? [], answers.get(l.id)),
+        checkLine(
+          wanted,
+          p,
+          (l.external_variants as SupplierVariantRef[]) ?? [],
+          answers.get(l.id),
+        ),
       )
       .sort((a, b) => RANK.indexOf(a.state) - RANK.indexOf(b.state))[0]!;
     return result(best.state, best.available);
@@ -456,9 +461,7 @@ export function orderBlockMessage(checks: LineCheck[]): string | null {
     choose: (c) => `Escolha a cor e o tamanho de ${name(c)} na página do artigo.`,
     unverified: (c) => `Não conseguimos confirmar agora se ${name(c)} está disponível.`,
   };
-  const parts = [
-    ...new Set(bad.map((c) => text[c.state as Exclude<LineState, "ok">](c))),
-  ];
+  const parts = [...new Set(bad.map((c) => text[c.state as Exclude<LineState, "ok">](c)))];
   const next = bad.every((c) => c.state === "unverified")
     ? "Tente de novo dentro de alguns minutos."
     : "Reveja o carrinho antes de continuar.";

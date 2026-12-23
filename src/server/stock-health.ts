@@ -47,13 +47,14 @@ export function stockHealth(products: Product[], links: Link[], now = Date.now()
       continue;
     }
     for (const l of mine) {
-      const hours = l.last_checked_at
-        ? (now - Date.parse(l.last_checked_at)) / 3600_000
-        : Infinity;
+      const hours = l.last_checked_at ? (now - Date.parse(l.last_checked_at)) / 3600_000 : Infinity;
       if (l.last_error) add(l.last_error, true, l);
       else if (hours > STALE_API_HOURS)
         add(`Sem verificação há mais de ${STALE_API_HOURS} horas.`, true, l);
-      const { sizes, colors } = unmatchedOptions(p, (l.external_variants as SupplierVariantRef[]) ?? []);
+      const { sizes, colors } = unmatchedOptions(
+        p,
+        (l.external_variants as SupplierVariantRef[]) ?? [],
+      );
       const lost = [
         ...(colors.length ? [`cores: ${colors.join(", ")}`] : []),
         ...(sizes.length ? [`tamanhos: ${sizes.join(", ")}`] : []),
