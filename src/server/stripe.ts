@@ -2,6 +2,7 @@ import Stripe from "stripe";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, OrderRow, PaymentStatus } from "@/integrations/supabase/types";
 import { shippingOf } from "@/lib/orders";
+import { HOME_COUNTRY, countryName } from "@/lib/countries";
 import { taxRegion } from "@/lib/shipping";
 
 // Pagamentos com a página de pagamento da Stripe (Checkout). Só servidor.
@@ -63,12 +64,57 @@ export function statusFromSession(
   return asyncFailed ? "failed" : "processing"; // ex.: referência Multibanco emitida
 }
 
+const taxOn = () => process.env["STRIPE_TAX"]?.trim() === "on";
+
+/**
+ * Taxa de IVA do país de entrega, para vendas fora de Portugal (regime IOSS). A página da Stripe
+ * calcula como se tudo saísse da sede em Portugal e não aplica o IOSS, por isso a taxa vai fixa em
+ * cada linha. É criada na Stripe na primeira venda para esse país. Se algo falhar, dá erro: mais
+ * vale não abrir o pagamento do que cobrar com o IVA errado.
+ */
+export async function foreignTaxRate(
+  admin: Admin,
+  country: string | undefined,
+): Promise<string | undefined> {
+  if (!taxOn() || !country || country === HOME_COUNTRY) return undefined;
+  const { data, error } = await admin
+    .from("shipping_countries")
+    .select("vat_rate")
+    .eq("code", country)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error(`Sem taxa de IVA para ${country}`);
+  const percentage = Number(data.vat_rate);
+  const { data: rates } = await stripe().taxRates.list({
+    active: true,
+    inclusive: true,
+    limit: 100,
+  });
+  const saved = rates.find(
+    (r) => r.metadata?.["loja_pais"] === country && r.percentage === percentage,
+  );
+  if (saved) return saved.id;
+  const created = await stripe().taxRates.create(
+    {
+      display_name: "IVA",
+      description: `IVA ${countryName(country)} (IOSS)`,
+      country,
+      percentage,
+      inclusive: true,
+      tax_type: "vat",
+      metadata: { loja_pais: country },
+    },
+    { idempotencyKey: `iva-${country}-${percentage}` },
+  );
+  return created.id;
+}
+
 /**
  * IVA da sessão. A Stripe Tax não calcula a Madeira nem os Açores, por isso essas encomendas usam
  * uma taxa fixa criada na Stripe. Sem essa taxa configurada, segue o cálculo automático.
  */
 export function taxFor(postalCode: string | undefined): { automatic: boolean; rate?: string } {
-  if (process.env["STRIPE_TAX"]?.trim() !== "on") return { automatic: false };
+  if (!taxOn()) return { automatic: false };
   const region = taxRegion(postalCode);
   const rate =
     region === "madeira"
@@ -82,10 +128,12 @@ export function taxFor(postalCode: string | undefined): { automatic: boolean; ra
 export function sessionParams(
   order: PayableOrder,
   lines: Line[],
-  opts: { origin: string; email?: string | undefined },
+  opts: { origin: string; email?: string | undefined; foreignRate?: string | undefined },
 ): Stripe.Checkout.SessionCreateParams {
   const back = `${opts.origin}/order-confirmation?encomenda=${order.id}`;
-  const tax = taxFor(shippingOf(order.shipping).postal_code);
+  const tax = opts.foreignRate
+    ? { automatic: false, rate: opts.foreignRate }
+    : taxFor(shippingOf(order.shipping).postal_code);
   const rates = tax.rate ? { tax_rates: [tax.rate] } : {};
   const shippingCents = toCents(order.shipping_cost);
   return {
@@ -215,8 +263,9 @@ export async function startPayment(
     }
   }
 
+  const foreignRate = await foreignTaxRate(admin, shippingOf(order.shipping).country);
   const session = await stripe().checkout.sessions.create(
-    sessionParams(order, lines, opts),
+    sessionParams(order, lines, { ...opts, foreignRate }),
     // Dois cliques seguidos dão a mesma sessão, nunca dois pagamentos.
     { idempotencyKey: `encomenda-${order.id}-${order.stripe_session_id ?? "1"}` },
   );

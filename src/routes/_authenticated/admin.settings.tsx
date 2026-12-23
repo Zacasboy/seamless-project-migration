@@ -1,3 +1,4 @@
+import { CountryShippingPanel } from "@/components/admin/CountryShippingPanel";
 import { MfaDevices } from "@/components/admin/MfaDevices";
 import { UnusedImagesPanel } from "@/components/admin/UnusedImagesPanel";
 import { createFileRoute } from "@tanstack/react-router";
@@ -78,6 +79,7 @@ function Page() {
     <>
       <AdminHeader title="Definições" intro="Aspeto da loja e estado da configuração." />
       <ThemePanel />
+      <CountryShippingPanel />
       <MfaDevices />
       <UnusedImagesPanel />
       <Panel className="p-0">

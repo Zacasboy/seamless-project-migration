@@ -379,13 +379,13 @@ export const aliexpressAdapter: SupplierAdapter = {
     }
   },
   fetchProduct: getProduct,
-  async fetchShipping(id, skuId) {
+  async fetchShipping(id, skuId, country = "PT") {
     const result = await businessCall(
       "aliexpress.ds.freight.query",
       {
         queryDeliveryReq: JSON.stringify({
           quantity: 1,
-          shipToCountry: "PT",
+          shipToCountry: country,
           productId: id,
           ...(skuId && /^\d+$/.test(skuId) ? { selectedSkuId: skuId } : {}),
           language: "pt_PT",

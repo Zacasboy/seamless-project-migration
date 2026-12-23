@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { COUNTRY_CODES } from "@/lib/countries";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireAdmin } from "@/lib/admin-guard";
 import type { Database, SupplierVariantRef } from "@/integrations/supabase/types";
@@ -597,4 +598,14 @@ export const refreshSupplierShipping = createServerFn({ method: "POST" })
       else out.noShipping++;
     }
     return out;
+  });
+
+/** Quanto custa ao fornecedor enviar cada produto publicado para um país. Só consulta, não grava. */
+export const quoteCountryShipping = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => z.object({ country: z.enum(COUNTRY_CODES) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { quoteCountry } = await import("@/server/supplier-sync");
+    return quoteCountry(context.supabase, data.country);
   });

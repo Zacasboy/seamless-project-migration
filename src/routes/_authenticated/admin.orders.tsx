@@ -14,6 +14,7 @@ import { checkOrderSupplierStock } from "@/lib/suppliers.functions";
 import type { OrderStatus } from "@/integrations/supabase/types";
 import { euro } from "@/lib/cart";
 import { saveOrder } from "@/lib/order-admin.functions";
+import { foreignCountry } from "@/lib/countries";
 import {
   ORDER_STATUS,
   PAYMENT_STATUS,
@@ -324,6 +325,9 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
                 {sh.address ?? "—"}
                 <br />
                 {sh.postal_code} {sh.city}
+                {foreignCountry(sh.country) && (
+                  <strong className="block">{foreignCountry(sh.country)}</strong>
+                )}
               </dd>
               {sh.nif && (
                 <>
