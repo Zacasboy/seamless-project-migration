@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useCart } from "@/lib/cart";
 import { reopenConsent } from "@/lib/consent";
 import { SITE, isPending } from "@/lib/site";
-import { supabase } from "@/integrations/supabase/client";
+import { withSupabase } from "@/integrations/supabase/lazy";
 
 import { CATEGORIES } from "@/lib/taxonomy";
 import { useQuery } from "@tanstack/react-query";
@@ -19,11 +19,15 @@ const ALL_SHOP = CATEGORIES.filter((c) => c.name !== "Coordenados").map((c) => (
 
 function useSignedIn() {
   const [signedIn, setSignedIn] = useState(false);
-  useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSignedIn(!!s));
-    return () => data.subscription.unsubscribe();
-  }, []);
+  useEffect(
+    () =>
+      withSupabase((supabase) => {
+        void supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
+        const { data } = supabase.auth.onAuthStateChange((_e, s) => setSignedIn(!!s));
+        return () => data.subscription.unsubscribe();
+      }),
+    [],
+  );
   return signedIn;
 }
 

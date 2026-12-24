@@ -65,6 +65,28 @@ export function cutoutMap(p: PhotoSource): CutoutMap {
   return out;
 }
 
+/**
+ * O que a loja precisa de saber sobre as fotografias: sem os recortes por verificar ou rejeitados nem
+ * as notas do painel. Segue em todas as páginas, por isso convém ser pequeno.
+ */
+export function publicCutouts(p: PhotoSource): CutoutMap {
+  const out: CutoutMap = {};
+  for (const [original, e] of Object.entries(cutoutMap(p))) {
+    const cor = e.cor ? { cor: e.cor } : {};
+    if (e.estado === "aprovado")
+      out[original] = {
+        tipo: e.tipo,
+        estado: e.estado,
+        ...(e.url ? { url: e.url } : {}),
+        ...(e.origem === AI_ORIGIN ? { origem: e.origem } : {}),
+        ...cor,
+      };
+    else if (e.estado === "descartado" || e.cor)
+      out[original] = { tipo: "fundo", estado: e.estado, ...cor };
+  }
+  return out;
+}
+
 /** ai: imagem criada com IA; a loja indica-o junto à fotografia. */
 export type StorePhoto = { src: string; cutout: boolean; ai?: boolean };
 

@@ -208,7 +208,7 @@ function ComfyPanel() {
                 Imagem nova: use um workflow com «Load Image» (fotografia do produto) e escreva <code className="bg-[var(--plate)] px-1">{"{{descricao}}"}</code>{" "}
                 no texto positivo. Exporte em formato API.
               </li>
-              <li>Cole os ficheiros abaixo e use «Testar ligação». O Chrome pode pedir autorização para aceder à rede local: aceite.</li>
+              <li>Cole os ficheiros abaixo e use «Testar ligação». O Chrome pode pedir autorização para aceder à rede local: aceite. Se a ligação for bloqueada, recarregue esta página e tente de novo.</li>
             </ol>
             <div>
               <Label htmlFor="c-base">Endereço do ComfyUI</Label>

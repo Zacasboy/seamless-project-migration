@@ -1,4 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
+import { loadSupabase } from "@/integrations/supabase/lazy";
 import { attribute, deviceOf, type Attribution } from "@/lib/attribution";
 import { getVisitorCountry } from "@/lib/geo.functions";
 import { shouldSkipTracking } from "@/lib/track-filter";
@@ -59,13 +59,22 @@ export function track(event: TrackEvent, data: { path?: string; productId?: stri
       device: deviceOf(window.innerWidth),
       value: typeof data.value === "number" && Number.isFinite(data.value) ? Math.round(data.value * 100) / 100 : null,
     };
-    void s.country.then((country) => send({ ...row, country }, event));
+    void Promise.all([s.country, loadSupabase()]).then(
+      ([country, supabase]) => send(supabase, { ...row, country }, event),
+      () => {},
+    );
   } catch {
     /* a medição nunca pode partir a loja */
   }
 }
 
-function send(row: Record<string, unknown> & { path: string; product_id: string | null; referrer: string | null }, event: TrackEvent) {
+type Client = Awaited<ReturnType<typeof loadSupabase>>;
+
+function send(
+  supabase: Client,
+  row: Record<string, unknown> & { path: string; product_id: string | null; referrer: string | null },
+  event: TrackEvent,
+) {
   // O pedido só é enviado quando o resultado é pedido (then): sem isto nada era registado.
   const insert = (r: Record<string, unknown>) =>
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- colunas novas fora dos tipos gerados

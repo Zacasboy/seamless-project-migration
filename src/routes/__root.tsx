@@ -13,14 +13,15 @@ import { useEffect, type ReactNode } from "react";
 import { trackView } from "@/lib/track";
 
 import appCss from "../styles.css?url";
-import { supabase } from "@/integrations/supabase/client";
+import { withSupabase } from "@/integrations/supabase/lazy";
 import { CartProvider } from "@/lib/cart";
 import { Toaster } from "@/components/ui/sonner";
-import { QuickView } from "@/components/product/QuickView";
+import { QuickViewHost } from "@/components/product/QuickViewHost";
 import { CookieBanner } from "@/components/CookieBanner";
 import { trackAnalyticsPage } from "@/lib/consent";
 import { SITE } from "@/lib/site";
 import { DEFAULT_THEME, storeThemeQuery, useStoreTheme } from "@/lib/theme";
+import { THEME_FONTS } from "@/lib/theme-fonts";
 
 function NotFoundComponent() {
   return (
@@ -97,7 +98,7 @@ function PendingComponent() {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
@@ -110,12 +111,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "format-detection", content: "telephone=no" },
     ],
     links: [
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=EB+Garamond:wght@400;500&family=Hanken+Grotesk:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Inter:wght@400;500;700&display=swap",
-      },
+      ...(THEME_FONTS[loaderData ?? DEFAULT_THEME] ?? []).map((href) => ({
+        rel: "preload",
+        as: "font",
+        type: "font/woff2",
+        href,
+        crossOrigin: "anonymous" as const,
+      })),
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
@@ -163,23 +165,26 @@ function RootComponent() {
 
   useEffect(() => {
     let user: string | null | undefined;
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      const previous = user;
-      user = session?.user.id ?? null;
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      // O Supabase repete SIGNED_IN sempre que se volta a este separador. Com a mesma conta nada
-      // mudou: sem isto, a página e todas as consultas abertas eram pedidas outra vez.
-      if (event === "SIGNED_IN" && user === previous) return;
-      router.invalidate();
-      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
+    return withSupabase((supabase) => {
+      const { data } = supabase.auth.onAuthStateChange((event, session) => {
+        const previous = user;
+        user = session?.user.id ?? null;
+        if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+        // O Supabase repete SIGNED_IN sempre que se volta a este separador. Com a mesma conta nada
+        // mudou: sem isto, a página e todas as consultas abertas eram pedidas outra vez.
+        if (event === "SIGNED_IN" && user === previous) return;
+        router.invalidate();
+        if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
+      });
+      return () => data.subscription.unsubscribe();
     });
-    return () => data.subscription.unsubscribe();
   }, [router, queryClient]);
 
   useEffect(() => trackAnalyticsPage(path), [path]);
   // Medição própria: todas as páginas da loja (a de produto regista-se a si própria, com o artigo).
   useEffect(() => {
-    if (!path.startsWith("/admin") && !path.startsWith("/product/") && !path.startsWith("/api")) trackView(path);
+    if (!path.startsWith("/admin") && !path.startsWith("/product/") && !path.startsWith("/api"))
+      trackView(path);
   }, [path]);
 
   const isAdmin = path.startsWith("/admin");
@@ -192,7 +197,7 @@ function RootComponent() {
         ) : (
           <StoreTheme>
             <Outlet />
-            <QuickView />
+            <QuickViewHost />
             <CookieBanner />
           </StoreTheme>
         )}

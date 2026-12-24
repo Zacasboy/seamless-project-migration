@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, redirect, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { StoreLayout } from "@/components/StoreLayout";
@@ -6,6 +6,8 @@ import { ProductCard } from "@/components/ProductCard";
 import { Button } from "@/components/ui/button";
 import { getProduct, productsQuery, STORE_STALE_MS, type Product } from "@/lib/products.functions";
 import { euro } from "@/lib/cart";
+import { storePhotos } from "@/lib/photos";
+import { renamedProduct } from "@/lib/renamed-products";
 import { seo } from "@/lib/site";
 import { trackView } from "@/lib/track";
 import { OutfitBoard } from "@/components/OutfitBoard";
@@ -42,11 +44,20 @@ export const Route = createFileRoute("/product/$slug")({
       qc.ensureQueryData(outfitsQuery),
       qc.ensureQueryData(variantsQuery(params.slug)),
     ]);
-    if (!p) throw notFound();
+    if (!p) {
+      const slug = renamedProduct(params.slug);
+      if (slug)
+        throw redirect({ to: "/product/$slug", params: { slug }, search: true, statusCode: 301 });
+      throw notFound();
+    }
+    const photos = storePhotos(p);
     return {
-      title: p.meta_title || p.title,
+      // O meta title já traz a marca ("… | Pallessiani") e seo() volta a juntá-la.
+      title: (p.meta_title || p.title).replace(/\s*[|—–-]\s*Pallessiani\s*$/i, "") || p.title,
       description: (p.meta_description || p.description || p.title).slice(0, 160),
       slug: p.slug,
+      // Um recorte sem fundo fica mal numa partilha: primeiro, uma fotografia com fundo.
+      image: (photos.find((x) => !x.cutout) ?? photos[0])?.src,
     };
   },
   head: ({ loaderData }) => {
@@ -60,6 +71,7 @@ export const Route = createFileRoute("/product/$slug")({
       title: loaderData.title,
       description: loaderData.description,
       path: `/product/${loaderData.slug}`,
+      image: loaderData.image,
     });
     return { ...s, meta: [...s.meta, { property: "og:type", content: "product" }] };
   },

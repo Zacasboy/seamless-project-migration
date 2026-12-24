@@ -47,6 +47,7 @@ export function useQuickView() {
   const prepare = useCallback(
     (slug: string) => {
       void queryClient.prefetchQuery(variantsQuery(slug));
+      void loadQuickViewShell();
       void loadQuickView();
     },
     [queryClient],
@@ -54,4 +55,5 @@ export function useQuickView() {
   return { open, prepare };
 }
 
+export const loadQuickViewShell = () => import("./QuickView");
 export const loadQuickView = () => import("./QuickViewPanel");

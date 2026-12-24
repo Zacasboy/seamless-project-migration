@@ -1,4 +1,5 @@
 import { productImage } from "@/lib/images";
+import { Photo } from "@/components/Photo";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -34,12 +35,10 @@ export function ProductImage({
   const text = alt ?? (product.image_alt?.trim() || product.title);
   if (src) {
     return (
-      <img
+      <Photo
         src={src}
         alt={text}
         loading={loading}
-        decoding="async"
-        fetchPriority={loading === "eager" ? "high" : "auto"}
         sizes={sizes ?? "(min-width: 768px) 25vw, 50vw"}
         width={600}
         height={800}
