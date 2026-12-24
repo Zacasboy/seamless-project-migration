@@ -18,14 +18,17 @@ function lookupCountry(): Promise<string | null> {
   return Promise.race([getVisitorCountry().catch(() => null), timeout]);
 }
 
+/** UUID v4 aleatório. Os navegadores antigos não têm randomUUID, mas têm getRandomValues. */
+export function randomId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
+    (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0]! & (15 >> (Number(c) / 4)))).toString(16),
+  );
+}
+
 function current() {
   if (session) return session;
-  const id =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
-          (Number(c) ^ (Math.random() * 16) >> (Number(c) / 4)).toString(16),
-        );
+  const id = randomId();
   session = {
     id,
     attr: attribute({ url: location.href, referrer: document.referrer || null, host: location.hostname }),
