@@ -90,7 +90,7 @@ function Page() {
               <option value="comfyui-nova">ComfyUI: imagem nova</option>
             </select>
             <BatchPhotoButton engine={engine} onDone={() => void q.refetch()} />
-            <BatchPhotoButton engine={engine} scope="com-fundo" onDone={() => void q.refetch()} />
+            <BatchPhotoButton engine={engine} scope="todas" onDone={() => void q.refetch()} />
           </div>
         }
       />

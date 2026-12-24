@@ -229,10 +229,17 @@ export function ProductPhotoPanel({ row, setRow }: { row: Row; setRow: (r: Row) 
 
 type Lite = { id: string; title: string; gallery: string[] | null; image_url: string | null; photo_cutouts?: unknown };
 
-/** O que falta tratar, e o que hoje fica com fundo, por ter pessoa, ou com um recorte rejeitado. */
-export type BatchScope = "por-tratar" | "com-fundo";
-const inScope = (e: PhotoEntry | undefined, scope: BatchScope) =>
-  scope === "por-tratar" ? !e : (e?.tipo === "fundo" && e.estado !== "descartado") || e?.estado === "rejeitado";
+/**
+ * O que falta tratar, ou tudo o que ainda não tem imagem limpa: sem tratamento, com fundo, recorte
+ * rejeitado ou recorte por verificar. O que já foi aprovado sem fundo, criado com IA ou descartado não se refaz.
+ */
+export type BatchScope = "por-tratar" | "todas";
+export function inScope(e: PhotoEntry | undefined, scope: BatchScope) {
+  if (!e) return true;
+  if (scope === "por-tratar" || e.estado === "descartado") return false;
+  if (e.estado === "rejeitado" || e.tipo === "fundo") return true;
+  return e.estado === "pendente" && e.origem === "replicate";
+}
 /** Custo máximo por fotografia, em euros (recorte, verificação e, se for preciso, imagem nova). */
 const MAX_COST: Partial<Record<Engine, number>> = { auto: 0.07, "replicate-ia": 0.07, replicate: 0.0015 };
 // Produtos tratados ao mesmo tempo; dentro de cada um as fotografias vão uma a uma, para não se sobreporem.
@@ -269,12 +276,12 @@ export function BatchPhotoButton({
       return;
     }
     const jobs = (data ?? [])
-      // Refazer custa dinheiro: só os artigos à venda.
-      .filter((p) => scope === "por-tratar" || p["published"])
+      // Primeiro os artigos à venda: se o crédito acabar, ficam para o fim os rascunhos.
+      .sort((a, b) => Number(!!b["published"]) - Number(!!a["published"]))
       .map((p) => ({ p, photos: productPhotos(p).filter((u) => inScope(cutoutMap(p)[u], scope)) }))
       .filter((j) => j.photos.length);
     if (jobs.length) setPlan(jobs);
-    else toast.success(scope === "por-tratar" ? "Não há fotografias por tratar." : "Não há fotografias com fundo para refazer.");
+    else toast.success(scope === "por-tratar" ? "Não há fotografias por tratar." : "Todas as fotografias já estão tratadas.");
   };
 
   const start = async (jobs: Job[]) => {
@@ -346,7 +353,7 @@ export function BatchPhotoButton({
   }
   return (
     <Button variant="outline" type="button" onClick={prepare}>
-      {scope === "por-tratar" ? "Tratar fotografias por tratar" : "Refazer as que têm fundo (à venda)"}
+      {scope === "por-tratar" ? "Tratar fotografias por tratar" : "Tratar todos os produtos"}
     </Button>
   );
 }
