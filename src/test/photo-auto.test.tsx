@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach } from "vitest";
-import { PhotoReviewCard } from "@/components/admin/ProductPhotos";
+import { inScope, PhotoReviewCard } from "@/components/admin/ProductPhotos";
 import { alreadyReshot, processProductPhoto } from "@/lib/cutout-flow";
 import { keptPhotos, parseEntry, storePhotos, type CutoutMap } from "@/lib/photos";
 import { galleryPhotos } from "@/lib/variants";
@@ -99,6 +99,25 @@ describe("tratamento automático de uma fotografia", () => {
       origem: "replicate",
       nota: expect.stringContaining("Sem verificação"),
     });
+  });
+
+  it("«Tratar todos» não volta a pagar o que já está resolvido", () => {
+    const e = (o: object) => ({ tipo: "recorte", estado: "aprovado", url: A, ...o }) as never;
+    const again = [
+      undefined,
+      e({ tipo: "fundo" }),
+      e({ estado: "rejeitado" }),
+      e({ estado: "pendente", origem: "replicate" }),
+    ];
+    const done = [
+      e({}),
+      e({ estado: "pendente", origem: "replicate-ia" }),
+      e({ estado: "descartado" }),
+      e({ tipo: "fundo", estado: "descartado" }),
+    ];
+    expect(again.map((x) => inScope(x, "todas"))).toEqual([true, true, true, true]);
+    expect(done.map((x) => inScope(x, "todas"))).toEqual([false, false, false, false]);
+    expect(inScope(e({ tipo: "fundo" }), "por-tratar")).toBe(false);
   });
 
   it("só evita repetir quando sabe que a cor é a mesma", () => {
