@@ -1,7 +1,7 @@
 // Variantes de um produto na loja: que cores e tamanhos existem, quais têm stock e que fotografias
 // mostrar em cada cor. Lógica pura (sem pedidos), partilhada pela vista rápida, pela página do
 // produto e pelos conjuntos. Os dados vêm de variants.functions.ts.
-import { cutoutMap, productPhotos, storePhotos, type StorePhoto } from "@/lib/photos";
+import { cutoutMap, keptPhotos, productPhotos, storePhotos, type StorePhoto } from "@/lib/photos";
 
 export type StoreVariant = {
   color: string | null; // nome da cor na loja
@@ -120,6 +120,8 @@ export function galleryPhotos(
     if (photos.some((x) => x.color === color)) continue;
     const supplier = data.colorImages[color];
     const src =
+      // Uma descartada só volta se a cor ficasse sem nenhuma imagem.
+      keptPhotos(p).find((u) => confirmed.get(u) === color) ??
       productPhotos(p).find((u) => confirmed.get(u) === color) ??
       (supplier && (confirmedByKey.get(photoKey(supplier)) ?? color) === color ? supplier : null);
     if (src && !photos.some((x) => x.src === src)) photos.push({ src, cutout: false, color });

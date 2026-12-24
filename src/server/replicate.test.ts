@@ -36,6 +36,35 @@ describe("BiRefNet na Replicate", () => {
     expect(create.auth).toBe("Bearer r8_test");
   }, 25000);
 
+  it("aceita fotografias servidas como image/jpg e envia-as como image/jpeg", async () => {
+    vi.stubGlobal("fetch", async () => new Response(new Uint8Array([0xff, 0xd8, 0xff]), { headers: { "content-type": "image/jpg" } }));
+    const { toReplicateInput } = await import("./replicate");
+    expect(await toReplicateInput("https://fornecedor.example.com/a.jpg")).toBe("data:image/jpeg;base64,/9j/");
+  });
+
+  it("cria a imagem só da peça e passa ao modelo de reserva se o primeiro não existir", async () => {
+    vi.stubEnv("REPLICATE_API_TOKEN", "r8_test");
+    const used: string[] = [];
+    let cut: Record<string, unknown> = {};
+    vi.stubGlobal("fetch", async (u: string, init?: RequestInit) => {
+      if (u.endsWith("/models/sprited/birefnet")) return json({ latest_version: { id: "v1" } });
+      if (u.includes("/models/google/")) {
+        used.push(u.split("/google/")[1]!);
+        if (u.includes("nano-banana-2")) return json({ detail: "not found" }, 404);
+        return json({ id: "a", status: "succeeded", output: "https://replicate.delivery/ia.png" });
+      }
+      if (u.endsWith("/v1/predictions")) {
+        cut = JSON.parse(init!.body as string).input;
+        return json({ id: "b", status: "succeeded", output: "https://replicate.delivery/cut.png" });
+      }
+      return new Response(new Uint8Array([0x89, 0x50]), { headers: { "content-type": "image/png" } });
+    });
+    const { reshootProduct } = await import("./replicate");
+    expect((await reshootProduct(["https://x.supabase.co/a.png"], "Polo", "front"))[0]).toBe(0x89);
+    expect(used).toEqual(["nano-banana-2/predictions", "nano-banana/predictions"]);
+    expect(cut["image"]).toBe("https://replicate.delivery/ia.png");
+  });
+
   it("explica a falta da chave e a falta de saldo", async () => {
     const { birefnetCutout } = await import("./replicate");
     await expect(birefnetCutout("https://a/b.jpg")).rejects.toThrow(/REPLICATE_API_TOKEN/);
@@ -233,7 +262,7 @@ describe("BiRefNet na Replicate", () => {
     vi.stubGlobal("fetch", async () => json({ detail: "gone" }, 410));
     const { detectOutfitPieces } = await import("./replicate");
     await expect(detectOutfitPieces("https://x.supabase.co/ia.png", ["https://x.supabase.co/a.png"], [{ title: "Casaco" }])).rejects.toThrow(
-      /Nenhum modelo de deteção respondeu.*sem token do AI Gateway.*respondeu 410: gone/,
+      /Nenhum modelo de visão respondeu.*sem token do AI Gateway.*respondeu 410: gone/,
     );
   });
 

@@ -1,17 +1,19 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, X } from "lucide-react";
+import { Check, Trash2, Undo2, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { processProductPhoto, setEntry, type Engine } from "@/lib/cutout-flow";
-import { cutoutMap, productPhotos, type PhotoEntry } from "@/lib/photos";
+import { AI_ORIGIN, cutoutMap, productPhotos, type PhotoEntry } from "@/lib/photos";
 import { cn } from "@/lib/utils";
 
 type Row = Record<string, unknown>;
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Não foi possível tratar a fotografia.");
 
 export const ENGINE_LABEL: Record<Engine, string> = {
+  auto: "Tratar automaticamente (recorta, cria ou descarta)",
+  "replicate-ia": "Criar imagem só da peça com IA (~0,06 €)",
   replicate: "Recortar com BiRefNet (Replicate)",
   navegador: "Recortar no navegador (grátis)",
   comfyui: "Recortar com ComfyUI",
@@ -20,14 +22,25 @@ export const ENGINE_LABEL: Record<Engine, string> = {
 
 const STATE_LABEL = (e: PhotoEntry | undefined) => {
   if (!e) return { text: "Por tratar", tone: "text-muted-foreground" };
-  const what = e.tipo === "recorte" ? "Recorte" : e.tipo === "foto" ? "Imagem nova" : "Original com fundo";
+  const what = e.origem === AI_ORIGIN ? "Criada com IA" : e.tipo === "recorte" ? "Recorte" : e.tipo === "foto" ? "Imagem nova" : "Original com fundo";
   if (e.estado === "aprovado") return { text: `${what} · aprovado`, tone: "text-[var(--success,#2f6b3a)]" };
+  if (e.estado === "descartado") return { text: "Descartada · fora da loja", tone: "text-muted-foreground" };
   if (e.estado === "rejeitado") return { text: `${what} · rejeitado`, tone: "text-destructive" };
   return { text: `${what} · por verificar`, tone: "text-[var(--warning,#8a5a00)]" };
 };
 
 export const describe = (p: Row) =>
   [p["title"], p["garment_type"], (p["color_options"] as string[] | undefined)?.[0]].filter(Boolean).join(", ");
+
+const colorCount = (p: Row) => (p["color_options"] as string[] | null)?.length ?? 0;
+
+/** Sai da loja, mas guarda o resultado e a cor para poder ser recuperada. */
+const discarded = (e: PhotoEntry | undefined): PhotoEntry => {
+  const { nota: _, ...rest } = e ?? { tipo: "fundo" as const, origem: "original" };
+  return { ...rest, estado: "descartado" };
+};
+/** Volta a «Por verificar»: com o recorte que tinha ou, sem ele, a original com fundo. */
+const recovered = ({ nota: _, ...e }: PhotoEntry): PhotoEntry => ({ ...e, estado: "pendente" });
 
 /**
  * Cartão de verificação de uma fotografia: original à esquerda, resultado à direita (sobre o fundo
@@ -67,7 +80,7 @@ export function PhotoReviewCard({
   const set = (v: PhotoEntry | null) => run(() => setEntry(id, photo, v));
   const redo = (engine: Engine) =>
     run(() =>
-      processProductPhoto(id, photo, { engine, force: "recorte", description: describe(product), onStatus: setBusy }),
+      processProductPhoto(id, photo, { engine, map: cutoutMap(product), oneColor: colorCount(product) <= 1, force: "recorte", description: describe(product), onStatus: setBusy }),
     );
   const st = STATE_LABEL(entry);
   const colors = (product["color_options"] as string[] | null) ?? [];
@@ -98,12 +111,12 @@ export function PhotoReviewCard({
               <img src={result} alt="" loading="lazy" className={cn("h-full w-full", entry?.tipo === "recorte" ? "object-contain p-2" : "object-cover")} />
             ) : (
               <span className="grid h-full place-items-center p-2 text-center text-muted-foreground">
-                {entry?.tipo === "fundo" ? "Fica a original" : "Sem resultado"}
+                {entry?.estado === "descartado" ? "Descartada" : entry?.tipo === "fundo" ? "Fica a original" : "Sem resultado"}
               </span>
             )}
             {busy && <span className="absolute inset-0 grid place-items-center bg-card/80 p-2 text-center">{busy}</span>}
           </button>
-          <figcaption className="mt-0.5 text-muted-foreground">Na loja {result ? "(toque: xadrez)" : ""}</figcaption>
+          <figcaption className="mt-0.5 text-muted-foreground">{entry?.estado === "descartado" ? "Resultado" : "Na loja"} {result ? "(toque: xadrez)" : ""}</figcaption>
         </figure>
       </div>
       <div className="mt-2 flex items-center justify-between gap-2">
@@ -115,13 +128,19 @@ export function PhotoReviewCard({
           </label>
         )}
       </div>
+      {entry?.nota && entry.estado !== "aprovado" && <p className="mt-1 text-muted-foreground">{entry.nota}</p>}
       <div className="mt-2 flex flex-wrap gap-1">
-        {entry && entry.estado !== "aprovado" && (
+        {entry?.estado === "descartado" && (
+          <Button size="sm" type="button" disabled={!!busy} onClick={() => set(recovered(entry))}>
+            <Undo2 className="mr-1 h-3.5 w-3.5" /> Recuperar
+          </Button>
+        )}
+        {entry && entry.estado !== "aprovado" && entry.estado !== "descartado" && (
           <Button size="sm" type="button" disabled={!!busy} onClick={() => set({ ...entry, estado: "aprovado" })}>
             <Check className="mr-1 h-3.5 w-3.5" /> Aprovar
           </Button>
         )}
-        {entry && entry.estado !== "rejeitado" && entry.tipo !== "fundo" && (
+        {entry && entry.estado !== "rejeitado" && entry.estado !== "descartado" && entry.tipo !== "fundo" && (
           <Button size="sm" variant="outline" type="button" disabled={!!busy} onClick={() => set({ ...entry, estado: "rejeitado" })}>
             <X className="mr-1 h-3.5 w-3.5" /> Rejeitar
           </Button>
@@ -129,6 +148,11 @@ export function PhotoReviewCard({
         {!(entry?.tipo === "fundo" && entry.estado === "aprovado") && (
           <Button size="sm" variant="ghost" type="button" disabled={!!busy} onClick={() => set({ tipo: "fundo", estado: "aprovado", origem: "original" })}>
             Usar original com fundo
+          </Button>
+        )}
+        {entry?.estado !== "descartado" && (
+          <Button size="sm" variant="ghost" type="button" disabled={!!busy} onClick={() => set(discarded(entry))}>
+            <Trash2 className="mr-1 h-3.5 w-3.5" /> Descartar
           </Button>
         )}
       </div>
@@ -205,16 +229,36 @@ export function ProductPhotoPanel({ row, setRow }: { row: Row; setRow: (r: Row) 
 
 type Lite = { id: string; title: string; gallery: string[] | null; image_url: string | null; photo_cutouts?: unknown };
 
-/** Trata todas as fotografias ainda por tratar; o resultado fica por verificar. */
-export function BatchPhotoButton({ engine = "replicate", onDone }: { engine?: Engine; onDone?: () => void }) {
+/** O que falta tratar, e o que hoje fica com fundo, por ter pessoa, ou com um recorte rejeitado. */
+export type BatchScope = "por-tratar" | "com-fundo";
+const inScope = (e: PhotoEntry | undefined, scope: BatchScope) =>
+  scope === "por-tratar" ? !e : (e?.tipo === "fundo" && e.estado !== "descartado") || e?.estado === "rejeitado";
+/** Custo máximo por fotografia, em euros (recorte, verificação e, se for preciso, imagem nova). */
+const MAX_COST: Partial<Record<Engine, number>> = { auto: 0.07, "replicate-ia": 0.07, replicate: 0.0015 };
+// Produtos tratados ao mesmo tempo; dentro de cada um as fotografias vão uma a uma, para não se sobreporem.
+const PARALLEL = 3;
+
+type Job = { p: Lite & Row; photos: string[] };
+
+/** Trata as fotografias por tratar, ou refaz as que ficaram com fundo; o resultado fica por verificar. */
+export function BatchPhotoButton({
+  engine = "auto",
+  scope = "por-tratar",
+  onDone,
+}: {
+  engine?: Engine;
+  scope?: BatchScope;
+  onDone?: () => void;
+}) {
   const qc = useQueryClient();
+  const [plan, setPlan] = useState<Job[] | null>(null);
   const [state, setState] = useState<{ done: number; total: number; current: string } | null>(null);
   const stop = useRef(false);
 
-  const start = async () => {
+  const prepare = async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- coluna nova fora dos tipos gerados
     const { data, error } = (await (supabase.from("products") as any)
-      .select("id,title,garment_type,color_options,gallery,image_url,photo_cutouts")
+      .select("id,title,garment_type,color_options,gallery,image_url,photo_cutouts,published")
       .order("created_at")) as { data: (Lite & Row)[] | null; error: { message: string } | null };
     if (error) {
       toast.error(
@@ -224,31 +268,49 @@ export function BatchPhotoButton({ engine = "replicate", onDone }: { engine?: En
       );
       return;
     }
-    const jobs = (data ?? []).flatMap((p) => {
-      const map = cutoutMap(p);
-      return productPhotos(p).filter((u) => !map[u]).map((u) => ({ p, u }));
-    });
-    if (!jobs.length) {
-      toast.success("Não há fotografias por tratar.");
-      return;
-    }
+    const jobs = (data ?? [])
+      // Refazer custa dinheiro: só os artigos à venda.
+      .filter((p) => scope === "por-tratar" || p["published"])
+      .map((p) => ({ p, photos: productPhotos(p).filter((u) => inScope(cutoutMap(p)[u], scope)) }))
+      .filter((j) => j.photos.length);
+    if (jobs.length) setPlan(jobs);
+    else toast.success(scope === "por-tratar" ? "Não há fotografias por tratar." : "Não há fotografias com fundo para refazer.");
+  };
+
+  const start = async (jobs: Job[]) => {
+    setPlan(null);
     stop.current = false;
-    let ok = 0, failed = 0;
-    for (const [i, { p, u }] of jobs.entries()) {
-      if (stop.current) break;
-      setState({ done: i, total: jobs.length, current: p.title });
-      try {
-        await processProductPhoto(p.id, u, { engine, description: describe(p) });
-        ok++;
-      } catch (e) {
-        failed++;
-        if (engine !== "navegador" && failed === 1) toast.error(msg(e));
+    const total = jobs.reduce((n, j) => n + j.photos.length, 0);
+    let ok = 0, failed = 0, dropped = 0;
+    const queue = [...jobs];
+    const treat = async ({ p, photos }: Job) => {
+      let map = cutoutMap(p);
+      for (const u of photos) {
+        if (stop.current) return;
+        setState({ done: ok + failed, total, current: p.title });
+        try {
+          const r = await processProductPhoto(p.id, u, { engine, map, oneColor: colorCount(p) <= 1, description: describe(p) });
+          map = cutoutMap({ photo_cutouts: r.map });
+          ok++;
+          if (r.entry.estado === "descartado") dropped++;
+        } catch (e) {
+          failed++;
+          if (failed === 1) toast.error(msg(e));
+          // Sem chave ou sem saldo, as seguintes falham todas da mesma maneira.
+          if (/saldo|REPLICATE_API_TOKEN/.test(msg(e))) stop.current = true;
+        }
       }
-    }
+    };
+    const worker = async () => {
+      for (let j = queue.shift(); j && !stop.current; j = queue.shift()) await treat(j);
+    };
+    await Promise.all(Array.from({ length: engine.startsWith("comfyui") || engine === "navegador" ? 1 : PARALLEL }, worker));
     setState(null);
     void qc.invalidateQueries({ queryKey: ["admin"] });
     onDone?.();
-    toast.success(`${ok} fotografias tratadas e por verificar${failed ? `, ${failed} com erro` : ""}.`);
+    toast.success(
+      `${ok} fotografias tratadas${dropped ? `, ${dropped} descartadas` : ""}${failed ? `, ${failed} com erro` : ""}.`,
+    );
   };
 
   if (state)
@@ -263,9 +325,28 @@ export function BatchPhotoButton({ engine = "replicate", onDone }: { engine?: En
         </Button>
       </div>
     );
+  if (plan) {
+    const total = plan.reduce((n, j) => n + j.photos.length, 0);
+    const cost = MAX_COST[engine];
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-sm" role="status">
+        <span>
+          {total} {total === 1 ? "fotografia" : "fotografias"}
+          {cost ? `, no máximo ${(total * cost).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : ", grátis"}. Deixe
+          a página aberta.
+        </span>
+        <Button size="sm" type="button" onClick={() => void start(plan)}>
+          Começar
+        </Button>
+        <Button size="sm" variant="outline" type="button" onClick={() => setPlan(null)}>
+          Cancelar
+        </Button>
+      </div>
+    );
+  }
   return (
-    <Button variant="outline" type="button" onClick={start}>
-      Tratar fotografias por tratar
+    <Button variant="outline" type="button" onClick={prepare}>
+      {scope === "por-tratar" ? "Tratar fotografias por tratar" : "Refazer as que têm fundo (à venda)"}
     </Button>
   );
 }

@@ -1,6 +1,8 @@
 // BiRefNet (MIT) na Replicate: recorte de fotografias de produto no servidor (~0,0015 $ por foto).
 // A chave fica só na Vercel (REPLICATE_API_TOKEN); nunca vai para o navegador.
 import { detectPrompt, outfitPrompt, type OutfitGap, type OutfitItem, type OutfitShot } from "./outfit-prompts";
+import { imageType, isReadable } from "./image-type";
+import { reshootPrompt } from "./photo-prompts";
 import { readLimited, safeFetch } from "./safe-fetch";
 
 const API = "https://api.replicate.com/v1";
@@ -125,10 +127,11 @@ export async function toReplicateInput(imageUrl: string): Promise<string> {
       "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36",
     },
   });
-  const type = (r.headers.get("content-type") ?? "").split(";")[0]!.trim();
-  if (!r.ok || !type.startsWith("image/")) throw new Error(`Não foi possível ler a fotografia do fornecedor (${r.status}).`);
-  if (!/^image\/(jpeg|png|webp|gif)$/i.test(type)) throw new Error(`O fornecedor enviou a fotografia num formato que a Replicate não lê (${type}).`);
+  if (!r.ok) throw new Error(`Não foi possível ler a fotografia do fornecedor (${r.status}).`);
   const bytes = await readLimited(r, SOURCE_MAX, "Fotografia demasiado grande (máx. 8 MB).");
+  const type = imageType(r.headers.get("content-type"), bytes);
+  if (!type.startsWith("image/")) throw new Error("O endereço do fornecedor não devolveu uma fotografia.");
+  if (!isReadable(type)) throw new Error(`O fornecedor enviou a fotografia num formato que a Replicate não lê (${type}).`);
   if (bytes.byteLength <= INLINE_MAX) return `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
   const form = new FormData();
   const ext = type.split("/")[1] ?? "jpg";
@@ -151,6 +154,35 @@ export async function birefnetCutout(imageUrl: string): Promise<Uint8Array> {
     input: { image, variant: "general", output_format: "cutout", refine_fg: true },
   });
   return (await download(out)).bytes;
+}
+
+/** Modelos oficiais que criam a imagem do produto, do preferido para o de reserva. */
+const RESHOOT_MODELS: { model: string; extra: Record<string, unknown> }[] = [
+  { model: "google/nano-banana-2", extra: { resolution: "1K" } },
+  { model: "google/nano-banana", extra: {} },
+];
+
+/**
+ * Cria uma imagem só da peça a partir das fotografias do próprio produto (a primeira manda na cor e na
+ * vista) e tira-lhe o fundo. Devolve o PNG recortado.
+ */
+export async function reshootProduct(references: string[], product: string, view: string, color?: string): Promise<Uint8Array> {
+  const images = await Promise.all(references.slice(0, 6).map(toReplicateInput));
+  const prompt = reshootPrompt(product, view, color);
+  let last: unknown;
+  for (const { model, extra } of RESHOOT_MODELS) {
+    try {
+      const out = await predict(`${API}/models/${model}/predictions`, {
+        input: { prompt, image_input: images, aspect_ratio: "1:1", output_format: "png", ...extra },
+      });
+      return await birefnetCutout(out);
+    } catch (e) {
+      // Só passa ao modelo de reserva se este deixou de existir ou não aceita estes campos.
+      if (!isGone(e) && !isRefused(e)) throw e;
+      last = e;
+    }
+  }
+  throw last;
 }
 
 /** O modelo recusou o formato pedido (422)? Então repete com o formato das imagens de entrada. */
@@ -220,7 +252,11 @@ async function searchGeminiModels(): Promise<string[]> {
  */
 export async function detectOutfitPieces(photo: string, references: string[], items: OutfitItem[], catalog: OutfitItem[] = []) {
   const refs = references.slice(0, 8);
-  const prompt = detectPrompt(items.slice(0, refs.length), catalog.slice(0, 60));
+  return askVision(detectPrompt(items.slice(0, refs.length), catalog.slice(0, 60)), [photo, ...refs]);
+}
+
+/** Pergunta a um modelo de visão sobre as imagens dadas e devolve o texto (JSON) da resposta. */
+export async function askVision(prompt: string, photos: string[]): Promise<string> {
   // 1.º: Vercel AI Gateway (catálogo estável de modelos, autenticado pelo próprio projeto na Vercel).
   let gatewayFail = "";
   const { gatewayToken, gatewayVision, GATEWAY_VISION_MODELS, modelOnlyRefusal } = await import("./ai-gateway");
@@ -228,7 +264,7 @@ export async function detectOutfitPieces(photo: string, references: string[], it
   if (gt) {
     for (const model of GATEWAY_VISION_MODELS) {
       try {
-        return await gatewayVision(model, prompt, [photo, ...refs], gt);
+        return await gatewayVision(model, prompt, photos, gt);
       } catch (e) {
         gatewayFail = e instanceof Error ? e.message : String(e);
         // Sem acesso ou sem crédito: os outros modelos do Gateway também falham.
@@ -238,7 +274,7 @@ export async function detectOutfitPieces(photo: string, references: string[], it
     }
   } else gatewayFail = "sem token do AI Gateway (AI_GATEWAY_API_KEY ou OIDC da Vercel)";
   // 2.º: Replicate.
-  const images = await Promise.all([photo, ...refs].map(toReplicateInput));
+  const images = await Promise.all(photos.map(toReplicateInput));
   const input = { prompt, images, temperature: 0 };
   const tried = new Set<string>();
   let last: unknown = null;
@@ -266,11 +302,11 @@ export async function detectOutfitPieces(photo: string, references: string[], it
   if (out === undefined) {
     const why = last instanceof Error ? ` (${last.message})` : "";
     throw new Error(
-      `Nenhum modelo de deteção respondeu. AI Gateway da Vercel: ${gatewayFail}. Replicate${why}: tentados ${[...tried].join(", ")}.`,
+      `Nenhum modelo de visão respondeu. AI Gateway da Vercel: ${gatewayFail}. Replicate${why}: tentados ${[...tried].join(", ")}.`,
     );
   }
   // Os modelos de texto da Replicate devolvem o texto aos bocados (lista de strings).
   const text = Array.isArray(out) ? out.map(String).join("") : typeof out === "string" ? out : "";
-  if (!text.trim()) throw new Error("A deteção das peças não devolveu resposta.");
+  if (!text.trim()) throw new Error("O modelo de visão não devolveu resposta.");
   return text;
 }

@@ -18,18 +18,22 @@ export function productPhotos(p: PhotoSource) {
  * Tratamento de cada fotografia (products.photo_cutouts), por endereço da fotografia original:
  * - recorte: PNG sem fundo; foto: imagem nova com fundo (ComfyUI); fundo: fica a original.
  * Nada aparece na loja sem estar "aprovado" (verificação no painel).
+ * "descartado": sem recorte possível nem imagem nova fiel; sai da loja e pode ser recuperada.
+ * - nota: porque ficou assim (verificação automática). vista: frente ou costas, na imagem criada.
  * - cor: a cor do produto que a fotografia mostra, confirmada à mão (vale mais do que a do fornecedor).
  * Valores antigos (texto) continuam válidos: "fundo" = original aprovada; endereço = recorte por rever.
  */
 export type PhotoKind = "recorte" | "foto" | "fundo";
-export type PhotoState = "pendente" | "aprovado" | "rejeitado";
-export type PhotoEntry = { url?: string; tipo: PhotoKind; estado: PhotoState; origem?: string; cor?: string };
+export type PhotoState = "pendente" | "aprovado" | "rejeitado" | "descartado";
+export type PhotoEntry = { url?: string; tipo: PhotoKind; estado: PhotoState; origem?: string; cor?: string; nota?: string; vista?: string };
 export type CutoutMap = Record<string, PhotoEntry>;
 export const KEEP_BACKGROUND = "fundo";
 
 const HTTPS = /^https:\/\/\S+$/;
 const KINDS = ["recorte", "foto", "fundo"];
-const STATES = ["pendente", "aprovado", "rejeitado"];
+const STATES = ["pendente", "aprovado", "rejeitado", "descartado"];
+/** Imagem criada com IA a partir das fotografias do produto (a loja diz isso ao cliente). */
+export const AI_ORIGIN = "replicate-ia";
 
 export function parseEntry(v: unknown): PhotoEntry | null {
   if (v === KEEP_BACKGROUND) return { tipo: "fundo", estado: "aprovado" };
@@ -45,6 +49,8 @@ export function parseEntry(v: unknown): PhotoEntry | null {
     ...(url ? { url } : {}),
     ...(typeof o["origem"] === "string" ? { origem: o["origem"] } : {}),
     ...(typeof o["cor"] === "string" && o["cor"] ? { cor: o["cor"] } : {}),
+    ...(typeof o["nota"] === "string" && o["nota"] ? { nota: o["nota"] } : {}),
+    ...(typeof o["vista"] === "string" && o["vista"] ? { vista: o["vista"] } : {}),
   };
 }
 
@@ -59,7 +65,16 @@ export function cutoutMap(p: PhotoSource): CutoutMap {
   return out;
 }
 
-export type StorePhoto = { src: string; cutout: boolean };
+/** ai: imagem criada com IA; a loja indica-o junto à fotografia. */
+export type StorePhoto = { src: string; cutout: boolean; ai?: boolean };
+
+/** Fotografias não descartadas. Se foram todas, fica a primeira: um artigo nunca aparece sem imagem. */
+export function keptPhotos(p: PhotoSource) {
+  const list = productPhotos(p);
+  const map = cutoutMap(p);
+  const kept = list.filter((u) => map[u]?.estado !== "descartado");
+  return kept.length ? kept : list.slice(0, 1);
+}
 
 /**
  * Fotografias para a loja, no estilo das grandes marcas: recortes aprovados sobre o fundo da loja e,
@@ -67,15 +82,15 @@ export type StorePhoto = { src: string; cutout: boolean };
  * Produtos sem recortes aprovados mostram as fotografias originais.
  */
 export function storePhotos(p: PhotoSource): StorePhoto[] {
-  const list = productPhotos(p);
+  const list = keptPhotos(p);
   const map = cutoutMap(p);
   const ok = (u: string) => (map[u]?.estado === "aprovado" ? map[u] : undefined);
   const cut = list.flatMap((u) => {
     const e = ok(u);
-    return e?.tipo === "recorte" && e.url ? [e.url] : [];
+    return e?.tipo === "recorte" && e.url ? [{ src: e.url, cutout: true, ...(e.origem === AI_ORIGIN ? { ai: true } : {}) }] : [];
   });
   if (!cut.length) return list.map((src) => ({ src, cutout: false }));
-  const out: StorePhoto[] = cut.map((src) => ({ src, cutout: true }));
+  const out: StorePhoto[] = [...cut];
   const generated = list.map(ok).find((e) => e?.tipo === "foto" && e.url)?.url;
   const withBg = generated ?? list.find((u) => ok(u)?.tipo === "fundo");
   if (withBg) out.splice(1, 0, { src: withBg, cutout: false });
@@ -90,17 +105,19 @@ export function cutoutFor(p: PhotoSource, photo?: string) {
   return storePhotos(p).find((x) => x.cutout)?.src;
 }
 
+const isDraft = (e: PhotoEntry) => e.estado !== "rejeitado" && e.estado !== "descartado";
+
 /** Para compor conjuntos no painel: aceita também recortes ainda por rever (não rejeitados). */
 export function draftCutoutFor(p: PhotoSource, photo?: string) {
   const map = cutoutMap(p);
   const e = photo ? map[photo] : undefined;
-  if (e && e.tipo === "recorte" && e.url && e.estado !== "rejeitado") return e.url;
+  if (e && e.tipo === "recorte" && e.url && isDraft(e)) return e.url;
   const approved = cutoutFor(p, photo);
   if (approved) return approved;
   // Qualquer recorte ainda por verificar, pela ordem da galeria.
   for (const u of productPhotos(p)) {
     const x = map[u];
-    if (x && x.tipo === "recorte" && x.url && x.estado !== "rejeitado") return x.url;
+    if (x && x.tipo === "recorte" && x.url && isDraft(x)) return x.url;
   }
   return undefined;
 }
@@ -108,7 +125,7 @@ export function draftCutoutFor(p: PhotoSource, photo?: string) {
 /** Fotografias que servem para recortar (não marcadas como foto com pessoa/cenário). */
 export function productOnlyPhotos(p: PhotoSource) {
   const map = cutoutMap(p);
-  return productPhotos(p).filter((u) => map[u]?.tipo !== "fundo");
+  return productPhotos(p).filter((u) => map[u]?.tipo !== "fundo" && map[u]?.estado !== "descartado");
 }
 
 /** Endereço de um recorte guardado pela loja (e não uma fotografia original ou uma imagem de conjunto). */

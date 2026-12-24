@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireAdmin } from "@/lib/admin-guard";
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { parseEntry } from "@/lib/photos";
+import { cutoutMap, parseEntry, productPhotos } from "@/lib/photos";
 import { readLimited, safeFetch, safeUrl } from "@/server/safe-fetch";
 
 // Recortes (fotografias sem fundo) para os quadros dos conjuntos.
@@ -13,7 +13,7 @@ import { readLimited, safeFetch, safeUrl } from "@/server/safe-fetch";
 
 type StoredEntry =
   | string
-  | { tipo: string; estado: string; url?: string; origem?: string; cor?: string };
+  | { tipo: string; estado: string; url?: string; origem?: string; cor?: string; nota?: string; vista?: string };
 export type StoredMap = Record<string, StoredEntry>;
 
 export const CUTOUT_BUCKET = "outfit-cutouts";
@@ -35,9 +35,11 @@ export const fetchPhotoForCutout = createServerFn({ method: "POST" })
       signal: AbortSignal.timeout(20_000),
       headers: { Accept: "image/avif,image/webp,image/png,image/jpeg,image/*" },
     });
-    const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim();
-    if (!res.ok || !type.startsWith("image/")) throw new Error("Não foi possível ler a fotografia.");
+    if (!res.ok) throw new Error("Não foi possível ler a fotografia.");
     const buf = Buffer.from(await readLimited(res, MAX_SOURCE, "Fotografia demasiado grande (máx. 8 MB)."));
+    const { imageType } = await import("@/server/image-type");
+    const type = imageType(res.headers.get("content-type"), buf);
+    if (!type.startsWith("image/")) throw new Error("Não foi possível ler a fotografia.");
     return { dataUrl: `data:${type};base64,${buf.toString("base64")}` };
   });
 
@@ -90,10 +92,12 @@ export const setPhotoTreatment = createServerFn({ method: "POST" })
           z
             .object({
               tipo: z.enum(["recorte", "foto", "fundo"]),
-              estado: z.enum(["pendente", "aprovado", "rejeitado"]),
+              estado: z.enum(["pendente", "aprovado", "rejeitado", "descartado"]),
               url: z.string().regex(/^https:\/\/\S+$/).max(2000).optional(),
-              origem: z.enum(["replicate", "navegador", "comfyui", "comfyui-nova", "original"]).optional(),
+              origem: z.enum(["replicate", "replicate-ia", "navegador", "comfyui", "comfyui-nova", "original"]).optional(),
               cor: z.string().trim().max(80).optional(),
+              nota: z.string().trim().max(240).optional(),
+              vista: z.enum(["frente", "costas", "outra"]).optional(),
             })
             .refine((v) => v.tipo === "fundo" || !!v.url, "Falta o endereço da imagem."),
         ]),
@@ -128,6 +132,22 @@ export const setPhotoTreatment = createServerFn({ method: "POST" })
     return { photo_cutouts: map as StoredMap };
   });
 
+/** Corta à volta da peça e guarda o PNG no armazenamento da loja. */
+async function storeCutout(productId: string, raw: Uint8Array, suffix: string) {
+  const { cropPng, isPng } = await import("@/server/png-crop");
+  if (!isPng(raw)) throw new Error("A Replicate devolveu um formato inesperado (não PNG).");
+  const { png, coverage } = cropPng(raw);
+  if (png.byteLength > MAX_CUTOUT) throw new Error("Recorte demasiado grande.");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const safeId = productId.replace(/[^a-zA-Z0-9-]/g, "");
+  const path = `${safeId}/${Date.now().toString(36)}-${suffix}.png`;
+  const up = await supabaseAdmin.storage
+    .from(CUTOUT_BUCKET)
+    .upload(path, png, { contentType: "image/png", cacheControl: "31536000", upsert: false });
+  if (up.error) throw new Error("Não foi possível guardar o recorte.");
+  return { url: supabaseAdmin.storage.from(CUTOUT_BUCKET).getPublicUrl(path).data.publicUrl, coverage };
+}
+
 /**
  * Recorte com BiRefNet na Replicate: corre no servidor, corta à volta da peça e guarda o PNG.
  * Fica "pendente" até ser aprovado em Painel → Fotografias.
@@ -141,22 +161,80 @@ export const replicateCutout = createServerFn({ method: "POST" })
     await assertAdmin(context);
     safeUrl(data.photo);
     const { birefnetCutout } = await import("@/server/replicate");
-    const { cropPng, isPng } = await import("@/server/png-crop");
-    const raw = await birefnetCutout(data.photo);
-    if (!isPng(raw)) throw new Error("A Replicate devolveu um formato inesperado (não PNG).");
-    const { png, coverage } = cropPng(raw);
-    if (png.byteLength > MAX_CUTOUT) throw new Error("Recorte demasiado grande.");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const safeId = data.productId.replace(/[^a-zA-Z0-9-]/g, "");
-    const path = `${safeId}/${Date.now().toString(36)}-birefnet.png`;
-    const up = await supabaseAdmin.storage
-      .from(CUTOUT_BUCKET)
-      .upload(path, png, { contentType: "image/png", cacheControl: "31536000", upsert: false });
-    if (up.error) throw new Error("Não foi possível guardar o recorte.");
-    const url = supabaseAdmin.storage.from(CUTOUT_BUCKET).getPublicUrl(path).data.publicUrl;
+    const { url, coverage } = await storeCutout(data.productId, await birefnetCutout(data.photo), "birefnet");
     // Peça que ocupa quase toda a foto ou quase nada: provavelmente foto de pessoa/cenário.
     const doubtful = coverage > 0.6 || coverage < 0.02;
     return { url, doubtful };
+  });
+
+const PHOTO_ID = z.object({ productId: z.string().min(1).max(64), photo: z.string().regex(/^https:\/\/\S+$/).max(2000) });
+
+/** Produto e fotografia pedidos; recusa endereços que não sejam deste produto. */
+async function readProduct(id: string, photo: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const r = await (supabaseAdmin as unknown as SupabaseClient)
+    .from("products")
+    .select("title,garment_type,color_options,gallery,image_url,image_key,photo_cutouts")
+    .eq("id", id)
+    .maybeSingle();
+  if (r.error || !r.data) throw new Error("Não foi possível ler o produto.");
+  const row = r.data as Parameters<typeof cutoutMap>[0] & { title: string; garment_type?: string | null };
+  if (!productPhotos(row).includes(photo)) throw new Error("Esta fotografia não é deste produto.");
+  return { row, name: [row.title, row.garment_type].filter(Boolean).join(", ") };
+}
+const isStored = (u: string) => /(^|\.)supabase\.co$/i.test(new URL(u).hostname);
+
+/** Vê se o recorte mostra a peça inteira e sozinha. null = o modelo não respondeu de forma clara. */
+export const checkCutout = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => PHOTO_ID.extend({ cutout: z.string().url().max(2000) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    if (!isStored(data.cutout)) throw new Error("O recorte tem de estar guardado na loja.");
+    const { name } = await readProduct(data.productId, data.photo);
+    const { askVision } = await import("@/server/replicate");
+    const { cutoutCheckPrompt, parseCutoutCheck } = await import("@/server/photo-prompts");
+    return { check: parseCutoutCheck(await askVision(cutoutCheckPrompt(name), [data.photo, data.cutout])) };
+  });
+
+/** Fotografias do produto para criar a imagem nova: a pedida, depois as da mesma cor e, no fim, as outras. */
+function references(row: Parameters<typeof cutoutMap>[0], photo: string) {
+  const map = cutoutMap(row);
+  const cor = map[photo]?.cor;
+  const others = productPhotos(row).filter((u) => u !== photo && map[u]?.estado !== "descartado");
+  const same = cor ? others.filter((u) => map[u]?.cor === cor) : [];
+  return { cor, refs: [photo, ...same, ...others.filter((u) => !same.includes(u))].slice(0, 6) };
+}
+
+/**
+ * Imagem só da peça, criada a partir das fotografias do próprio produto e sem fundo.
+ * Fica por comparar com as originais: só vai para a loja depois de aprovada à mão.
+ */
+export const reshootProductPhoto = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => PHOTO_ID.extend({ view: z.enum(["frente", "costas", "outra"]) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { row, name } = await readProduct(data.productId, data.photo);
+    const { cor, refs } = references(row, data.photo);
+    for (const u of refs) safeUrl(u);
+    const { reshootProduct } = await import("@/server/replicate");
+    const view = { frente: "front", costas: "back", outra: "other" }[data.view];
+    return storeCutout(data.productId, await reshootProduct(refs, name, view, cor), "ia");
+  });
+
+/** Compara a imagem criada com as fotografias originais. null = decidir à mão. */
+export const checkFidelity = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => PHOTO_ID.extend({ image: z.string().url().max(2000) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    if (!isStored(data.image)) throw new Error("A imagem tem de estar guardada na loja.");
+    const { row, name } = await readProduct(data.productId, data.photo);
+    const { askVision } = await import("@/server/replicate");
+    const { fidelityPrompt, parseFidelity } = await import("@/server/photo-prompts");
+    const { refs } = references(row, data.photo);
+    return { check: parseFidelity(await askVision(fidelityPrompt(name), [data.image, ...refs.slice(0, 4)])) };
   });
 
 const ITEM = z.object({ title: z.string().min(1).max(120), kind: z.string().max(60).optional() });
