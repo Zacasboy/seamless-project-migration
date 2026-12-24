@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StoreLayout } from "@/components/StoreLayout";
+import { Turnstile, type Captcha } from "@/components/Turnstile";
 import { currentPath } from "@/lib/legacy-paths";
+import { PASSWORD_HINT, passwordProblem } from "@/lib/password";
 import { seo } from "@/lib/site";
 
 // Só aceita caminhos internos (impede redirecionamentos para outros sites); os antigos passam ao endereço atual.
@@ -34,7 +36,10 @@ const AUTH_ERRORS: Record<string, string> = {
     "Já existe uma conta com este email. Entre ou recupere a palavra-passe.",
   "Password should be at least": "A palavra-passe é demasiado curta.",
   "rate limit": "Demasiadas tentativas. Aguarde alguns minutos e tente de novo.",
+  "Password should contain": PASSWORD_HINT,
   "weak password": "Escolha uma palavra-passe mais forte.",
+  captcha:
+    "Não foi possível confirmar que não é um robô. Tente de novo ou desative bloqueadores de anúncios nesta página.",
 };
 
 const translate = (m: string) =>
@@ -68,15 +73,17 @@ function AuthPage() {
   const [error, setError] = useState("");
   const [fieldErr, setFieldErr] = useState<{ email?: string; password?: string }>({});
   const [done, setDone] = useState("");
+  const [captcha, setCaptcha] = useState<Captcha>({ status: "loading" });
+  const [captchaRound, setCaptchaRound] = useState(0);
 
   function validate() {
     const f: typeof fieldErr = {};
     if (mode !== "new" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()))
       f.email = "Indique um email válido.";
     if (mode !== "reset") {
-      if ((mode === "up" || mode === "new") && password.length < 10)
-        f.password = "Use pelo menos 10 caracteres.";
-      else if (!password) f.password = "Indique a palavra-passe.";
+      const problem = mode === "up" || mode === "new" ? passwordProblem(password) : null;
+      if (!password) f.password = "Indique a palavra-passe.";
+      else if (problem) f.password = problem;
     }
     setFieldErr(f);
     return Object.keys(f).length === 0;
@@ -87,6 +94,13 @@ function AuthPage() {
     setError("");
     setDone("");
     if (!validate()) return;
+    // Mudar a palavra-passe já exige sessão e não leva CAPTCHA. Se o widget falhou, o pedido segue
+    // sem código: quem decide é o Supabase.
+    if (mode !== "new" && captcha.status === "loading") {
+      setError("Aguarde a verificação de segurança, ou marque a caixa se ela aparecer.");
+      return;
+    }
+    const token = captcha.status === "ok" ? { captchaToken: captcha.token } : {};
     setBusy(true);
     try {
       const origin = window.location.origin;
@@ -94,6 +108,7 @@ function AuthPage() {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
+          options: token,
         });
         if (error) throw error;
         await nav({ to: redirect ?? "/account" });
@@ -101,7 +116,7 @@ function AuthPage() {
         const { error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { emailRedirectTo: origin + (redirect ?? "/account") },
+          options: { emailRedirectTo: origin + (redirect ?? "/account"), ...token },
         });
         if (error) throw error;
         setDone("Conta criada. Abra o email de confirmação que enviámos para ativar a conta.");
@@ -113,6 +128,7 @@ function AuthPage() {
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: origin + "/auth",
+          ...token,
         });
         if (error) throw error;
         // A mesma mensagem com ou sem conta, para não revelar que emails estão registados.
@@ -124,6 +140,7 @@ function AuthPage() {
       setError(translate(err instanceof Error ? err.message : ""));
     } finally {
       setBusy(false);
+      setCaptchaRound((n) => n + 1); // o código já foi gasto
     }
   }
 
@@ -240,14 +257,13 @@ function AuthPage() {
                         />
                       ))}
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Pelo menos 10 caracteres. Uma frase longa é mais segura do que símbolos.
-                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">{PASSWORD_HINT}</p>
                   </div>
                 )
               )}
             </div>
           )}
+          {mode !== "new" && <Turnstile key={captchaRound} onChange={setCaptcha} />}
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? "A processar…" : mode === "reset" ? "Enviar ligação" : titles[mode]}
           </Button>

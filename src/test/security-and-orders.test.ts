@@ -84,6 +84,11 @@ describe("cabeçalhos de segurança", () => {
     expect(CSP).toContain("frame-ancestors 'none'");
     expect(CSP).toContain("object-src 'none'");
   });
+  it("deixa carregar o CAPTCHA do login", () => {
+    const directive = (name: string) => CSP.split("; ").find((d) => d.startsWith(`${name} `));
+    expect(directive("script-src")).toContain("https://challenges.cloudflare.com");
+    expect(directive("frame-src")).toContain("https://challenges.cloudflare.com");
+  });
 });
 
 describe("morada noutro país", () => {
