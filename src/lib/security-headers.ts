@@ -4,12 +4,15 @@
 const SUPABASE = "https://*.supabase.co wss://*.supabase.co";
 const GA =
   "https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com";
+// CAPTCHA do login (src/components/Turnstile.tsx).
+const TURNSTILE = "https://challenges.cloudflare.com";
 
 export const CSP = [
   "default-src 'self'",
   // 'unsafe-inline' é necessário para os scripts de hidratação do TanStack Start.
   // 'wasm-unsafe-eval' permite o modelo de remoção de fundo (WebAssembly) do painel.
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com ${TURNSTILE}`,
+  `frame-src 'self' ${TURNSTILE}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",

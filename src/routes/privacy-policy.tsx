@@ -84,6 +84,11 @@ function Page() {
           no Reino Unido, país com decisão de adequação da Comissão Europeia.
         </li>
         <li>
+          <b>Cloudflare</b>: endereço IP e dados técnicos do navegador, ao entrar, criar conta ou
+          recuperar a palavra-passe, para distinguir pessoas de robôs (Turnstile). Pode haver
+          transferência para os EUA.
+        </li>
+        <li>
           <b>Google</b>: envio e receção de emails (Gmail), entrada com conta Google, se a usar,
           tipos de letra das páginas (Google Fonts, que recebe o seu endereço IP) e, só se aceitar,
           Google Analytics. Pode haver transferência para os EUA, ao abrigo do EU-US Data Privacy

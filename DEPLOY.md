@@ -74,6 +74,15 @@ Em Supabase › Authentication › URL Configuration:
 - **Site URL:** o domínio final (ou o endereço `*.vercel.app` enquanto não houver domínio).
 - **Redirect URLs:** `https://<domínio>/**` e `https://*-<equipa>.vercel.app/**` para os previews.
 
+CAPTCHA do login (Cloudflare Turnstile):
+1. A chave do site está em `src/components/Turnstile.tsx`. O widget tem de incluir os hostnames da loja.
+2. Com esse código já publicado, em Supabase › Authentication › Attack Protection: ativar o CAPTCHA, escolher
+   **Turnstile** e colar a Secret Key. Ativar antes de publicar bloqueia os logins com palavra-passe.
+3. Para voltar atrás, desligar essa opção. Nos previews (`*.vercel.app` fora do widget) só funciona a entrada com Google.
+
+Palavra-passe: mínimo de 10 caracteres, com maiúsculas, minúsculas, números e símbolos. Ao mudar esta regra no
+Supabase, mudar também `src/lib/password.ts`.
+
 ## 7. Passar para o Pro
 
 Settings › Billing › Upgrade (necessário quando a loja começar a vender: o Hobby é só para uso pessoal ou não comercial).
