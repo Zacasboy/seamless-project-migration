@@ -71,11 +71,13 @@ const taxOn = () => process.env["STRIPE_TAX"]?.trim() === "on";
  * calcula como se tudo saísse da sede em Portugal e não aplica o IOSS, por isso a taxa vai fixa em
  * cada linha. É criada na Stripe na primeira venda para esse país. Se algo falhar, dá erro: mais
  * vale não abrir o pagamento do que cobrar com o IVA errado.
+ * Devolve null para países fora da União (IVA 0 na tabela): a venda não tem IVA, e os direitos de
+ * importação são pagos pelo cliente à entrega. undefined = Portugal, segue as regras de sempre.
  */
 export async function foreignTaxRate(
   admin: Admin,
   country: string | undefined,
-): Promise<string | undefined> {
+): Promise<string | null | undefined> {
   if (!taxOn() || !country || country === HOME_COUNTRY) return undefined;
   const { data, error } = await admin
     .from("shipping_countries")
@@ -85,6 +87,7 @@ export async function foreignTaxRate(
   if (error) throw new Error(error.message);
   if (!data) throw new Error(`Sem taxa de IVA para ${country}`);
   const percentage = Number(data.vat_rate);
+  if (percentage === 0) return null;
   const { data: rates } = await stripe().taxRates.list({
     active: true,
     inclusive: true,
@@ -128,12 +131,15 @@ export function taxFor(postalCode: string | undefined): { automatic: boolean; ra
 export function sessionParams(
   order: PayableOrder,
   lines: Line[],
-  opts: { origin: string; email?: string | undefined; foreignRate?: string | undefined },
+  opts: { origin: string; email?: string | undefined; foreignRate?: string | null | undefined },
 ): Stripe.Checkout.SessionCreateParams {
   const back = `${opts.origin}/order-confirmation?encomenda=${order.id}`;
-  const tax = opts.foreignRate
-    ? { automatic: false, rate: opts.foreignRate }
-    : taxFor(shippingOf(order.shipping).postal_code);
+  const tax: { automatic: boolean; rate?: string | undefined } =
+    opts.foreignRate === null
+      ? { automatic: false }
+      : opts.foreignRate
+        ? { automatic: false, rate: opts.foreignRate }
+        : taxFor(shippingOf(order.shipping).postal_code);
   const rates = tax.rate ? { tax_rates: [tax.rate] } : {};
   const shippingCents = toCents(order.shipping_cost);
   return {

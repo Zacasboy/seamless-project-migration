@@ -115,7 +115,7 @@ describe("morada noutro país", () => {
   });
 
   it("cada país aceita o seu exemplo e recusa zonas fora do IVA da União", () => {
-    expect(COUNTRY_CODES).toHaveLength(27);
+    expect(COUNTRY_CODES).toHaveLength(29);
     for (const c of COUNTRY_CODES) expect(postalCodeError(c, countryOf(c).example)).toBeNull();
     for (const [c, cp] of [
       ["ES", "35001"],
@@ -124,7 +124,34 @@ describe("morada noutro país", () => {
       ["FI", "22100"],
       ["IT", "23041"],
       ["DE", "78266"],
+      ["US", "00901"],
     ] as const)
       expect(postalCodeError(c, cp)).toBe("Ainda não entregamos nesta zona.");
+  });
+});
+
+describe("morada nos EUA", () => {
+  const us = (over: Record<string, string>) =>
+    orderInputSchema.safeParse({
+      items: [{ product_id: "0b7c1c52-6a0e-4c55-9b0b-0d4b0f6f1a11", quantity: 1 }],
+      shipping: {
+        name: "John Smith",
+        phone: "+1 212 555 0100",
+        address: "350 Fifth Avenue",
+        postal_code: "10118",
+        city: "New York",
+        country: "US",
+        state: "NY",
+        ...over,
+      },
+      acceptTerms: true,
+    });
+
+  it("pede o estado e aceita o ZIP de 5 ou 9 dígitos", () => {
+    expect(us({}).success).toBe(true);
+    expect(us({ postal_code: "10118-0110" }).success).toBe(true);
+    expect(us({ state: "" }).success).toBe(false);
+    expect(us({ state: "PR" }).success).toBe(false);
+    expect(us({ postal_code: "1011" }).success).toBe(false);
   });
 });

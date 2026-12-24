@@ -1,7 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { COUNTRY_CODES, HOME_COUNTRY, postalCodeError } from "@/lib/countries";
+import {
+  COUNTRY_CODES,
+  HOME_COUNTRY,
+  countryOf,
+  isUsState,
+  postalCodeError,
+} from "@/lib/countries";
 import { EU_MAX_GOODS } from "@/lib/shipping";
 
 // Validação partilhada pelo formulário (browser) e pelo servidor.
@@ -16,6 +22,7 @@ export const shippingSchema = z
     address: z.string().trim().min(5, "Indique a morada de entrega.").max(200),
     postal_code: z.string().trim().max(12, "Código postal demasiado longo."),
     city: z.string().trim().min(2, "Indique a localidade.").max(80),
+    state: z.string().trim().max(2).optional().default(""),
     nif: z
       .string()
       .trim()
@@ -26,11 +33,13 @@ export const shippingSchema = z
   .superRefine((s, ctx) => {
     const postal = postalCodeError(s.country, s.postal_code);
     if (postal) ctx.addIssue({ code: "custom", path: ["postal_code"], message: postal });
+    if (s.country === "US" && !isUsState(s.state))
+      ctx.addIssue({ code: "custom", path: ["state"], message: "Escolha o estado." });
     if (s.country !== HOME_COUNTRY && !s.phone.startsWith("+"))
       ctx.addIssue({
         code: "custom",
         path: ["phone"],
-        message: "Indique o telefone com indicativo do país, por exemplo +34.",
+        message: `Indique o telefone com o indicativo do país (${countryOf(s.country).dial}).`,
       });
   });
 
@@ -61,7 +70,7 @@ const MESSAGES: Record<string, string> = {
   invalid_quantity: "Quantidade inválida. Cada artigo aceita de 1 a 10 unidades.",
   invalid_shipping: "Os dados de entrega não são válidos. Reveja o formulário.",
   country_unavailable: "Ainda não entregamos neste país.",
-  over_country_limit: `Fora de Portugal, cada encomenda pode ter até ${EU_MAX_GOODS} € em artigos.`,
+  over_country_limit: `Para este país, cada encomenda pode ter até ${EU_MAX_GOODS} € em artigos.`,
   invalid_items: "O carrinho está vazio ou tem demasiados artigos.",
   not_authenticated: "A sua sessão terminou. Entre novamente para concluir.",
 };

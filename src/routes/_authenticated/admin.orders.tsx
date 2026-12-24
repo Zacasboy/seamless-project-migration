@@ -202,7 +202,10 @@ function Page() {
         )}
       </div>
 
-      <OrderDialog order={orders.data?.find((o) => o.id === open) ?? null} onClose={() => setOpen(null)} />
+      <OrderDialog
+        order={orders.data?.find((o) => o.id === open) ?? null}
+        onClose={() => setOpen(null)}
+      />
     </>
   );
 }
@@ -366,6 +369,7 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
                 {sh.address ?? "—"}
                 <br />
                 {sh.postal_code} {sh.city}
+                {sh.state && ` ${sh.state}`}
                 {foreignCountry(sh.country) && (
                   <strong className="block">{foreignCountry(sh.country)}</strong>
                 )}
@@ -411,9 +415,7 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
                       if (!c) return null;
                       return (
                         <li key={i.id} className="flex justify-between gap-3">
-                          <span>
-                            {[i.title, i.color, i.size].filter(Boolean).join(" · ")}
-                          </span>
+                          <span>{[i.title, i.color, i.size].filter(Boolean).join(" · ")}</span>
                           <StatusPill tone={STOCK_CHECK[c.state].tone}>
                             {c.state === "insufficient"
                               ? `Só ${c.available} de ${i.quantity}`
@@ -425,13 +427,15 @@ function OrderDialog({ order, onClose }: { order: Order | null; onClose: () => v
                   </ul>
                   {stockIssues > 0 ? (
                     <p className="text-destructive">
-                      Não confirme a encomenda sem resolver {stockIssues === 1 ? "este artigo" : "estes artigos"} ou
-                      falar com o cliente.
+                      Não confirme a encomenda sem resolver{" "}
+                      {stockIssues === 1 ? "este artigo" : "estes artigos"} ou falar com o cliente.
                     </p>
                   ) : (
                     <p className="text-success">Todos os artigos estão disponíveis.</p>
                   )}
-                  <p className="text-muted-foreground">Verificado em {dateTime(stock.data.checkedAt)}</p>
+                  <p className="text-muted-foreground">
+                    Verificado em {dateTime(stock.data.checkedAt)}
+                  </p>
                 </div>
               )}
             </div>
