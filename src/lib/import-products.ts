@@ -182,20 +182,32 @@ export function mapGender(raw: string, title: string): "mulher" | "homem" | "uni
   return "unisex";
 }
 
+const ENTITIES: Record<string, string> = {
+  "&nbsp;": " ",
+  "&amp;": "&",
+  "&quot;": '"',
+  "&#39;": "'",
+  "&lt;": "<",
+  "&gt;": ">",
+};
+
+/** Passa HTML dos fornecedores a texto simples. O resultado é texto: nunca o inserir como HTML. */
 export function stripHtml(s: string) {
-  return s
-    .replace(/<\s*br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|li|div)>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  let text = s.replace(/<\s*br\s*\/?>/gi, "\n").replace(/<\/(p|li|div)>/gi, "\n");
+  // Repete até não sobrar nada: tirar uma etiqueta pode juntar os pedaços de outra (<scr<b>ipt>).
+  let before: string;
+  do {
+    before = text;
+    text = text.replace(/<[^>]+>/g, "");
+  } while (text !== before);
+  return (
+    text
+      // Uma só passagem: "&amp;lt;" é o texto "&lt;", não o sinal "<".
+      .replace(/&(?:nbsp|amp|quot|#39|lt|gt);/g, (e) => ENTITIES[e] ?? e)
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim()
+  );
 }
 
 export function slugify(s: string) {

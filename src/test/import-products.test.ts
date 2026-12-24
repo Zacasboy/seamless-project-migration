@@ -3,10 +3,26 @@ import {
   guessMapping,
   parseCsv,
   parseNumber,
+  stripHtml,
   toProductRow,
 } from "@/lib/import-products";
 
 const opts = { defaultCategory: "" as const, markupPercent: 100, supplier: "Teste", publish: true };
+
+describe("descrição do fornecedor em texto", () => {
+  it("tira as etiquetas e mantém as quebras de linha", () => {
+    expect(stripHtml("<p>Lã &amp; seda</p><ul><li>Forro</li></ul>1&nbsp;peça<br/>fim")).toBe(
+      "Lã & seda\nForro\n1 peça\nfim",
+    );
+  });
+  it("não deixa etiquetas escondidas dentro de outras", () => {
+    expect(stripHtml("<scr<b>ipt>x</scr<b>ipt>")).not.toMatch(/<\/?script/i);
+    expect(stripHtml("<<b>script>alert(1)<<b>/script>")).not.toMatch(/<\/?script/i);
+  });
+  it("descodifica cada entidade uma só vez", () => {
+    expect(stripHtml("&amp;lt;b&amp;gt; e &lt; 40 cm")).toBe("&lt;b&gt; e < 40 cm");
+  });
+});
 
 describe("importação de produtos", () => {
   it("lê CSV com aspas, ponto e vírgula e quebras de linha", () => {
