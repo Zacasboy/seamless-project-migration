@@ -1,5 +1,6 @@
 // Vercel AI Gateway: modelos de visão (Gemini) sem chave nova. Na Vercel, a função recebe um token
 // OIDC do próprio projeto; fora dela (ou para forçar) usa AI_GATEWAY_API_KEY. Só corre no servidor.
+import { imageType, isReadable } from "./image-type";
 import { readLimited, safeFetch } from "./safe-fetch";
 
 const URL_CHAT = "https://ai-gateway.vercel.sh/v1/chat/completions";
@@ -33,9 +34,10 @@ const PUBLIC = /(^|\.)supabase\.co$/i;
 async function imagePart(url: string) {
   if (PUBLIC.test(new URL(url).hostname)) return { type: "image_url", image_url: { url } };
   const r = await safeFetch(url, { signal: AbortSignal.timeout(20_000), headers: { Accept: "image/jpeg,image/png" } });
-  const type = (r.headers.get("content-type") ?? "").split(";")[0]!.trim();
-  if (!r.ok || !/^image\/(jpeg|png|webp|gif)$/i.test(type)) throw new Error(`Não foi possível ler a fotografia do produto (${r.status}).`);
+  if (!r.ok) throw new Error(`Não foi possível ler a fotografia do produto (${r.status}).`);
   const bytes = await readLimited(r, 6 * 1024 * 1024, "Fotografia demasiado grande (máx. 6 MB).");
+  const type = imageType(r.headers.get("content-type"), bytes);
+  if (!isReadable(type)) throw new Error("A fotografia do produto vem num formato que o modelo não lê.");
   return { type: "image_url", image_url: { url: `data:${type};base64,${Buffer.from(bytes).toString("base64")}` } };
 }
 

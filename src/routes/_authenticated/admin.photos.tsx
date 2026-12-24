@@ -21,6 +21,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "por-tratar", label: "Por tratar" },
   { key: "aprovado", label: "Aprovadas" },
   { key: "rejeitado", label: "Rejeitadas" },
+  { key: "descartado", label: "Descartadas" },
   { key: "todas", label: "Todas" },
 ];
 
@@ -38,7 +39,7 @@ function Page() {
   });
   const [filter, setFilter] = useState<Filter>("pendente");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [engine, setEngine] = useState<Engine>("replicate");
+  const [engine, setEngine] = useState<Engine>("auto");
   const products = q.data ?? [];
 
   const rows = useMemo(
@@ -57,7 +58,7 @@ function Page() {
   const update = (id: string, map: Record<string, unknown>) =>
     qc.setQueryData<P[]>(["admin", "photo-review"], (old) => old?.map((p) => (p.id === id ? { ...p, photo_cutouts: map } : p)));
 
-  const bulk = async (estado: "aprovado" | "rejeitado") => {
+  const bulk = async (estado: "aprovado" | "rejeitado" | "descartado") => {
     const list = visible.filter((r) => selected.has(key(r.p.id, r.u)) && r.e);
     let n = 0;
     for (const r of list) {
@@ -71,7 +72,7 @@ function Page() {
       }
     }
     setSelected(new Set());
-    toast.success(`${n} fotografias ${estado === "aprovado" ? "aprovadas" : "rejeitadas"}.`);
+    toast.success(`${n} fotografias ${{ aprovado: "aprovadas", rejeitado: "rejeitadas", descartado: "descartadas" }[estado]}.`);
   };
 
   return (
@@ -81,13 +82,15 @@ function Page() {
         intro="Verifique cada recorte ou imagem nova antes de aparecer na loja. Toque no resultado para o ver sobre xadrez e encontrar restos de fundo."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <select value={engine} onChange={(e) => setEngine(e.target.value as Engine)} className="h-10 border bg-card px-2 text-sm" aria-label="Como tratar">
-              <option value="replicate">BiRefNet na Replicate (~0,15 € / 100 fotos)</option>
+            <select value={engine} onChange={(e) => setEngine(e.target.value as Engine)} className="h-10 max-w-full border bg-card px-2 text-sm" aria-label="Como tratar">
+              <option value="auto">Automático (até ~0,07 € / foto)</option>
+              <option value="replicate">Só recortar (~0,15 € / 100 fotos)</option>
               <option value="navegador">No navegador (grátis)</option>
               <option value="comfyui">ComfyUI: recorte</option>
               <option value="comfyui-nova">ComfyUI: imagem nova</option>
             </select>
             <BatchPhotoButton engine={engine} onDone={() => void q.refetch()} />
+            <BatchPhotoButton engine={engine} scope="com-fundo" onDone={() => void q.refetch()} />
           </div>
         }
       />
@@ -121,9 +124,18 @@ function Page() {
               <Button size="sm" variant="outline" disabled={!selected.size} onClick={() => bulk("rejeitado")}>
                 Rejeitar {selected.size || ""}
               </Button>
+              <Button size="sm" variant="outline" disabled={!selected.size} onClick={() => bulk("descartado")}>
+                Descartar {selected.size || ""}
+              </Button>
             </div>
           )}
         </div>
+        {filter === "descartado" && (
+          <p className="mt-3 max-w-prose text-sm text-muted-foreground">
+            Fotografias que não deram um recorte limpo nem uma imagem fiel ao artigo. Não aparecem na loja, exceto se um artigo ou uma cor
+            ficasse sem nenhuma imagem. A original não é apagada: use «Recuperar» para a voltar a verificar.
+          </p>
+        )}
         {q.isError && <p role="alert" className="mt-3 text-sm text-destructive">{(q.error as Error).message}</p>}
         {!q.isLoading && visible.length === 0 && (
           <p className="mt-6 text-sm text-muted-foreground">
@@ -153,6 +165,7 @@ function Page() {
         </ul>
         <p className="mt-3 text-xs text-muted-foreground">
           Recortes aprovados aparecem sobre o fundo da loja; imagens novas aprovadas ocupam o lugar da fotografia com fundo.
+          Compare cada imagem criada com IA com a original antes de aprovar: na loja, o cliente vê que foi criada com IA.
         </p>
       </Panel>
     </>

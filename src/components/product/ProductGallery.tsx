@@ -156,7 +156,7 @@ export function ProductGallery({
       </div>
 
       <p aria-live="polite" className="min-h-5 px-4 pt-2 text-xs text-muted-foreground md:px-0">
-        {note}
+        {[note, photo.ai && "Imagem criada com IA a partir das fotografias do artigo."].filter(Boolean).join(" ")}
       </p>
 
       {n > 1 && (
