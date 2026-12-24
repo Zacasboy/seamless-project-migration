@@ -3,6 +3,7 @@ import { z } from "zod";
 import { COUNTRY_CODES } from "@/lib/countries";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireAdmin } from "@/lib/admin-guard";
+import { stripHtml } from "@/lib/import-products";
 import type { Database, SupplierVariantRef } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -254,7 +255,7 @@ export const importSupplierProduct = createServerFn({ method: "POST" })
         slug,
         title: data.title,
         description: (() => {
-          const d = p.description.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 2000);
+          const d = stripHtml(p.description, " ").replace(/\s+/g, " ").trim().slice(0, 2000);
           const specs = specText(p.specs, d);
           return [d, specs].filter(Boolean).join("\n\n").slice(0, 4000);
         })(),

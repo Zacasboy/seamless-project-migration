@@ -191,14 +191,17 @@ const ENTITIES: Record<string, string> = {
   "&gt;": ">",
 };
 
-/** Passa HTML dos fornecedores a texto simples. O resultado é texto: nunca o inserir como HTML. */
-export function stripHtml(s: string) {
+/**
+ * Passa HTML dos fornecedores a texto simples. O resultado é texto: nunca o inserir como HTML.
+ * `gap` fica no lugar de cada etiqueta (um espaço, por exemplo, para não juntar células de tabelas).
+ */
+export function stripHtml(s: string, gap: "" | " " = "") {
   let text = s.replace(/<\s*br\s*\/?>/gi, "\n").replace(/<\/(p|li|div)>/gi, "\n");
   // Repete até não sobrar nada: tirar uma etiqueta pode juntar os pedaços de outra (<scr<b>ipt>).
   let before: string;
   do {
     before = text;
-    text = text.replace(/<[^>]+>/g, "");
+    text = text.replace(/<[^>]+>/g, gap);
   } while (text !== before);
   return (
     text

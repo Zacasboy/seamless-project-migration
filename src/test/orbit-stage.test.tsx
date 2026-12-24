@@ -19,6 +19,8 @@ const reduced = (on: boolean) =>
   }));
 const place = (i: number) =>
   document.querySelector<HTMLElement>(`[data-photo="${i}"]`)!.parentElement!.style.transform;
+// O jsdom normaliza os valores, como os browsers: "0.00%" lê-se "0%" e "0" lê-se "0px".
+const CENTER = "translate3d(0%, 0%, 0px)";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -42,7 +44,7 @@ describe("arco de fotografias", () => {
     // A primeira fotografia de cada cor já está pronta.
     expect(document.querySelectorAll("[data-photo]")).toHaveLength(5);
     rerender(<OrbitStage {...props} index={4} />);
-    expect(place(4)).toContain("translate3d(0.00%, 0.00%, 0)");
+    expect(place(4)).toContain(CENTER);
     expect(screen.getAllByRole("img")).toHaveLength(1);
   });
 
@@ -58,11 +60,11 @@ describe("arco de fotografias", () => {
     const { rerender, container } = render(<OrbitStage {...props} index={0} />);
     const old = () => container.querySelectorAll("img:not([data-photo])").length;
     rerender(<OrbitStage {...props} index={4} />);
-    expect(place(4)).toContain("translate3d(0.00%, 0.00%, 0)");
+    expect(place(4)).toContain(CENTER);
     expect(old()).toBe(5);
     // Outra cor antes de acabar: só fica uma cópia, e manda a última escolha.
     rerender(<OrbitStage {...props} index={2} />);
-    expect(place(2)).toContain("translate3d(0.00%, 0.00%, 0)");
+    expect(place(2)).toContain(CENTER);
     expect(old()).toBe(5);
     fireEvent.load(document.querySelector('[data-photo="2"]')!);
     runs.at(-1)!.onfinish!();

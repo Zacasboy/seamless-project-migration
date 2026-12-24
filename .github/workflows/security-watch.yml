@@ -1,0 +1,56 @@
+# Vigilância diária: pacotes com vulnerabilidades conhecidas (incluindo os indiretos, que os alertas do
+# GitHub não mostram) e permissões da base de dados de produção. Se falhar, o GitHub avisa por email.
+# O repositório é público, e estes registos também: aqui só aparece a regra que falhou, nunca o detalhe.
+name: Vigilância de segurança
+
+on:
+  schedule:
+    - cron: "43 6 * * *" # todos os dias às 06:43 UTC
+  push:
+    branches:
+      - redesign/dark-luxury-no-lovable
+    paths:
+      - "supabase/**"
+      - ".github/workflows/security-watch.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    name: Pacotes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun audit --audit-level=moderate
+
+  permissions:
+    name: Permissões da base de dados
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.repository == 'Zacasboy/seamless-project-migration'
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      PGSSLMODE: require
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar permissões
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Falta o segredo SUPABASE_DB_URL"; exit 1; fi
+          if ! psql "$SUPABASE_DB_URL" -X -q -At -F '|' -v ON_ERROR_STOP=1 \
+            -c "set default_transaction_read_only = on" -f supabase/checks/permissions.sql > problems.txt 2> error.txt; then
+            echo "::error::Não foi possível fazer a verificação (ligação ou consulta falhou)"; exit 1
+          fi
+          if [ -s problems.txt ]; then
+            cut -d '|' -f 1 problems.txt | sort | uniq -c
+            echo "::error::Permissões inseguras. Detalhe: colar supabase/checks/permissions.sql no SQL Editor do Supabase."
+            exit 1
+          fi
+          echo "Permissões certas."

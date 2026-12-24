@@ -12,6 +12,7 @@ import { StatusPill } from "@/components/StatusPill";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { euro } from "@/lib/cart";
+import { randomId } from "@/lib/track";
 import {
   BACKGROUNDS,
   autoLayout,
@@ -94,7 +95,6 @@ const emptyDraft = (): Draft => ({
   aiStatus: "",
   pieces: [],
 });
-const newKey = () => Math.random().toString(36).slice(2, 10);
 
 function useData() {
   const products = useQuery({
@@ -177,7 +177,7 @@ function Page() {
       pieces: ordered.map((it, i) => {
         const p = catalog.find((x) => x.id === it.productId)!;
         const cut = cutoutFor(p);
-        return { key: newKey(), productId: p.id, color: it.color, size: "", image: cut ?? productPhotos(p)[0] ?? "", layout: { ...layouts[i]!, cutout: !!cut } };
+        return { key: randomId(), productId: p.id, color: it.color, size: "", image: cut ?? productPhotos(p)[0] ?? "", layout: { ...layouts[i]!, cutout: !!cut } };
       }),
     };
   };
@@ -613,7 +613,7 @@ function Editor({
   };
   const add = (p: Product) => {
     const piece: Piece = {
-      key: newKey(),
+      key: randomId(),
       productId: p.id,
       color: p.color_options?.[0] ?? "",
       size: "",
@@ -627,7 +627,7 @@ function Editor({
   /** Peça que a IA pôs na fotografia e que existe na loja: entra no conjunto, já com a zona onde foi vista. */
   const addExtra = (p: Product, x: Detection["extras"][number]) => {
     const piece: Piece = {
-      key: newKey(),
+      key: randomId(),
       productId: p.id,
       color: p.color_options?.[0] ?? "",
       size: "",
@@ -677,7 +677,7 @@ function Editor({
       const write = async (row: Record<string, unknown>) =>
         id
           ? outfits.update(row).eq("id", id).select("id").single()
-          : outfits.insert({ ...row, slug: `${slugifyOutfit(draft.title)}-${newKey().slice(0, 4)}` }).select("id").single();
+          : outfits.insert({ ...row, slug: `${slugifyOutfit(draft.title)}-${randomId().slice(0, 4)}` }).select("id").single();
       let r = await write({ ...base, ...extra });
       // Base de dados sem as colunas novas (migration por aplicar): grava o essencial.
       // Base de dados sem as colunas mais recentes: grava sem elas.
