@@ -108,13 +108,23 @@ Portes: aplicar `20261223210000_order_shipping_cost.sql` **antes** de publicar o
 
 ### Entregas noutros países da União Europeia
 
-Estão preparadas mas fechadas. Os portes, o IVA e a abertura de cada país estão na tabela `shipping_countries`;
+Estão preparadas mas fechadas (o plano agora é EUA e Brasil, ver abaixo). Os portes, o IVA e a abertura de cada país estão na tabela `shipping_countries`;
 os portes mudam-se em Painel › Definições. Para abrir, depois do registo IOSS:
 
 1. Juntar **Tax Rates: Write** à chave da Stripe. A loja cria sozinha a taxa de IVA de cada país. A página da
    Stripe não aplica o IOSS a envios de fora da União, por isso não basta registá-lo em Stripe › Tax.
 2. Confirmar as taxas de IVA e os portes, e pôr `active = true` nos países a abrir, com uma migration.
 3. No mesmo PR, rever as frases que dizem "Portugal" na loja, os portes no carrinho e `DELIVERY_MAX_DAYS`.
+
+### Entregas nos Estados Unidos e no Brasil
+
+Preparadas mas fechadas, na mesma tabela `shipping_countries`, com IVA 0: a venda não tem IVA português e o
+cliente paga os direitos de importação à entrega (o checkout avisa). Sem limite por encomenda. Para abrir:
+
+1. Guardar os portes em Painel › Definições, depois de ver o custo no fornecedor.
+2. Pôr `active = true` no país com uma migration. No mesmo PR, rever as frases que dizem "Portugal", os portes
+   no carrinho, `DELIVERY_MAX_DAYS` e os termos (direitos de importação a cargo do cliente).
+3. Brasil: antes de abrir, juntar o CPF de quem recebe, que a alfândega exige.
 
 Enquanto a proteção da Vercel cobrir o domínio, o webhook da Stripe fica bloqueado (401). Nessa fase o estado
 é atualizado quando o cliente regressa à loja; o Multibanco só é confirmado com o webhook a funcionar.

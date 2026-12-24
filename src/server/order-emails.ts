@@ -76,7 +76,7 @@ export async function sendOrderEmail(
         phone: sh.phone ?? "",
         address: [
           sh.address,
-          [sh.postal_code, sh.city].filter(Boolean).join(" "),
+          [sh.postal_code, sh.city, sh.state].filter(Boolean).join(" "),
           foreignCountry(sh.country),
         ]
           .filter(Boolean)

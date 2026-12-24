@@ -6,27 +6,26 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
-import { COUNTRY_CODES, HOME_COUNTRY, countryName, type CountryCode } from "@/lib/countries";
+import { OUTSIDE_EU, countryName, type CountryCode } from "@/lib/countries";
 import { quoteCountryShipping } from "@/lib/suppliers.functions";
 
 const money = (value: number, currency: string) =>
   new Intl.NumberFormat("pt-PT", { style: "currency", currency }).format(value);
 
-const ABROAD = COUNTRY_CODES.filter((c) => c !== HOME_COUNTRY).sort((a, b) =>
-  countryName(a).localeCompare(countryName(b), "pt"),
-);
+/** Mercados que a loja quer abrir fora de Portugal. */
+const ABROAD = OUTSIDE_EU;
 
 /** Definições › Entregas na União Europeia: custo no fornecedor e portes a cobrar, por país. */
 export function CountryShippingPanel() {
   const qc = useQueryClient();
-  const [country, setCountry] = useState<CountryCode>("ES");
+  const [country, setCountry] = useState<CountryCode>("US");
   const [price, setPrice] = useState<string | null>(null);
   const saved = useQuery({
     queryKey: ["admin", "shipping-countries"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("shipping_countries")
-        .select("code, cost, vat_rate, active");
+        .select("code, cost, vat_rate, active, max_goods");
       if (error) throw new Error(error.message);
       return data;
     },
@@ -69,15 +68,14 @@ export function CountryShippingPanel() {
 
   return (
     <Panel>
-      <h2 className="text-xl">Entregas na União Europeia</h2>
+      <h2 className="text-xl">Entregas fora de Portugal</h2>
       <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
         Veja quanto custa ao fornecedor enviar para cada país e guarde os portes que quer cobrar.
-        Guardar um preço não abre o país: as entregas fora de Portugal só abrem depois do registo
-        IOSS.
+        Guardar um preço não abre o país: abrir faz-se à parte, quando os portes estiverem certos.
       </p>
       {saved.isError ? (
         <p className="mt-4 text-sm text-destructive">
-          Falta aplicar a atualização da base de dados 20261224090000_shipping_countries.sql.
+          Falta aplicar a atualização da base de dados 20261224210000_shipping_us_br.sql.
         </p>
       ) : (
         <div className="mt-4 grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_auto_140px_auto]">
@@ -133,7 +131,13 @@ export function CountryShippingPanel() {
         </div>
       )}
       <div className="mt-4 space-y-1 text-sm" aria-live="polite">
-        {row && <p className="text-muted-foreground">IVA do país: {row.vat_rate}%.</p>}
+        {row && (
+          <p className="text-muted-foreground">
+            {row.vat_rate > 0
+              ? `IVA do país: ${row.vat_rate}%.`
+              : "Sem IVA. O cliente paga os direitos de importação à entrega."}
+          </p>
+        )}
         {quote.isPending && <p>Pode demorar até 4 minutos, porque pergunta produto a produto.</p>}
         {quote.data && (
           <>

@@ -21,21 +21,10 @@ type Table<Row, Required extends keyof Row, R extends Rel[] = []> = {
 
 export type AppRole = "admin" | "user";
 export type PaymentStatus =
-  | "unpaid"
-  | "processing"
-  | "paid"
-  | "failed"
-  | "partially_refunded"
-  | "refunded";
+  "unpaid" | "processing" | "paid" | "failed" | "partially_refunded" | "refunded";
 export type OrderStatus = "pending" | "confirmed" | "shipped" | "delivered" | "cancelled";
 export type ReturnKind = "withdrawal" | "defective" | "wrong_item";
-export type ReturnStatus =
-  | "open"
-  | "accepted"
-  | "received"
-  | "refunded"
-  | "replaced"
-  | "rejected";
+export type ReturnStatus = "open" | "accepted" | "received" | "refunded" | "replaced" | "rejected";
 export type ReturnRequestRow = {
   id: string;
   order_id: string;
@@ -84,7 +73,13 @@ export type AgentActionRow = {
   run_id: string | null;
   agent: string;
   op: "create" | "update" | "delete";
-  entity: "products" | "collections" | "marketing_content" | "agent_plans" | "agent_memory" | "store_settings";
+  entity:
+    | "products"
+    | "collections"
+    | "marketing_content"
+    | "agent_plans"
+    | "agent_memory"
+    | "store_settings";
   entity_id: string | null;
   label: string | null;
   before: { [key: string]: Json | undefined } | null;
@@ -129,7 +124,12 @@ export type AgentPlanRow = {
   created_at: string;
   updated_at: string;
 };
-export type AgentMemoryRow = { key: string; value: Json; updated_at: string; updated_by_agent: string | null };
+export type AgentMemoryRow = {
+  key: string;
+  value: Json;
+  updated_at: string;
+  updated_by_agent: string | null;
+};
 
 export type SupplierCredentialRow = {
   provider: string;
@@ -257,6 +257,8 @@ export type ShippingInfo = {
   city?: string;
   /** Código de duas letras. As encomendas antigas não têm: são de Portugal. */
   country?: string;
+  /** Estado, só nos EUA (código de duas letras). */
+  state?: string;
   nif?: string;
 };
 
@@ -368,6 +370,8 @@ export type ShippingCountryRow = {
   code: string;
   cost: number | null;
   vat_rate: number;
+  /** Máximo em artigos por encomenda (IOSS: 150 €). null = sem limite. */
+  max_goods: number | null;
   active: boolean;
   updated_at: string;
 };

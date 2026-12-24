@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { euro, useCart } from "@/lib/cart";
-import { HOME_COUNTRY, countryName, countryOf } from "@/lib/countries";
+import { HOME_COUNTRY, US_STATES, countryName, countryOf, outsideEu } from "@/lib/countries";
 import { SHIPPING_COST } from "@/lib/shipping";
 import { useDeliveryCountries } from "@/lib/delivery-countries";
 import { orderInputSchema, placeOrder } from "@/lib/orders.functions";
@@ -92,6 +92,7 @@ function Checkout() {
         postal_code: "",
         city: "",
         ...form,
+        state: country === "US" ? (form["state"] ?? "") : "",
         nif: abroad ? "" : (form["nif"] ?? ""),
         country,
       },
@@ -219,7 +220,7 @@ function Checkout() {
                     f.key === "postal_code"
                       ? countryOf(country).example
                       : f.key === "phone" && abroad
-                        ? "Com indicativo do país"
+                        ? `${countryOf(country).dial} …`
                         : undefined
                   }
                   value={form[f.key] ?? ""}
@@ -235,6 +236,38 @@ function Checkout() {
                 )}
               </div>
             ))}
+            {country === "US" && (
+              <div>
+                <Label htmlFor="c-state">Estado</Label>
+                <select
+                  id="c-state"
+                  autoComplete="address-level1"
+                  value={form["state"] ?? ""}
+                  onChange={(e) => setForm({ ...form, state: e.target.value })}
+                  aria-invalid={!!errors["state"]}
+                  aria-describedby={errors["state"] ? "e-state" : undefined}
+                  className="mt-1 h-10 w-full border bg-card px-3 aria-[invalid=true]:border-destructive"
+                >
+                  <option value="">Escolha</option>
+                  {Object.entries(US_STATES).map(([code, name]) => (
+                    <option key={code} value={code}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                {errors["state"] && (
+                  <p id="e-state" className="mt-1 text-sm text-destructive">
+                    {errors["state"]}
+                  </p>
+                )}
+              </div>
+            )}
+            {outsideEu(country) && (
+              <p role="note" className="border p-3 text-sm sm:col-span-2">
+                A encomenda é enviada do estrangeiro. Os direitos de importação e a taxa da
+                transportadora não estão incluídos no preço e são pagos por si à entrega.
+              </p>
+            )}
             <div className="sm:col-span-2">
               <Label htmlFor="c-notes">Notas para a entrega (opcional)</Label>
               <Textarea
@@ -259,7 +292,11 @@ function Checkout() {
               />
               <span>
                 Li e aceito os{" "}
-                <Link to="/terms-and-conditions" target="_blank" className="underline underline-offset-4">
+                <Link
+                  to="/terms-and-conditions"
+                  target="_blank"
+                  className="underline underline-offset-4"
+                >
                   termos e condições
                 </Link>{" "}
                 e a{" "}
@@ -311,7 +348,10 @@ function Checkout() {
             <span className="num font-display text-2xl">{euro(cart.total + shippingCost)}</span>
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
-            IVA incluído. O total final é calculado com os preços em vigor no momento da encomenda.
+            {outsideEu(country)
+              ? "Sem IVA. Os direitos de importação são pagos à entrega."
+              : "IVA incluído."}{" "}
+            O total final é calculado com os preços em vigor no momento da encomenda.
           </p>
         </aside>
       </div>

@@ -139,10 +139,12 @@ describe("sessionParams", () => {
   });
 
   it("os portes e o limite mostrados na loja são os que a base de dados cobra", () => {
-    const sql = readFileSync("supabase/migrations/20261224090000_shipping_countries.sql", "utf8");
-    expect(sql).toContain(`('PT', ${SHIPPING_COST}, 23, true)`);
-    expect(sql).toContain(`_total > ${EU_MAX_GOODS} then`);
-    for (const code of COUNTRY_CODES) expect(sql).toContain(`('${code}', `);
+    const read = (f: string) => readFileSync(`supabase/migrations/${f}.sql`, "utf8");
+    const eu = read("20261224090000_shipping_countries");
+    const outside = read("20261224210000_shipping_us_br");
+    expect(eu).toContain(`('PT', ${SHIPPING_COST}, 23, true)`);
+    expect(outside).toContain(`set max_goods = ${EU_MAX_GOODS} where vat_rate > 0`);
+    for (const code of COUNTRY_CODES) expect(eu + outside).toContain(`('${code}', `);
   });
 });
 
@@ -194,6 +196,19 @@ describe("IVA de outro país", () => {
       inclusive: true,
     });
     await expect(foreignTaxRate(db(null), "ES")).rejects.toThrow("Sem taxa de IVA");
+    expect(await foreignTaxRate(db(0), "US")).toBeNull();
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("fora da União a página de pagamento não leva IVA nenhum", () => {
+    vi.stubEnv("STRIPE_TAX", "on");
+    const p = sessionParams(
+      asOrder(row({ shipping: { country: "US", postal_code: "10001" }, shipping_cost: 9 })),
+      LINES,
+      { origin: "https://x.pt", foreignRate: null },
+    );
+    expect(p).not.toHaveProperty("automatic_tax");
+    expect(p.line_items?.some((l) => "tax_rates" in l)).toBe(false);
   });
 
   it("a taxa vai em todas as linhas, portes incluídos, sem cálculo automático", () => {
