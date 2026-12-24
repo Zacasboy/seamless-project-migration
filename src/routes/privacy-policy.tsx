@@ -30,8 +30,8 @@ function Page() {
       <ul>
         <li>
           <b>Conta</b>: email e palavra-passe, guardada de forma cifrada, para lhe dar acesso às
-          suas encomendas. Se entrar com a Google, recebemos dela o seu email, nome e fotografia de
-          perfil. Fundamento: execução do contrato.
+          suas encomendas. Se entrar com a Google, veja «Dados que recebemos da sua conta Google».
+          Fundamento: execução do contrato.
         </li>
         <li>
           <b>Encomendas</b>: nome, telefone, morada, artigos, notas de entrega e NIF, se o indicar,
@@ -53,6 +53,58 @@ function Page() {
       <p>
         Não enviamos newsletters nem publicidade por email. Os emails que recebe são sobre a sua
         conta e as suas encomendas.
+      </p>
+
+      <h2 id="google">Dados que recebemos da sua conta Google</h2>
+      <p>
+        Entrar com a Google é opcional: também pode criar conta com email e palavra-passe. Se
+        escolher «Continuar com Google» em {SITE.name}, tratamos os seus dados da Google assim:
+      </p>
+      <ul>
+        <li>
+          <b>O que recebemos</b>: o seu nome, o endereço de email, a fotografia de perfil e o
+          identificador da sua conta Google. Não recebemos a sua palavra-passe da Google nem temos
+          acesso ao seu Gmail, contactos, calendário ou ficheiros.
+        </li>
+        <li>
+          <b>Para que servem</b>: o email e o identificador servem para criar a sua conta na loja,
+          reconhecê-lo quando volta a entrar e enviar-lhe emails sobre a conta e as encomendas. O
+          nome fica no seu perfil de cliente. A fotografia fica apenas no registo de entrada e não a
+          mostramos na loja.
+        </li>
+        <li>
+          <b>Onde ficam guardados</b>: na base de dados da loja, alojada na Supabase, com acesso
+          limitado a si e à administração da loja.
+        </li>
+        <li>
+          <b>Com quem os partilhamos</b>: não vendemos os dados recebidos da Google, não os usamos
+          para publicidade nem para treinar modelos de inteligência artificial. Só os tratam os
+          serviços de que a loja precisa para funcionar, indicados em «Com quem partilhamos».
+        </li>
+        <li>
+          <b>Como os apagar</b>: escreva para <Fill v={c.email} label="Email" /> a pedir que
+          apaguemos a conta. Apagamos os dados recebidos da Google no prazo de um mês, exceto o que
+          a lei obrigue a conservar nas faturas. Pode também retirar o acesso da loja em{" "}
+          <a
+            href="https://myaccount.google.com/connections"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            myaccount.google.com/connections
+          </a>
+          ; isso impede novas entradas com a Google, mas não apaga a conta na loja.
+        </li>
+      </ul>
+      <p>
+        O uso que fazemos da informação recebida das APIs da Google cumpre a{" "}
+        <a
+          href="https://developers.google.com/terms/api-services-user-data-policy"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Política de Dados do Utilizador dos Serviços de API da Google
+        </a>
+        , incluindo os requisitos de utilização limitada.
       </p>
 
       <h2>Durante quanto tempo</h2>
