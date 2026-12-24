@@ -85,7 +85,15 @@ describe("cache das páginas públicas", () => {
   it("só páginas iguais para todos", () => {
     for (const path of ["/", "/shop?categoria=Malas", "/outfits", "/product/polo-de-algodao"])
       expect(cached(path)).toBe(true);
-    for (const path of ["/account", "/cart", "/checkout", "/auth", "/admin", "/api/x", "/order-confirmation"])
+    for (const path of [
+      "/account",
+      "/cart",
+      "/checkout",
+      "/auth",
+      "/admin",
+      "/api/x",
+      "/order-confirmation",
+    ])
       expect(cached(path)).toBe(false);
   });
 
