@@ -54,7 +54,7 @@ jobs:
 
       # Falha se houver dependências com vulnerabilidades graves conhecidas (N-day).
       - name: Audit dependencies
-        run: bun audit --audit-level=critical
+        run: bun audit --audit-level=high
 
       - name: Build application
         run: bun run build
