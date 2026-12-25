@@ -110,8 +110,8 @@ function CartPage() {
               </Button>
             </div>
             <p className="mt-3 text-sm text-muted-foreground">
-              Inclui {euro(SHIPPING_COST)} de portes de envio. O preço final é confirmado no momento
-              da encomenda, antes do pagamento.
+              Inclui {euro(SHIPPING_COST)} de portes de envio para Portugal. Para os Estados Unidos,
+              os portes aparecem na encomenda. O preço final é confirmado antes do pagamento.
             </p>
             <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
               <div className="flex items-center gap-3">

@@ -3,7 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { euro } from "@/lib/cart";
 import type { Product } from "@/lib/products.functions";
-import { DELIVERY_MAX_DAYS, SHIPPING_COST } from "@/lib/shipping";
+import { DELIVERY_MAX_DAYS } from "@/lib/shipping";
+import { countryName } from "@/lib/countries";
+import { useDeliveryCountries } from "@/lib/delivery-countries";
 import { splitDescription } from "@/lib/variants";
 
 function Row({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
@@ -36,6 +38,7 @@ function List({ rows }: { rows: [string, string][] }) {
 
 /** Informação completa do artigo, só com o que está na ficha: secções sem dados não aparecem. */
 export function ProductDetails({ product: p }: { product: Product }) {
+  const countries = useDeliveryCountries();
   const { text, specs } = splitDescription(p.description);
   const about: [string, string][] = [
     ["Categoria", [p.category, p.garment_type].filter(Boolean).join(" · ")],
@@ -55,8 +58,15 @@ export function ProductDetails({ product: p }: { product: Product }) {
       <Row title="Entrega e devoluções">
         <List
           rows={[
-            ["Entrega", `Portugal, até ${DELIVERY_MAX_DAYS} dias após a encomenda`],
-            ["Portes", `${euro(SHIPPING_COST)} por encomenda`],
+            [
+              "Entrega",
+              `${countries.map((c) => countryName(c.code)).join(" e ")}, até ${DELIVERY_MAX_DAYS} dias após a encomenda`,
+            ],
+            [
+              "Portes",
+              countries.map((c) => `${euro(c.cost)} (${countryName(c.code)})`).join(" · ") +
+                " por encomenda",
+            ],
             ["Devolução", "14 dias após a receção"],
           ]}
         />

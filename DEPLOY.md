@@ -118,6 +118,8 @@ os portes mudam-se em Painel › Definições. Para abrir, depois do registo IOS
 
 ### Entregas nos Estados Unidos e no Brasil
 
+EUA abertos desde 25/12/2026 (migration `20261225020000_open_us.sql`). Brasil fechado.
+
 Preparadas mas fechadas, na mesma tabela `shipping_countries`, com IVA 0: a venda não tem IVA português e o
 cliente paga os direitos de importação à entrega (o checkout avisa). Sem limite por encomenda. Para abrir:
 

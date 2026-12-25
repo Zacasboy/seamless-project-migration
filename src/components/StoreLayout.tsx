@@ -58,7 +58,7 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
       </a>
       {/* Faixa de serviço: só aparece no tema editorial (ver .announce em styles.css). */}
       <p className="announce bg-foreground px-4 py-1.5 text-center text-[10px] uppercase tracking-[0.12em] text-background">
-        Entrega em Portugal
+        Entrega em Portugal e nos EUA
         <span className="hidden sm:inline"> · Devolução em 14 dias</span>
       </p>
       <header className="site-header sticky top-0 z-30 border-b bg-card">
@@ -134,10 +134,7 @@ export function StoreLayout({ children, className }: { children: ReactNode; clas
               </li>
             ))}
             <li>
-              <Link
-                to="/outfits"
-                className="nav-link block py-3 hover:text-[var(--brand-accent)]"
-              >
+              <Link to="/outfits" className="nav-link block py-3 hover:text-[var(--brand-accent)]">
                 Conjuntos
               </Link>
             </li>
