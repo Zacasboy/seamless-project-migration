@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { photoUrl, showOriginal } from "@/lib/images";
 import { prefersReducedMotion } from "@/lib/photos";
 import type { VariantPhoto } from "@/lib/variants";
 import {
@@ -28,6 +29,8 @@ const REACH = 2;
 /** Mola: chega ao destino em cerca de meio segundo, quase sem passar dele. */
 const STIFFNESS = 150;
 const DAMPING = 23;
+/** Largura pedida para as fotografias do palco; chega para as ampliar. */
+export const STAGE_WIDTH = 1200;
 /** Arrastar esta fração da largura do palco passa uma fotografia. */
 const DRAG_STEP = 0.42;
 
@@ -399,7 +402,7 @@ export function OrbitStage({
               {!failed[x.src] && (
                 <img
                   data-photo={i}
-                  src={x.src}
+                  src={photoUrl(x.src, STAGE_WIDTH)}
                   alt={on ? label : ""}
                   draggable={false}
                   loading={eager || x.color ? "eager" : "lazy"}
@@ -408,10 +411,13 @@ export function OrbitStage({
                   ref={(img) => {
                     if (!img?.complete || loaded[x.src] || failed[x.src]) return;
                     if (img.naturalWidth) ready(x.src);
-                    else setFailed((s) => ({ ...s, [x.src]: true }));
+                    else if (!showOriginal(img, x.src)) setFailed((s) => ({ ...s, [x.src]: true }));
                   }}
                   onLoad={() => ready(x.src)}
-                  onError={() => setFailed((s) => ({ ...s, [x.src]: true }))}
+                  onError={(e) => {
+                    if (!showOriginal(e.currentTarget, x.src))
+                      setFailed((s) => ({ ...s, [x.src]: true }));
+                  }}
                   // Com fundo próprio, fica mais pequena quando há outras à volta, para não se taparem.
                   className={cn(
                     "pointer-events-auto absolute inset-0 m-auto max-h-full max-w-full select-none",

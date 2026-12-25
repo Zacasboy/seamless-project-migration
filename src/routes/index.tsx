@@ -3,6 +3,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { StoreLayout } from "@/components/StoreLayout";
 import { ProductCard } from "@/components/ProductCard";
 import { productsQuery, type Product } from "@/lib/products.functions";
+import { Photo } from "@/components/Photo";
 import { ProductImage } from "@/components/ProductImage";
 import { seo } from "@/lib/site";
 import { euro } from "@/lib/cart";
@@ -14,6 +15,7 @@ import { ArrowRight } from "lucide-react";
 export const Route = createFileRoute("/")({
   head: () =>
     seo({
+      title: "Calçado, roupa e acessórios intemporais",
       description:
         "Calçado, malhas, casacos, calças, malas e acessórios de estilo intemporal. Entrega em Portugal.",
       path: "/",
@@ -73,7 +75,7 @@ function Home() {
           <p className="num text-xs text-muted-foreground">{data.length} artigos em catálogo</p>
         </div>
         <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6">
-          {CATS.map(({ cat, line }) => {
+          {CATS.map(({ cat, line }, k) => {
             const items = byCat(cat);
             const lead = items[0];
             const from = items.length ? Math.min(...items.map((p) => Number(p.price))) : 0;
@@ -88,22 +90,26 @@ function Home() {
                   {lead ? (
                     <ProductImage
                       product={lead}
-                      loading="eager"
+                      loading={k < 2 ? "eager" : "lazy"}
                       alt={`${cat}: ${lead.title}`}
-                      sizes="(min-width: 768px) 33vw, 100vw"
+                      sizes="(min-width: 768px) 33vw, 50vw"
                       className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
                     />
                   ) : (
                     <div className="plate h-full w-full" />
                   )}
                 </div>
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 p-4 md:p-5">
-                  <h2 className="text-2xl group-hover:underline group-hover:underline-offset-4">
+                <div className="flex flex-1 flex-col gap-1 p-3 md:p-5">
+                  <h3 className="text-xl group-hover:underline group-hover:underline-offset-4 md:text-2xl">
                     {cat}
-                  </h2>
-                  <span className="num text-xs text-muted-foreground">{items.length} artigos</span>
+                  </h3>
+                  <p className="num text-xs text-muted-foreground">
+                    {items.length} {items.length === 1 ? "artigo" : "artigos"}
+                  </p>
                   <p className="spec">{line}</p>
-                  {items.length > 0 && <span className="num text-xs">desde {euro(from)}</span>}
+                  {items.length > 0 && (
+                    <p className="num mt-auto pt-1 text-xs">desde {euro(from)}</p>
+                  )}
                 </div>
               </Link>
             );
@@ -120,7 +126,9 @@ function Home() {
               Ver todos
             </Link>
           </div>
-          <div className="mt-6 grid gap-6 md:grid-cols-3">
+          <div
+            className={`mt-6 grid gap-6 ${boards.length === 2 ? "md:grid-cols-2" : "md:grid-cols-3"}`}
+          >
             {boards.map((b) => (
               <div key={b.id}>
                 <OutfitBoard
@@ -196,7 +204,10 @@ function Banner() {
             </Link>
           </div>
         </div>
-        <div className="relative min-h-[280px] md:col-span-7 md:min-h-[520px]">
+        {/* Sem fotografia de campanha, no telemóvel os produtos sobem para o lugar dela. */}
+        <div
+          className={`relative min-h-[280px] md:col-span-7 md:min-h-[520px] ${img ? "" : "hidden md:block"}`}
+        >
           {img ? (
             <img
               src={img}
@@ -247,9 +258,10 @@ function EditorialHero({ products }: { products: Product[] }) {
                 key={p.id}
                 className={`relative overflow-hidden ${photo!.cutout ? "bg-[#f0efe7]" : ""} ${k === 1 ? "hidden sm:block" : ""} ${pairs.length > 1 && k === 0 ? "col-span-2 sm:col-span-1" : ""}`}
               >
-                <img
+                <Photo
                   src={photo!.src}
                   alt=""
+                  sizes="(min-width: 640px) 50vw, 100vw"
                   fetchPriority={k === 0 ? "high" : "auto"}
                   className={`absolute inset-0 h-full w-full ${photo!.cutout ? "object-contain p-[12%]" : "object-cover"}`}
                 />

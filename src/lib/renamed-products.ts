@@ -1,0 +1,94 @@
+// Endereços antigos dos artigos (o nome que o fornecedor lhes dava) → endereços atuais.
+// Continuam a funcionar: a página do artigo encaminha-os quando já não encontra o antigo.
+export const RENAMED_PRODUCTS: Record<string, string> = {
+  "classico-retro-penny-mocassins-mocassins-camurca-de-vaca-moda-masculina-sapatos":
+    "mocassins-penny-classicos-de-camurca",
+  "mocassins-masculinos-de-verao-respiraveis-e-confortaveis-em-couro":
+    "mocassins-de-couro-respiraveis",
+  "mocassins-masculinos-respiraveis-confortaveis-de-verao-moda-calcados-masculinos":
+    "mocassins-de-verao",
+  "aiyuqi-primavera-sapatos-femininos-estilo-britanico-de-sola-grossa-estilo-univer":
+    "mocassins-de-couro-de-sola-grossa",
+  "sapatos-de-couro-casuais-masculinos-de-solado-grosso-para-primavera-e-outono-tam":
+    "sapatos-de-couro-de-sola-grossa",
+  "sueter-de-trico-com-meio-ziper":
+    "camisola-de-malha-com-meio-fecho",
+  "cinto-de-couro-fivela-quadrada":
+    "cinto-de-couro-com-fivela-quadrada",
+  "novos-homens-de-negocios-luxo-caindo-terno-calcas-casuais-cor-solida-premium-ves":
+    "calcas-sociais",
+  "calcas-de-terno":
+    "calcas-sociais-2",
+  "camisola-de-manga-curta-polo-com-gola-masculina-pulover-de-lapela-blusa-solta-ca":
+    "camisola-de-la",
+  "mocassins-de-camurca-para-homem-modelo-penny-faceis-de-calcar-sapatos-casuais-pa":
+    "mocassins-penny-de-camurca",
+  "2024-primavera-e-outono-nova-gola-de-beisebol-curto-solto-cor-solida-jaqueta-mas":
+    "blusao-curto-com-gola-de-basebol",
+  "jaqueta-masculina-de-couro-sintetico-com-gola-dobravel-e-manga-longa-casaco-casu":
+    "blusao-de-pele-sintetica",
+  "sapatos-masculinos-casuais-versateis-com-sola-macia-e-confortavel-slip-on-sola-r":
+    "mocassins-de-sola-macia",
+  "jaqueta-feminina-sltnx-com-ziper-nova-colecao-de-inverno-manga-longa-bolso-casac":
+    "blusao-de-poliester",
+  "unisex-classic-tee":
+    "t-shirt-classica",
+  "camisa-polo-masculina-2026-nova-com-efeito-duas-pecas-casual-moderna-manga-longa":
+    "polo-de-poliester-de-manga-comprida",
+  "men-s-navy-blue-relaxed-fit-jacket":
+    "blusao-de-poliester-aos-quadrados",
+  "striped-short-sleeved-shirt-breasted-lapel-suit-men":
+    "conjunto-de-camisa-as-riscas-de-poliester",
+  "camisa-polo-masculina-aiopeson-100-algodao-macia-e-amiga-da-pele-cor-solida-cola":
+    "polo-de-algodao-as-riscas",
+  "oculos-de-sol-quadrados-vintage-com-ponte-dupla-para-homens-lentes-transparentes":
+    "oculos-de-sol-quadrados-com-ponte-dupla",
+  "calcas-de-terno-masculinas-de-cintura-alta-com-pernas-largas-calcas-casuais-solt":
+    "calcas-sociais-de-poliester-de-perna-larga",
+  "sueter-masculino-de-gola-redonda-para-outono-e-inverno-estilo-casual-camiseta-de":
+    "camisola-de-malha-de-gola-redonda",
+  "legivel-outono-e-inverno-sueteres-casuais-homens-em-torno-do-pescoco-gola-pulove":
+    "camisola-de-poliester-de-gola-redonda",
+  "sueter-100-puro-de-caxemira-gola-redonda-sueter-grosso-sueter-casual-para-o-dia-":
+    "camisola-de-caxemira-de-gola-redonda",
+  "sueter-masculino-de-malha-canelada-marrom-estilo-coreano-manga-longa-gola-redond":
+    "camisola-canelada-de-poliester",
+  "calcas-jeans-largas-de-sarja-100-algodao-para-homens-e-mulheres-estilo-y2k-bege-":
+    "calcas-de-ganga-de-algodao-de-perna-larga",
+  "2026new-coreano-calcas-jeans-de-cintura-alta-das-mulheres-outono-casual-solto-ca":
+    "calcas-de-ganga-de-cintura-alta",
+  "2025-novo-estilo-y2-primavera-e-outono-calcas-de-brim-soltas-masculinas-baggy-em":
+    "calcas-de-ganga-de-algodao-de-perna-reta",
+  "men-s-business-casual-woolen-polo-shirt":
+    "polo-de-malha-com-fecho",
+  "polo-masculino-estilo-old-money-gola-contrastante-em-trico-de-manga-curta-polo-m":
+    "polo-de-malha-com-gola-contrastante",
+  "sueter-polo-de-manga-curta-tamanho-eua-para-homens-camisas-de-trico-sueteres-lev":
+    "polo-de-malha-com-decote-em-v",
+  "conjunto-de-camisa-polo-e-shorts-masculinos-em-creme-roupa-casual-de-verao-para-":
+    "conjunto-de-verao-de-poliester",
+  "2026-nova-calca-longa-reta-solta-bege-claro-para-primavera-e-outono-calca-reta-e":
+    "calcas-de-algodao-de-perna-larga",
+  "mocassins-chunky-masculinos-mocassins-penny-slip-on-bicolor-preto-e-branco-confo":
+    "mocassins",
+  "sueter-com-meio-ziper":
+    "camisola-com-meio-fecho",
+  "calcas-de-fato-estilo-neapolitano-com-pregas":
+    "calcas-sociais-com-pregas",
+  "2024-outono-e-inverno-novo-estilo-coreano-lapela-retro-solto-e-quente-lambhair-c":
+    "casaco-de-algodao-com-capuz",
+  "camisa-polo-masculina-100-algodao-tricotada-manga-curta-decote-em-v-respiravel-e":
+    "polo-de-algodao",
+  "camisa-polo-masculina-lisa-2026-nova-resistente-a-rugas-tecido-seda-gelada-manga":
+    "polo-de-poliester",
+  "adidas-samba-original-tenis-masculino-e-feminino-og-low-confortaveis-para-esport":
+    "sapatilhas-de-poliester",
+  "camisas-brancas-de-manga-comprida-para-criancas-uniformes-escolares":
+    "camisa-de-algodao",
+  "vintage-couro-do-plutonio-bombardeiro-jaquetas-2025-outono-novas-senhoras-ziper-":
+    "blusao-de-pele-sintetica-2",
+};
+
+/** Endereço atual de um artigo que mudou de nome. */
+export const renamedProduct = (slug: string) =>
+  Object.hasOwn(RENAMED_PRODUCTS, slug) ? RENAMED_PRODUCTS[slug] : undefined;

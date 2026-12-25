@@ -52,6 +52,8 @@ export function seo(opts: {
   description: string;
   path?: string;
   noindex?: boolean;
+  /** Fotografia para partilhas (https). Sem ela, vai o cartão da marca (public/og.png). */
+  image?: string | undefined;
 }) {
   const title = pageTitle(opts.title);
   const meta: Array<Record<string, string>> = [
@@ -68,5 +70,14 @@ export function seo(opts: {
     meta.push({ property: "og:url", content: SITE.url + opts.path });
     links.push({ rel: "canonical", href: SITE.url + opts.path });
   }
+  // As redes sociais só aceitam endereços completos.
+  if (opts.image) meta.push({ property: "og:image", content: opts.image });
+  else if (SITE.url)
+    meta.push(
+      { property: "og:image", content: `${SITE.url}/og.png` },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: SITE.name },
+    );
   return { meta, links };
 }

@@ -1,3 +1,5 @@
+import { photoUrl, showOriginal } from "@/lib/images";
+
 /**
  * Leitura rápida de uma fotografia, para que a mesma peça noutra cor apareça no mesmo sítio e do
  * mesmo tamanho. Nada é recolorido nem deformado: só se muda a escala e a posição da fotografia real.
@@ -153,7 +155,9 @@ export function measure(src: string): Promise<PhotoShape | null> {
   const task = new Promise<PhotoShape | null>((done) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
-    img.onerror = () => done(null);
+    img.onerror = () => {
+      if (!showOriginal(img, src)) done(null);
+    };
     img.onload = () => {
       try {
         const canvas = document.createElement("canvas");
@@ -167,7 +171,8 @@ export function measure(src: string): Promise<PhotoShape | null> {
         done(null);
       }
     };
-    img.src = src;
+    // A mesma versão que o palco mostra (OrbitStage), e não a original.
+    img.src = photoUrl(src, 1200);
   }).then((s) => {
     known.set(src, s);
     return s;

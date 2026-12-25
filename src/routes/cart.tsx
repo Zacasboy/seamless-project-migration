@@ -45,6 +45,7 @@ function CartPage() {
                     <ProductImage
                       product={{ title: i.title, image_url: i.image }}
                       compact
+                      sizes="80px"
                       className="h-24 w-20 object-cover"
                     />
                   </div>

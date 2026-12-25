@@ -141,9 +141,8 @@ function Page() {
           transferência para os EUA.
         </li>
         <li>
-          <b>Google</b>: envio e receção de emails (Gmail), entrada com conta Google, se a usar,
-          tipos de letra das páginas (Google Fonts, que recebe o seu endereço IP) e, só se aceitar,
-          Google Analytics. Pode haver transferência para os EUA, ao abrigo do EU-US Data Privacy
+          <b>Google</b>: envio e receção de emails (Gmail), entrada com conta Google, se a usar, e,
+          só se aceitar, Google Analytics. Pode haver transferência para os EUA, ao abrigo do EU-US Data Privacy
           Framework.
         </li>
       </ul>

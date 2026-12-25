@@ -244,10 +244,15 @@ export const importSupplierProduct = createServerFn({ method: "POST" })
     const costs = p.variants.map((v) => v.cost).filter((c): c is number => c !== null);
     const cost = costs.length ? Math.round(Math.max(...costs) * data.fxRate * 100) / 100 : null;
 
-    let slug = slugify(data.title);
-    const { data: clash } = await db.from("products").select("slug").like("slug", `${slug}%`);
-    const taken = new Set((clash ?? []).map((r) => r.slug));
-    for (let n = 2; taken.has(slug); n++) slug = `${slugify(data.title)}-${n}`;
+    const freeSlug = async (title: string) => {
+      const base = slugify(title);
+      const { data: clash } = await db.from("products").select("slug").like("slug", `${base}%`);
+      const taken = new Set((clash ?? []).map((r) => r.slug));
+      let slug = base;
+      for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+      return slug;
+    };
+    const slug = await freeSlug(data.title);
 
     const uniq = (xs: (string | null)[]) =>
       [...new Set(xs.filter((x): x is string => !!x))].slice(0, 20);
@@ -318,6 +323,13 @@ export const importSupplierProduct = createServerFn({ method: "POST" })
           productIds: [product.id],
           hints: { [product.id]: [p.title, specText(p.specs, "")] },
         });
+        // O endereço segue o nome já arrumado pelas rotinas, e não o do fornecedor.
+        const { data: now } = await db.from("products").select("title").eq("id", product.id).single();
+        if (now && slugify(now.title) !== slugify(data.title)) {
+          const clean = await freeSlug(now.title);
+          const { error: slugError } = await db.from("products").update({ slug: clean }).eq("id", product.id);
+          if (!slugError) product.slug = clean;
+        }
       } catch (e) {
         console.error("[regras após importação]", (e as Error).message);
       }

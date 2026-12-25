@@ -2,9 +2,13 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { euro } from "@/lib/cart";
 import { BACKGROUNDS, type BackgroundKey, type Layout } from "@/lib/outfits";
 import { zoneOf, type Zone } from "@/lib/outfit-zones";
+import { Photo } from "@/components/Photo";
 import { isPlainClick } from "@/components/product/ProductLink";
 import { useQuickView } from "@/components/product/quick-view-state";
 import { cn } from "@/lib/utils";
+
+/** Largura do quadro: metade do ecrã no máximo, e o ecrã todo no telemóvel. */
+const BOARD_SIZES = "(min-width: 768px) 50vw, 100vw";
 
 export type BoardPiece = {
   key: string;
@@ -123,12 +127,12 @@ export function OutfitBoard({
       style={{ background: bg.css }}
     >
       {photo && (
-        <img
+        <Photo
           src={photo}
+          sizes={BOARD_SIZES}
           alt=""
           aria-hidden
           loading={eager ? "eager" : "lazy"}
-          decoding="async"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover"
         />
       )}
@@ -157,13 +161,13 @@ export function OutfitBoard({
             <span className="pointer-events-none absolute left-1 top-1 max-w-[95%] truncate bg-black/60 px-1 text-[10px] leading-4 text-white">{p.title}</span>
           ) : null
         ) : (
-          <img
+          <Photo
             src={p.image}
+            sizes="(min-width: 768px) 25vw, 50vw"
             alt=""
             draggable={false}
             loading={eager ? "eager" : "lazy"}
-            decoding="async"
-            className="block h-auto w-full"
+              className="block h-auto w-full"
             style={{
               // Fotografias com fundo claro "fundem-se" no quadro; recortes ganham sombra natural.
               mixBlendMode: !p.layout.cutout && bg.light ? "multiply" : undefined,

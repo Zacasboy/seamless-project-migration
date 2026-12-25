@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { publicCutouts } from "@/lib/photos";
 
 export type Product = Database["public"]["Tables"]["products"]["Row"];
 
@@ -35,6 +36,11 @@ export function publicClient() {
 export const PUBLIC_PRODUCT_COLUMNS =
   "id,slug,title,description,price,category,gender,image_key,image_url,meta_title,meta_description,published,created_at,sku,garment_type,size_options,color_options,image_alt,stock_status,currency,is_demo,gallery,photo_cutouts";
 
+const forStore = (p: Product): Product => ({
+  ...p,
+  photo_cutouts: publicCutouts(p) as unknown as NonNullable<Product["photo_cutouts"]>,
+});
+
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const { data, error } = await publicClient()
     .from("products")
@@ -42,7 +48,7 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
     .eq("published", true)
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
-  return data as unknown as Product[];
+  return (data as unknown as Product[]).map(forStore);
 });
 
 /** Durante este tempo, as páginas da loja reutilizam os dados já lidos em vez de os pedirem de novo. */
@@ -65,5 +71,5 @@ export const getProduct = createServerFn({ method: "GET" })
       .eq("published", true)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    return row as unknown as Product | null;
+    return row ? forStore(row as unknown as Product) : null;
   });
