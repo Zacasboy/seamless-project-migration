@@ -54,13 +54,17 @@ function Page() {
 
       <h2>Preços e portes</h2>
       <p>
-        Os preços estão em euros e incluem IVA. Aplica-se o preço em vigor no momento em que envia a
-        encomenda. Cada encomenda tem portes fixos de {euro(SHIPPING_COST)}, com IVA incluído, que
-        aparecem no total antes de pagar.
+        Os preços estão em euros e incluem IVA nas entregas em Portugal. Nas entregas fora da União
+        Europeia não há IVA. Aplica-se o preço em vigor no momento em que envia a encomenda. Cada
+        encomenda tem portes fixos, conforme o país de entrega, que aparecem no total antes de
+        pagar: em Portugal são {euro(SHIPPING_COST)}, com IVA incluído.
       </p>
       <p>
-        O total que paga na loja é o valor final. Se lhe pedirem mais algum valor na entrega, por
-        exemplo por causa da alfândega, contacte-nos antes de pagar para resolvermos.
+        Em Portugal, o total que paga na loja é o valor final. Se lhe pedirem mais algum valor na
+        entrega, por exemplo por causa da alfândega, contacte-nos antes de pagar para resolvermos.
+        Nos Estados Unidos, a encomenda paga à chegada direitos de importação e a taxa da
+        transportadora. Esses valores não estão incluídos no total da loja, são pagos por si à
+        transportadora e não passam por nós.
       </p>
 
       <h2>Pagamento</h2>
@@ -72,10 +76,11 @@ function Page() {
 
       <h2 id="entrega">Entrega</h2>
       <p>
-        Entregamos em Portugal: continente, Madeira e Açores. O prazo máximo é de{" "}
-        {DELIVERY_MAX_DAYS} dias a contar da data da encomenda. Pelas estimativas dos fornecedores,
-        o transporte demora em geral entre uma e quatro semanas. Artigos da mesma encomenda podem
-        chegar em embalagens e dias diferentes.
+        Entregamos em Portugal (continente, Madeira e Açores) e nos Estados Unidos (os 50 estados e
+        Washington D.C.). O prazo máximo é de {DELIVERY_MAX_DAYS} dias a contar da data da
+        encomenda. Pelas estimativas dos fornecedores, o transporte para Portugal demora em geral
+        entre uma e quatro semanas. Artigos da mesma encomenda podem chegar em embalagens e dias
+        diferentes.
       </p>
       <p>
         Quando a encomenda é enviada, recebe um email com a transportadora e o número de seguimento,
@@ -105,8 +110,10 @@ function Page() {
         </li>
         <li>
           <b>Devolvemos o dinheiro</b> no prazo de 14 dias depois do seu aviso, incluindo os portes
-          de {euro(SHIPPING_COST)}, se devolver a encomenda completa. Usamos o mesmo método de
-          pagamento. Podemos esperar até recebermos os artigos ou a prova de que os enviou.
+          que pagou, se devolver a encomenda completa. Usamos o mesmo método de pagamento. Podemos
+          esperar até recebermos os artigos ou a prova de que os enviou. Nos Estados Unidos, os
+          direitos de importação e a taxa da transportadora não passaram por nós, por isso não estão
+          incluídos neste reembolso.
         </li>
       </ol>
       <p>

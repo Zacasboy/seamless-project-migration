@@ -17,7 +17,7 @@ export const Route = createFileRoute("/")({
     seo({
       title: "Calçado, roupa e acessórios intemporais",
       description:
-        "Calçado, malhas, casacos, calças, malas e acessórios de estilo intemporal. Entrega em Portugal.",
+        "Calçado, malhas, casacos, calças, malas e acessórios de estilo intemporal. Entrega em Portugal e nos Estados Unidos.",
       path: "/",
     }),
   loader: async ({ context }) => {
@@ -38,7 +38,7 @@ import { boardPieces } from "@/lib/outfits";
 import { outfitsQuery, approvedOutfitPhoto } from "@/lib/outfits.functions";
 
 const SERVICE: [string, string][] = [
-  ["Entrega", `Portugal, até ${DELIVERY_MAX_DAYS} dias`],
+  ["Entrega", `Portugal e EUA, até ${DELIVERY_MAX_DAYS} dias`],
   ["Devolução", "14 dias após a receção"],
   ["Pagamento", "Indicado antes de concluir a encomenda"],
 ];
@@ -185,7 +185,8 @@ function Banner() {
               Calçado, malhas e acessórios para durar.
             </h1>
             <p className="mt-5 max-w-[42ch] leading-relaxed opacity-80">
-              Pele, camurça e malha escolhidas para os meses frios, com entrega em Portugal.
+              Pele, camurça e malha escolhidas para os meses frios, com entrega em Portugal e nos
+              EUA.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -283,7 +284,8 @@ function EditorialHero({ products }: { products: Product[] }) {
             Feito para durar
           </h1>
           <p className="mt-4 max-w-[44ch] text-[15px] leading-relaxed opacity-90 md:text-lg">
-            Calçado, malhas e acessórios em pele, camurça e malha, com entrega em Portugal.
+            Calçado, malhas e acessórios em pele, camurça e malha, com entrega em Portugal e nos
+            EUA.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-4">
             <Link
