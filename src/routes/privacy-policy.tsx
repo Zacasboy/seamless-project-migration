@@ -125,7 +125,9 @@ function Page() {
           cumprir o contrato consigo.
         </li>
         <li>
-          <b>Transportadoras</b>: nome, morada e telefone, para a entrega.
+          <b>Transportadoras e alfândega</b>: nome, morada, telefone e conteúdo da encomenda, para a
+          entrega. Se a entrega for nos Estados Unidos, estes dados são tratados também nesse país,
+          porque é necessário para cumprir o contrato consigo.
         </li>
         <li>
           <b>Stripe</b>: email, artigos e dados de pagamento, com possível transferência para os
@@ -142,8 +144,8 @@ function Page() {
         </li>
         <li>
           <b>Google</b>: envio e receção de emails (Gmail), entrada com conta Google, se a usar, e,
-          só se aceitar, Google Analytics. Pode haver transferência para os EUA, ao abrigo do EU-US Data Privacy
-          Framework.
+          só se aceitar, Google Analytics. Pode haver transferência para os EUA, ao abrigo do EU-US
+          Data Privacy Framework.
         </li>
       </ul>
       <p>
