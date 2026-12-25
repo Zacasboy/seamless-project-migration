@@ -78,8 +78,9 @@ function Page() {
       <p>
         Entregamos em Portugal (continente, Madeira e Açores) e nos Estados Unidos (os 50 estados e
         Washington D.C.). O prazo máximo é de {DELIVERY_MAX_DAYS} dias a contar da data da
-        encomenda. Pelas estimativas dos fornecedores, o transporte demora em geral entre uma e
-        quatro semanas. Artigos da mesma encomenda podem chegar em embalagens e dias diferentes.
+        encomenda. Pelas estimativas dos fornecedores, o transporte para Portugal demora em geral
+        entre uma e quatro semanas. Artigos da mesma encomenda podem chegar em embalagens e dias
+        diferentes.
       </p>
       <p>
         Quando a encomenda é enviada, recebe um email com a transportadora e o número de seguimento,
@@ -110,7 +111,9 @@ function Page() {
         <li>
           <b>Devolvemos o dinheiro</b> no prazo de 14 dias depois do seu aviso, incluindo os portes
           que pagou, se devolver a encomenda completa. Usamos o mesmo método de pagamento. Podemos
-          esperar até recebermos os artigos ou a prova de que os enviou.
+          esperar até recebermos os artigos ou a prova de que os enviou. Nos Estados Unidos, os
+          direitos de importação e a taxa da transportadora não passaram por nós, por isso não estão
+          incluídos neste reembolso.
         </li>
       </ol>
       <p>
